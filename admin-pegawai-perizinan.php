@@ -1,6 +1,7 @@
 <?php
 require_once 'auth-ustadz.php';
 require_once 'koneksi.php';
+require_once __DIR__ . '/includes/services/AttendanceService.php';
 if (file_exists(__DIR__ . '/config-key.php')) {
     require_once __DIR__ . '/config-key.php';
 }
@@ -279,7 +280,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['action']) && $_POST['a
                     if ($is_approved_day) {
                         $conn->query("INSERT INTO absensi_pegawai (ustadz_id, waktu_absen, jenis_absen, status_kehadiran, keterangan) 
                                       VALUES ($emp_id, '$waktu_absen', 'Pegawai', 'Izin', '$status_simpan: $ket')");
-                    } elseif ($tgl <= date('Y-m-d')) {
+                    } elseif ($tgl <= date('Y-m-d') && !AttendanceService::isHoliday($conn, $tgl)) {
                         $conn->query("INSERT INTO absensi_pegawai (ustadz_id, waktu_absen, jenis_absen, status_kehadiran, keterangan) 
                                       VALUES ($emp_id, '$waktu_absen', 'Pegawai', 'Alpa', 'Alpa (Izin Tidak Disetujui Atasan)')");
                     }
@@ -333,7 +334,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['action']) && $_POST['a
 
                 foreach ($period_all as $date) {
                     $tgl = $date->format("Y-m-d");
-                    if ($tgl <= date('Y-m-d')) {
+                    if ($tgl <= date('Y-m-d') && !AttendanceService::isHoliday($conn, $tgl)) {
                         $waktu_absen = $tgl . " 08:00:00";
                         $conn->query("INSERT INTO absensi_pegawai (ustadz_id, waktu_absen, jenis_absen, status_kehadiran, keterangan) 
                                       VALUES ($emp_id, '$waktu_absen', 'Pegawai', 'Alpa', 'Alpa (Izin Ditolak Atasan)')");
