@@ -27,7 +27,7 @@ AttendanceService::cleanupInvalidAlpa($conn);
 $res_past_rejections = $conn->query("SELECT * FROM kepegawaian_perizinan WHERE status IN ('Disetujui Sebagian', 'Ditolak')");
 if ($res_past_rejections) {
     while ($p_rej = $res_past_rejections->fetch_assoc()) {
-        $p_emp = (int)$p_rej['ustadz_id'];
+        $p_emp = (int) $p_rej['ustadz_id'];
         $p_m = $p_rej['tanggal_mulai'];
         $p_s = $p_rej['tanggal_selesai'];
         $p_app_m = $p_rej['tanggal_disetujui_mulai'];
@@ -48,7 +48,7 @@ if ($res_past_rejections) {
                         $is_approved_day = true;
                     }
                 }
-                
+
                 if (!$is_approved_day) {
                     $chk_abs = $conn->query("SELECT id FROM absensi_pegawai WHERE ustadz_id = $p_emp AND DATE(waktu_absen) = '$check_tgl' AND jenis_absen IN ('Pegawai', 'Harian', 'Mengajar')");
                     if ($chk_abs && $chk_abs->num_rows == 0) {
@@ -62,19 +62,19 @@ if ($res_past_rejections) {
 }
 
 // Filter Bulan & Tahun
-$selected_month = isset($_GET['bulan']) ? (int)$_GET['bulan'] : (int)date('m');
-$selected_year = isset($_GET['tahun']) ? (int)$_GET['tahun'] : (int)date('Y');
-$selected_staf_id = isset($_GET['staf_id']) ? (int)$_GET['staf_id'] : 0; // 0 = Semua Pegawai
+$selected_month = isset($_GET['bulan']) ? (int) $_GET['bulan'] : (int) date('m');
+$selected_year = isset($_GET['tahun']) ? (int) $_GET['tahun'] : (int) date('Y');
+$selected_staf_id = isset($_GET['staf_id']) ? (int) $_GET['staf_id'] : 0; // 0 = Semua Pegawai
 
 // Formula Cut Off & Semester via AttendanceService (Single Source of Truth)
 $cutoffInfo = AttendanceService::getCutoffRange($selected_month, $selected_year);
 $start_date = $cutoffInfo['start_date'];
-$end_date   = $cutoffInfo['end_date'];
+$end_date = $cutoffInfo['end_date'];
 
 $semInfo = AttendanceService::getCurrentSemester($selected_month, $selected_year);
-$semester_str   = $semInfo['semester_str'];
+$semester_str = $semInfo['semester_str'];
 $start_sem_date = $semInfo['start_date'];
-$end_sem_date   = $semInfo['end_date'];
+$end_sem_date = $semInfo['end_date'];
 
 // Ambil list staf dari database
 $res_staf = $conn->query("SELECT id, nama, role, status_pegawai FROM akun_ustadz ORDER BY nama ASC");
@@ -87,9 +87,18 @@ if ($res_staf) {
 
 // Nama Bulan Indonesia
 $nama_bulan = [
-    1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
-    5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
-    9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+    1 => 'Januari',
+    2 => 'Februari',
+    3 => 'Maret',
+    4 => 'April',
+    5 => 'Mei',
+    6 => 'Juni',
+    7 => 'Juli',
+    8 => 'Agustus',
+    9 => 'September',
+    10 => 'Oktober',
+    11 => 'November',
+    12 => 'Desember'
 ];
 
 // Query Data Pegawai
@@ -101,14 +110,14 @@ $sp1_list_all = [];
 
 if ($res_pegawai_data) {
     while ($p = $res_pegawai_data->fetch_assoc()) {
-        $p_id = (int)$p['id'];
+        $p_id = (int) $p['id'];
         // --- A. ANALISIS JAM PELAJARAN (JP) ---
         $q_jurnal = $conn->query("SELECT j.*, m.kategori_mapel 
                                   FROM jurnal_mengajar j 
                                   LEFT JOIN master_mapel m ON j.mapel_id = m.id 
                                   WHERE j.ustadz_id = $p_id 
                                   AND j.tanggal BETWEEN '$start_date' AND '$end_date'");
-        
+
         $jp_diniyah_terlaksana = 0;
         $jp_diknas_terlaksana = 0;
         if ($q_jurnal) {
@@ -120,9 +129,9 @@ if ($res_pegawai_data) {
                 }
             }
         }
-        
+
         $q_jadwal = $conn->query("SELECT COUNT(*) as total_jp FROM jadwal_pelajaran WHERE ustadz_id = $p_id");
-        $jp_terjadwal_mingguan = $q_jadwal ? (int)($q_jadwal->fetch_assoc()['total_jp'] ?? 0) : 0;
+        $jp_terjadwal_mingguan = $q_jadwal ? (int) ($q_jadwal->fetch_assoc()['total_jp'] ?? 0) : 0;
         $jp_total_target = $jp_terjadwal_mingguan * 4;
 
         $jp_terlaksana = $jp_diniyah_terlaksana + $jp_diknas_terlaksana;
@@ -134,7 +143,7 @@ if ($res_pegawai_data) {
         $u_roles_trimmed = array_map('trim', $u_roles);
         $eligible_roles = ['sekretaris_sekolah', 'bendahara_sekolah', 'admin_sekolah', 'kepala_asrama', 'musyrif'];
         $is_daily_worker = !empty(array_intersect($eligible_roles, $u_roles_trimmed));
-        
+
         if ($is_daily_worker) {
             // Batasi hanya sejak tanggal resmi berlakunya sistem absensi baru (27 Nov 2026)
             $policy_start = '2026-11-27';
@@ -143,21 +152,21 @@ if ($res_pegawai_data) {
             if (strtotime($end_date_str) > time()) {
                 $end_date_str = date('Y-m-d');
             }
-            
+
             if (strtotime($start_date_str) <= strtotime($end_date_str)) {
                 $b_d = new DateTime($start_date_str);
                 $e_d = new DateTime($end_date_str);
                 $e_d->modify('+1 day');
                 $p_days = new DatePeriod($b_d, new DateInterval('P1D'), $e_d);
-                
+
                 foreach ($p_days as $date_obj) {
                     $tgl_check = $date_obj->format('Y-m-d');
-                    
+
                     // Skip jika hari libur Kalender Akademik atau hari Ahad
                     if (AttendanceService::isHoliday($conn, $tgl_check)) {
                         continue;
                     }
-                    
+
                     // Check if there is any attendance record (Pegawai, Harian, Mengajar, Rapat) on this day
                     $chk_exist = $conn->query("SELECT id FROM absensi_pegawai 
                                                WHERE ustadz_id = $p_id 
@@ -176,7 +185,7 @@ if ($res_pegawai_data) {
         $q_absen = $conn->query("SELECT * FROM absensi_pegawai 
                                  WHERE ustadz_id = $p_id 
                                  AND DATE(waktu_absen) BETWEEN '$start_date' AND '$end_date'");
-        
+
         $total_absen = 0;
         $hadir_tepat = 0;
         $hadir_terlambat = 0;
@@ -206,7 +215,7 @@ if ($res_pegawai_data) {
                         break;
                     }
                 }
-                
+
                 $st_kehadiran = $primary['status_kehadiran'] ?? '';
                 $ket = $primary['keterangan'] ?? '';
 
@@ -230,7 +239,7 @@ if ($res_pegawai_data) {
                     $hadir_terlambat++;
                     $total_absen++;
                     if (preg_match('/Terlambat:\s*(\d+)\s*menit/i', $ket, $matches)) {
-                        $array_menit_terlambat[] = (int)$matches[1];
+                        $array_menit_terlambat[] = (int) $matches[1];
                     } else {
                         $array_menit_terlambat[] = 15;
                     }
@@ -250,7 +259,7 @@ if ($res_pegawai_data) {
                                     WHERE ustadz_id = $p_id 
                                     AND DATE(waktu_absen) BETWEEN '$start_sem_date' AND '$end_sem_date' 
                                     AND (status_kehadiran = 'Alpa' OR keterangan LIKE '%Alpa%' OR keterangan LIKE '%Tanpa Keterangan%')");
-        $alpa_semester = $q_alpa_sem ? (int)($q_alpa_sem->fetch_assoc()['total_alpa'] ?? 0) : 0;
+        $alpa_semester = $q_alpa_sem ? (int) ($q_alpa_sem->fetch_assoc()['total_alpa'] ?? 0) : 0;
 
         // Auto check & terbitkan SP-1 jika alpa semester >= 3
         if ($alpa_semester >= 3) {
@@ -312,24 +321,30 @@ $tot_sp1_aktif = count($sp1_list_all);
 ?>
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AI Agent HRD | Panel Yayasan</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
     <style>
-        body { font-family: 'Outfit', sans-serif; }
+        body {
+            font-family: 'Outfit', sans-serif;
+        }
     </style>
 </head>
+
 <body class="bg-slate-50 font-sans antialiased text-slate-800 flex h-screen overflow-hidden">
 
     <?php include 'sidebar.php'; ?>
 
     <div class="flex-1 flex flex-col h-screen overflow-hidden relative">
         <!-- TOP HEADER -->
-        <header class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 z-10 flex-shrink-0 shadow-sm">
+        <header
+            class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 z-10 flex-shrink-0 shadow-sm">
             <div class="flex items-center">
                 <button id="open-sidebar-yayasan2" class="text-slate-500 hover:text-slate-700 md:hidden mr-4">
                     <i class="fas fa-bars text-xl"></i>
@@ -340,7 +355,8 @@ $tot_sp1_aktif = count($sp1_list_all);
                 </h2>
             </div>
             <div class="flex items-center gap-3">
-                <span class="text-xs font-semibold px-3 py-1 bg-amber-50 text-amber-800 rounded-full border border-amber-200/60 hidden sm:inline-flex items-center gap-1.5">
+                <span
+                    class="text-xs font-semibold px-3 py-1 bg-amber-50 text-amber-800 rounded-full border border-amber-200/60 hidden sm:inline-flex items-center gap-1.5">
                     <i class="fas fa-robot text-amber-600"></i> Auto-Pilot HRD & Monitoring SP-1
                 </span>
             </div>
@@ -348,32 +364,45 @@ $tot_sp1_aktif = count($sp1_list_all);
 
         <!-- MAIN CONTENT -->
         <main class="flex-1 overflow-x-hidden overflow-y-auto bg-slate-50/50 p-6 md:p-8 space-y-8">
-            
+
             <!-- HEADER BANNER & FILTER -->
-            <div class="bg-gradient-to-r from-slate-900 via-amber-950 to-slate-900 rounded-2xl p-6 md:p-8 text-white shadow-xl relative overflow-hidden">
-                <div class="absolute right-0 top-0 -mr-16 -mt-16 w-64 h-64 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
-                
+            <div
+                class="bg-gradient-to-r from-slate-900 via-amber-950 to-slate-900 rounded-2xl p-6 md:p-8 text-white shadow-xl relative overflow-hidden">
+                <div
+                    class="absolute right-0 top-0 -mr-16 -mt-16 w-64 h-64 bg-amber-500/10 rounded-full blur-3xl pointer-events-none">
+                </div>
+
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
                     <div>
-                        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold mb-3 border border-amber-500/30 backdrop-blur-md flex-wrap">
-                            <span><i class="fas fa-microchip"></i> Sistem Pengawasan SDM (Semester: <?= $semester_str ?>)</span>
-                            <span class="bg-amber-400/20 text-amber-200 px-2.5 py-0.5 rounded-full border border-amber-400/30 font-mono text-[10px]">
-                                <i class="fas fa-calendar-check mr-1"></i>Cut Off: <?= date('d M Y', strtotime($start_date)) ?> s/d <?= date('d M Y', strtotime($end_date)) ?>
+                        <div
+                            class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold mb-3 border border-amber-500/30 backdrop-blur-md flex-wrap">
+                            <span><i class="fas fa-microchip"></i> Sistem Pengawasan SDM (Semester:
+                                <?= $semester_str ?>)</span>
+                            <span
+                                class="bg-amber-400/20 text-amber-200 px-2.5 py-0.5 rounded-full border border-amber-400/30 font-mono text-[10px]">
+                                <i class="fas fa-calendar-check mr-1"></i>Cut Off:
+                                <?= date('d M Y', strtotime($start_date)) ?> s/d
+                                <?= date('d M Y', strtotime($end_date)) ?>
                             </span>
                         </div>
-                        <h1 class="text-2xl md:text-3xl font-extrabold text-white tracking-tight flex items-center gap-3">
+                        <h1
+                            class="text-2xl md:text-3xl font-extrabold text-white tracking-tight flex items-center gap-3">
                             AI Agent HRD Pesantren
                         </h1>
                         <p class="text-slate-300 text-sm mt-1 max-w-xl">
-                            Monitoring jam mengajar (JP), presensi GPS, serta penegakan **Aturan SP-1 Otomatis (3 Hari Alpa per Semester)**.
+                            Monitoring jam mengajar (JP), presensi GPS, serta penegakan **Aturan SP-1 Otomatis (3 Hari
+                            Alpa per Semester)**.
                         </p>
                     </div>
 
                     <!-- FORM FILTER -->
-                    <form action="" method="GET" class="bg-white/10 backdrop-blur-md border border-white/15 p-4 rounded-xl flex flex-wrap sm:flex-nowrap items-center gap-3">
+                    <form action="" method="GET"
+                        class="bg-white/10 backdrop-blur-md border border-white/15 p-4 rounded-xl flex flex-wrap sm:flex-nowrap items-center gap-3">
                         <div>
-                            <label class="block text-[10px] uppercase font-bold text-amber-200 mb-1">Pilih Pegawai</label>
-                            <select name="staf_id" class="bg-slate-800 text-white text-xs border border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                            <label class="block text-[10px] uppercase font-bold text-amber-200 mb-1">Pilih
+                                Pegawai</label>
+                            <select name="staf_id"
+                                class="bg-slate-800 text-white text-xs border border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
                                 <option value="0">Semua Pegawai & Asatidz (<?= count($staf_list) ?>)</option>
                                 <?php foreach ($staf_list as $s): ?>
                                     <option value="<?= $s['id'] ?>" <?= $selected_staf_id == $s['id'] ? 'selected' : '' ?>>
@@ -384,8 +413,9 @@ $tot_sp1_aktif = count($sp1_list_all);
                         </div>
                         <div>
                             <label class="block text-[10px] uppercase font-bold text-amber-200 mb-1">Bulan</label>
-                            <select name="bulan" class="bg-slate-800 text-white text-xs border border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
-                                <?php for($m=1; $m<=12; $m++): ?>
+                            <select name="bulan"
+                                class="bg-slate-800 text-white text-xs border border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                                <?php for ($m = 1; $m <= 12; $m++): ?>
                                     <option value="<?= $m ?>" <?= $selected_month == $m ? 'selected' : '' ?>>
                                         <?= $nama_bulan[$m] ?>
                                     </option>
@@ -394,73 +424,93 @@ $tot_sp1_aktif = count($sp1_list_all);
                         </div>
                         <div>
                             <label class="block text-[10px] uppercase font-bold text-amber-200 mb-1">Tahun</label>
-                            <select name="tahun" class="bg-slate-800 text-white text-xs border border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
-                                <?php for($y=2025; $y<=2027; $y++): ?>
+                            <select name="tahun"
+                                class="bg-slate-800 text-white text-xs border border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                                <?php for ($y = 2025; $y <= 2027; $y++): ?>
                                     <option value="<?= $y ?>" <?= $selected_year == $y ? 'selected' : '' ?>><?= $y ?></option>
                                 <?php endfor; ?>
                             </select>
                         </div>
                         <div class="self-end flex items-center gap-2">
-                            <button type="submit" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-4 py-2 rounded-lg text-xs transition shadow-md flex items-center gap-1.5">
+                            <button type="submit"
+                                class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-4 py-2 rounded-lg text-xs transition shadow-md flex items-center gap-1.5">
                                 <i class="fas fa-filter"></i> Filter
                             </button>
                         </div>
                     </form>
                 </div>
                 <!-- BADGE SIKLUS CUT OFF DI HEADER -->
-                <div class="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div
+                    class="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div class="flex items-center gap-2">
                         <span class="text-slate-400">Rentang Periode Aktif:</span>
-                        <span class="bg-amber-400/20 text-amber-200 border border-amber-400/30 px-3 py-1 rounded-md font-mono font-bold text-xs inline-flex items-center gap-1.5">
-                            <i class="fas fa-calendar-alt text-amber-400"></i> Cut Off: <?= date('d M Y', strtotime($start_date)) ?> s/d <?= date('d M Y', strtotime($end_date)) ?>
+                        <span
+                            class="bg-amber-400/20 text-amber-200 border border-amber-400/30 px-3 py-1 rounded-md font-mono font-bold text-xs inline-flex items-center gap-1.5">
+                            <i class="fas fa-calendar-alt text-amber-400"></i> Cut Off:
+                            <?= date('d M Y', strtotime($start_date)) ?> s/d <?= date('d M Y', strtotime($end_date)) ?>
                         </span>
                     </div>
-                    <span class="text-[11px] text-slate-400 italic">* Perhitungan bulanan berbasis tanggal 27 bulan sebelumnya hingga 26 bulan berjalan.</span>
+                    <span class="text-[11px] text-slate-400 italic">* Perhitungan bulanan berbasis tanggal 27 bulan
+                        sebelumnya hingga 26 bulan berjalan.</span>
                 </div>
             </div>
 
             <!-- CARDS METRIK EKSEKUTIF -->
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex items-center justify-between hover:shadow-md transition">
+                <div
+                    class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex items-center justify-between hover:shadow-md transition">
                     <div>
                         <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Pegawai Evaluasi</p>
                         <h3 class="text-2xl font-extrabold text-slate-800 mt-1"><?= $tot_pegawai ?> Orang</h3>
-                        <p class="text-[11px] text-emerald-600 font-semibold mt-1"><i class="fas fa-check-circle mr-1"></i>Terdaftar & Terpantau</p>
+                        <p class="text-[11px] text-emerald-600 font-semibold mt-1"><i
+                                class="fas fa-check-circle mr-1"></i>Terdaftar & Terpantau</p>
                     </div>
-                    <div class="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center text-xl shadow-inner">
+                    <div
+                        class="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center text-xl shadow-inner">
                         <i class="fas fa-users"></i>
                     </div>
                 </div>
 
-                <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex items-center justify-between hover:shadow-md transition">
+                <div
+                    class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex items-center justify-between hover:shadow-md transition">
                     <div>
-                        <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Jam Pelajaran Terlaksana</p>
+                        <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Jam Pelajaran Terlaksana
+                        </p>
                         <h3 class="text-2xl font-extrabold text-slate-800 mt-1"><?= $tot_jp_terlaksana ?> JP</h3>
-                        <p class="text-[11px] text-indigo-600 font-semibold mt-1"><i class="fas fa-book-open mr-1"></i>Periode <?= $nama_bulan[$selected_month] ?> <?= $selected_year ?></p>
+                        <p class="text-[11px] text-indigo-600 font-semibold mt-1"><i
+                                class="fas fa-book-open mr-1"></i>Periode <?= $nama_bulan[$selected_month] ?>
+                            <?= $selected_year ?></p>
                     </div>
-                    <div class="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center text-xl shadow-inner">
+                    <div
+                        class="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center text-xl shadow-inner">
                         <i class="fas fa-chalkboard-teacher"></i>
                     </div>
                 </div>
 
-                <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex items-center justify-between hover:shadow-md transition">
+                <div
+                    class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex items-center justify-between hover:shadow-md transition">
                     <div>
                         <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Absensi Tepat Waktu</p>
                         <h3 class="text-2xl font-extrabold text-emerald-600 mt-1"><?= $tot_hadir_tepat ?> Absen</h3>
                         <p class="text-[11px] text-slate-500 font-medium mt-1">Status Disiplin</p>
                     </div>
-                    <div class="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center text-xl shadow-inner">
+                    <div
+                        class="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center text-xl shadow-inner">
                         <i class="fas fa-user-check"></i>
                     </div>
                 </div>
 
-                <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex items-center justify-between hover:shadow-md transition">
+                <div
+                    class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex items-center justify-between hover:shadow-md transition">
                     <div>
-                        <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Surat Peringatan 1 (SP-1)</p>
+                        <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Surat Peringatan 1 (SP-1)
+                        </p>
                         <h3 class="text-2xl font-extrabold text-rose-600 mt-1"><?= $tot_sp1_aktif ?> Pegawai</h3>
-                        <p class="text-[11px] text-rose-600 font-semibold mt-1"><i class="fas fa-file-contract mr-1"></i>Semester <?= $semester_str ?></p>
+                        <p class="text-[11px] text-rose-600 font-semibold mt-1"><i
+                                class="fas fa-file-contract mr-1"></i>Semester <?= $semester_str ?></p>
                     </div>
-                    <div class="w-12 h-12 bg-rose-50 text-rose-600 rounded-2xl flex items-center justify-center text-xl shadow-inner">
+                    <div
+                        class="w-12 h-12 bg-rose-50 text-rose-600 rounded-2xl flex items-center justify-center text-xl shadow-inner">
                         <i class="fas fa-triangle-exclamation"></i>
                     </div>
                 </div>
@@ -468,20 +518,26 @@ $tot_sp1_aktif = count($sp1_list_all);
 
             <!-- SECTION 1: MONITORING SURAT PERINGATAN (SP-1) PEGAWAI SEMESTER INI -->
             <div class="bg-white rounded-2xl shadow-sm border border-rose-200 overflow-hidden">
-                <div class="px-6 py-4 bg-gradient-to-r from-rose-950 via-slate-900 to-rose-900 text-white flex justify-between items-center">
+                <div
+                    class="px-6 py-4 bg-gradient-to-r from-rose-950 via-slate-900 to-rose-900 text-white flex justify-between items-center">
                     <div class="flex items-center gap-3">
-                        <div class="w-8 h-8 rounded-lg bg-rose-500/20 text-rose-400 flex items-center justify-center font-bold text-sm border border-rose-500/30">
+                        <div
+                            class="w-8 h-8 rounded-lg bg-rose-500/20 text-rose-400 flex items-center justify-center font-bold text-sm border border-rose-500/30">
                             <i class="fas fa-file-signature"></i>
                         </div>
                         <div>
                             <h3 class="font-bold text-sm text-white flex items-center gap-2">
                                 Monitoring Penerbitan Surat Peringatan (SP-1)
-                                <span class="bg-rose-500/30 text-rose-300 text-[10px] px-2 py-0.5 rounded border border-rose-500/30">Aturan: 3 Hari Alpa / Semester</span>
+                                <span
+                                    class="bg-rose-500/30 text-rose-300 text-[10px] px-2 py-0.5 rounded border border-rose-500/30">Aturan:
+                                    3 Hari Alpa / Semester</span>
                             </h3>
-                            <p class="text-[11px] text-slate-300">Daftar pegawai yang telah diterbitkan SP-1 otomatis karena akumulasi 3 hari Alpa tanpa izin di Semester <?= $semester_str ?></p>
+                            <p class="text-[11px] text-slate-300">Daftar pegawai yang telah diterbitkan SP-1 otomatis
+                                karena akumulasi 3 hari Alpa tanpa izin di Semester <?= $semester_str ?></p>
                         </div>
                     </div>
-                    <span class="text-xs bg-rose-500/20 text-rose-300 font-semibold px-3 py-1 rounded-full border border-rose-500/30">
+                    <span
+                        class="text-xs bg-rose-500/20 text-rose-300 font-semibold px-3 py-1 rounded-full border border-rose-500/30">
                         <?= count($sp1_list_all) ?> Terbit SP-1
                     </span>
                 </div>
@@ -489,7 +545,8 @@ $tot_sp1_aktif = count($sp1_list_all);
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-xs">
                         <thead>
-                            <tr class="bg-rose-50/70 border-b border-rose-100 text-rose-950 font-bold uppercase tracking-wider">
+                            <tr
+                                class="bg-rose-50/70 border-b border-rose-100 text-rose-950 font-bold uppercase tracking-wider">
                                 <th class="px-4 py-3 text-center w-12">No</th>
                                 <th class="px-4 py-3">Nama Pegawai / Ustadz</th>
                                 <th class="px-4 py-3">Jabatan / Role</th>
@@ -501,14 +558,15 @@ $tot_sp1_aktif = count($sp1_list_all);
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             <?php if (!empty($sp1_list_all)): ?>
-                                <?php $no=1; foreach ($sp1_list_all as $sp): ?>
-                                    <?php 
+                                <?php $no = 1;
+                                foreach ($sp1_list_all as $sp): ?>
+                                    <?php
                                     $sp_t = $sp['jenis_sp'];
                                     $b_class = ($sp_t === 'BLOKIR') ? 'bg-rose-950 text-white border-rose-900' : (($sp_t === 'SP-2') ? 'bg-amber-100 text-amber-900 border-amber-300' : 'bg-rose-100 text-rose-800 border-rose-200');
                                     $b_label = ($sp_t === 'BLOKIR') ? '⛔ DIBLOKIR' : (($sp_t === 'SP-2') ? '⚠️ SP-2 Aktif' : '⚠️ SP-1 Aktif');
-                                    
+
                                     // Query specific alpa dates for this employee in this semester
-                                    $sp_ustadz_id = (int)$sp['ustadz_id'];
+                                    $sp_ustadz_id = (int) $sp['ustadz_id'];
                                     $q_alpa_dates = $conn->query("
                                         SELECT DISTINCT DATE(waktu_absen) as tgl_alpa 
                                         FROM absensi_pegawai 
@@ -528,7 +586,8 @@ $tot_sp1_aktif = count($sp1_list_all);
                                     <tr class="hover:bg-rose-50/30 transition duration-150">
                                         <td class="px-4 py-3 text-center font-semibold text-slate-500"><?= $no++ ?></td>
                                         <td class="px-4 py-3 font-bold text-slate-800"><?= htmlspecialchars($sp['nama']) ?></td>
-                                        <td class="px-4 py-3 text-slate-600 font-medium"><?= htmlspecialchars($sp['role'] ?: 'Pegawai') ?></td>
+                                        <td class="px-4 py-3 text-slate-600 font-medium">
+                                            <?= htmlspecialchars($sp['role'] ?: 'Pegawai') ?></td>
                                         <td class="px-4 py-3 text-center font-extrabold text-rose-600 bg-rose-50/50">
                                             <?= $sp['jumlah_alpa'] ?> Hari Alpa
                                         </td>
@@ -536,7 +595,8 @@ $tot_sp1_aktif = count($sp1_list_all);
                                             <?= date('d M Y', strtotime($sp['tanggal_terbit'])) ?>
                                         </td>
                                         <td class="px-4 py-3 text-center">
-                                            <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold border <?= $b_class ?>">
+                                            <span
+                                                class="px-2.5 py-1 rounded-full text-[10px] font-extrabold border <?= $b_class ?>">
                                                 <?= $b_label ?>
                                             </span>
                                         </td>
@@ -545,7 +605,8 @@ $tot_sp1_aktif = count($sp1_list_all);
                                                 <?= htmlspecialchars($sp['alasan']) ?>
                                             </div>
                                             <div class="text-[10px] text-rose-600 font-bold mt-1.5 flex items-center gap-1">
-                                                <i class="fas fa-calendar-times"></i> Tanggal Alpa: <span class="bg-rose-50 px-2 py-0.5 rounded border border-rose-100"><?= $alpa_dates_str ?></span>
+                                                <i class="fas fa-calendar-times"></i> Tanggal Alpa: <span
+                                                    class="bg-rose-50 px-2 py-0.5 rounded border border-rose-100"><?= $alpa_dates_str ?></span>
                                             </div>
                                         </td>
                                     </tr>
@@ -553,7 +614,9 @@ $tot_sp1_aktif = count($sp1_list_all);
                             <?php else: ?>
                                 <tr>
                                     <td colspan="7" class="px-4 py-6 text-center text-slate-400 italic">
-                                        <i class="fas fa-shield-check text-emerald-500 text-base mr-1"></i> Tidak ada pegawai yang terbit SP/Blokir pada Semester <?= $semester_str ?>. Seluruh kedisiplinan terjaga.
+                                        <i class="fas fa-shield-check text-emerald-500 text-base mr-1"></i> Tidak ada
+                                        pegawai yang terbit SP/Blokir pada Semester <?= $semester_str ?>. Seluruh
+                                        kedisiplinan terjaga.
                                     </td>
                                 </tr>
                             <?php endif; ?>
@@ -564,17 +627,22 @@ $tot_sp1_aktif = count($sp1_list_all);
 
             <!-- SECTION 2: TABEL REKAPITULASI JAM PELAJARAN (JP) -->
             <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
-                <div class="px-6 py-4 bg-gradient-to-r from-slate-900 to-amber-950 text-white flex justify-between items-center">
+                <div
+                    class="px-6 py-4 bg-gradient-to-r from-slate-900 to-amber-950 text-white flex justify-between items-center">
                     <div class="flex items-center gap-3">
-                        <div class="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold text-sm border border-amber-500/30">
+                        <div
+                            class="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold text-sm border border-amber-500/30">
                             <i class="fas fa-graduation-cap"></i>
                         </div>
                         <div>
                             <h3 class="font-bold text-sm text-white">Monitoring Jam Pelajaran (JP) Mengajar</h3>
-                            <p class="text-[11px] text-slate-300">Rincian jam mengajar Diniyah & Diknas periode <strong><?= date('d M Y', strtotime($start_date)) ?> s/d <?= date('d M Y', strtotime($end_date)) ?> (Cut Off 27 - 26)</strong></p>
+                            <p class="text-[11px] text-slate-300">Rincian jam mengajar Diniyah & Diknas periode
+                                <strong><?= date('d M Y', strtotime($start_date)) ?> s/d
+                                    <?= date('d M Y', strtotime($end_date)) ?> (Cut Off 27 - 26)</strong></p>
                         </div>
                     </div>
-                    <span class="text-xs bg-amber-500/20 text-amber-300 font-semibold px-3 py-1 rounded-full border border-amber-500/30">
+                    <span
+                        class="text-xs bg-amber-500/20 text-amber-300 font-semibold px-3 py-1 rounded-full border border-amber-500/30">
                         <?= count($pegawai_summary) ?> Pegawai
                     </span>
                 </div>
@@ -582,47 +650,56 @@ $tot_sp1_aktif = count($sp1_list_all);
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-xs">
                         <thead>
-                            <tr class="bg-slate-100/80 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider">
+                            <tr
+                                class="bg-slate-100/80 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider">
                                 <th class="px-4 py-3 text-center w-12">No</th>
                                 <th class="px-4 py-3">Nama Pegawai / Ustadz</th>
                                 <th class="px-4 py-3">Role / Jabatan</th>
                                 <th class="px-4 py-3 text-center">Diniyah</th>
                                 <th class="px-4 py-3 text-center">Diknas</th>
-                                <th class="px-4 py-3 text-center bg-emerald-50/50 text-emerald-900">Total Terlaksana</th>
+                                <th class="px-4 py-3 text-center bg-emerald-50/50 text-emerald-900">Total Terlaksana
+                                </th>
                                 <th class="px-4 py-3 text-center bg-amber-50/50 text-amber-900">Target JP</th>
                                 <th class="px-4 py-3 text-center bg-rose-50/50 text-rose-900">Kosong / Belum</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             <?php if (!empty($pegawai_summary)): ?>
-                                <?php $no=1; foreach ($pegawai_summary as $ps): ?>
+                                <?php $no = 1;
+                                foreach ($pegawai_summary as $ps): ?>
                                     <tr class="hover:bg-slate-50/80 transition duration-150">
                                         <td class="px-4 py-3 text-center font-semibold text-slate-500"><?= $no++ ?></td>
                                         <td class="px-4 py-3 font-bold text-slate-800">
                                             <?= htmlspecialchars($ps['nama']) ?>
-                                            <span class="block text-[10px] text-slate-400 font-normal">Status: <?= htmlspecialchars($ps['status_pegawai']) ?></span>
+                                            <span class="block text-[10px] text-slate-400 font-normal">Status:
+                                                <?= htmlspecialchars($ps['status_pegawai']) ?></span>
                                         </td>
                                         <td class="px-4 py-3 text-slate-600 font-medium">
-                                            <span class="inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold border border-slate-200">
+                                            <span
+                                                class="inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold border border-slate-200">
                                                 <?= htmlspecialchars($ps['role'] ?: 'Pegawai') ?>
                                             </span>
                                         </td>
-                                        <td class="px-4 py-3 text-center font-semibold text-cyan-700"><?= $ps['jp_diniyah'] ?> JP</td>
-                                        <td class="px-4 py-3 text-center font-semibold text-indigo-700"><?= $ps['jp_diknas'] ?> JP</td>
+                                        <td class="px-4 py-3 text-center font-semibold text-cyan-700"><?= $ps['jp_diniyah'] ?>
+                                            JP</td>
+                                        <td class="px-4 py-3 text-center font-semibold text-indigo-700"><?= $ps['jp_diknas'] ?>
+                                            JP</td>
                                         <td class="px-4 py-3 text-center font-extrabold text-emerald-700 bg-emerald-50/30">
                                             <?= $ps['jp_terlaksana'] ?> JP
                                         </td>
                                         <td class="px-4 py-3 text-center font-semibold text-amber-800 bg-amber-50/30">
                                             <?= $ps['jp_total'] > 0 ? $ps['jp_total'] . ' JP' : '-' ?>
                                         </td>
-                                        <td class="px-4 py-3 text-center font-bold bg-rose-50/30 <?= $ps['jp_kosong'] > 0 ? 'text-rose-600' : 'text-slate-400' ?>">
+                                        <td
+                                            class="px-4 py-3 text-center font-bold bg-rose-50/30 <?= $ps['jp_kosong'] > 0 ? 'text-rose-600' : 'text-slate-400' ?>">
                                             <?= $ps['jp_kosong'] > 0 ? $ps['jp_kosong'] . ' JP' : '0' ?>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
                             <?php else: ?>
                                 <tr>
-                                    <td colspan="8" class="px-4 py-6 text-center text-slate-400 italic">Tidak ada data jam pelajaran untuk periode ini.</td>
+                                    <td colspan="8" class="px-4 py-6 text-center text-slate-400 italic">Tidak ada data jam
+                                        pelajaran untuk periode ini.</td>
                                 </tr>
                             <?php endif; ?>
                         </tbody>
@@ -632,17 +709,23 @@ $tot_sp1_aktif = count($sp1_list_all);
 
             <!-- SECTION 3: TABEL REKAPITULASI ABSENSI & KEDISIPLINAN PEGAWAI -->
             <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
-                <div class="px-6 py-4 bg-gradient-to-r from-slate-900 to-indigo-950 text-white flex justify-between items-center">
+                <div
+                    class="px-6 py-4 bg-gradient-to-r from-slate-900 to-indigo-950 text-white flex justify-between items-center">
                     <div class="flex items-center gap-3">
-                        <div class="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-300 flex items-center justify-center font-bold text-sm border border-indigo-500/30">
+                        <div
+                            class="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-300 flex items-center justify-center font-bold text-sm border border-indigo-500/30">
                             <i class="fas fa-id-card-clip"></i>
                         </div>
                         <div>
                             <h3 class="font-bold text-sm text-white">Monitoring Absensi & Status SP-1 Semester</h3>
-                            <p class="text-[11px] text-slate-300">Rekapitulasi presensi periode <strong><?= date('d M Y', strtotime($start_date)) ?> s/d <?= date('d M Y', strtotime($end_date)) ?> (Cut Off 27 - 26)</strong> & akumulasi Alpa Semester <?= $semester_str ?></p>
+                            <p class="text-[11px] text-slate-300">Rekapitulasi presensi periode
+                                <strong><?= date('d M Y', strtotime($start_date)) ?> s/d
+                                    <?= date('d M Y', strtotime($end_date)) ?> (Cut Off 27 - 26)</strong> & akumulasi
+                                Alpa Semester <?= $semester_str ?></p>
                         </div>
                     </div>
-                    <span class="text-xs bg-indigo-500/20 text-indigo-300 font-semibold px-3 py-1 rounded-full border border-indigo-500/30">
+                    <span
+                        class="text-xs bg-indigo-500/20 text-indigo-300 font-semibold px-3 py-1 rounded-full border border-indigo-500/30">
                         Evaluasi Presensi
                     </span>
                 </div>
@@ -650,7 +733,8 @@ $tot_sp1_aktif = count($sp1_list_all);
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-xs">
                         <thead>
-                            <tr class="bg-slate-100/80 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider">
+                            <tr
+                                class="bg-slate-100/80 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider">
                                 <th class="px-3 py-3 text-center w-10">No</th>
                                 <th class="px-4 py-3">Nama Pegawai</th>
                                 <th class="px-3 py-3 text-center">Total Absen</th>
@@ -658,42 +742,56 @@ $tot_sp1_aktif = count($sp1_list_all);
                                 <th class="px-3 py-3 text-center text-amber-700">Hadir Terlambat</th>
                                 <th class="px-3 py-3 text-center">Rata-rata Terlambat</th>
                                 <th class="px-3 py-3 text-center text-blue-700">Izin</th>
-                                <th class="px-3 py-3 text-center text-rose-700 bg-rose-50/40">Alpa Bulan Ini<span class="block text-[9px] font-mono font-bold text-rose-600">Cut Off 27-26</span></th>
-                                <th class="px-3 py-3 text-center bg-rose-50 text-rose-900">Alpa Semester<span class="block text-[9px] font-mono font-bold text-rose-700">Batas SP-1: 3</span></th>
+                                <th class="px-3 py-3 text-center text-rose-700 bg-rose-50/40">Alpa Bulan Ini<span
+                                        class="block text-[9px] font-mono font-bold text-rose-600">Cut Off 27-26</span>
+                                </th>
+                                <th class="px-3 py-3 text-center bg-rose-50 text-rose-900">Alpa Semester<span
+                                        class="block text-[9px] font-mono font-bold text-rose-700">Batas SP-1: 3</span>
+                                </th>
                                 <th class="px-3 py-3 text-center">Status SP-1</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             <?php if (!empty($pegawai_summary)): ?>
-                                <?php $no=1; foreach ($pegawai_summary as $ps): ?>
+                                <?php $no = 1;
+                                foreach ($pegawai_summary as $ps): ?>
                                     <tr class="hover:bg-slate-50/80 transition duration-150">
                                         <td class="px-3 py-3 text-center font-semibold text-slate-500"><?= $no++ ?></td>
                                         <td class="px-4 py-3 font-bold text-slate-800">
                                             <?= htmlspecialchars($ps['nama']) ?>
-                                            <span class="block text-[10px] text-slate-400 font-normal"><?= htmlspecialchars($ps['role'] ?: 'Pegawai') ?></span>
+                                            <span
+                                                class="block text-[10px] text-slate-400 font-normal"><?= htmlspecialchars($ps['role'] ?: 'Pegawai') ?></span>
                                         </td>
-                                        <td class="px-3 py-3 text-center font-bold text-slate-700"><?= $ps['total_absen'] ?> Hari</td>
+                                        <td class="px-3 py-3 text-center font-bold text-slate-700"><?= $ps['total_absen'] ?>
+                                            Hari</td>
                                         <td class="px-3 py-3 text-center font-extrabold text-emerald-600 bg-emerald-50/30">
                                             <?= $ps['hadir_tepat'] ?>
                                         </td>
-                                        <td class="px-3 py-3 text-center font-extrabold <?= $ps['hadir_terlambat'] > 0 ? 'text-amber-600 bg-amber-50/30' : 'text-slate-400' ?>">
+                                        <td
+                                            class="px-3 py-3 text-center font-extrabold <?= $ps['hadir_terlambat'] > 0 ? 'text-amber-600 bg-amber-50/30' : 'text-slate-400' ?>">
                                             <?= $ps['hadir_terlambat'] ?>
                                         </td>
-                                        <td class="px-3 py-3 text-center font-medium <?= $ps['avg_terlambat'] > 0 ? 'text-amber-700' : 'text-slate-400' ?>">
+                                        <td
+                                            class="px-3 py-3 text-center font-medium <?= $ps['avg_terlambat'] > 0 ? 'text-amber-700' : 'text-slate-400' ?>">
                                             <?= $ps['avg_terlambat'] > 0 ? $ps['avg_terlambat'] . ' Menit' : '-' ?>
                                         </td>
                                         <td class="px-3 py-3 text-center font-semibold text-blue-600"><?= $ps['izin'] ?></td>
-                                        <td class="px-3 py-3 text-center font-extrabold <?= $ps['alpa'] > 0 ? 'text-rose-600 bg-rose-50/40' : 'text-slate-400' ?>"><?= $ps['alpa'] ?></td>
-                                        <td class="px-3 py-3 text-center font-extrabold bg-rose-50/50 <?= $ps['alpa_semester'] >= 3 ? 'text-rose-700' : 'text-slate-600' ?>">
+                                        <td
+                                            class="px-3 py-3 text-center font-extrabold <?= $ps['alpa'] > 0 ? 'text-rose-600 bg-rose-50/40' : 'text-slate-400' ?>">
+                                            <?= $ps['alpa'] ?></td>
+                                        <td
+                                            class="px-3 py-3 text-center font-extrabold bg-rose-50/50 <?= $ps['alpa_semester'] >= 3 ? 'text-rose-700' : 'text-slate-600' ?>">
                                             <?= $ps['alpa_semester'] ?> / 3 Hari
                                         </td>
                                         <td class="px-3 py-3 text-center">
                                             <?php if (!empty($ps['sp1_data'])): ?>
-                                                <span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-rose-100 text-rose-800 border border-rose-200">
+                                                <span
+                                                    class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-rose-100 text-rose-800 border border-rose-200">
                                                     ⚠️ Terbit SP-1
                                                 </span>
                                             <?php else: ?>
-                                                <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                <span
+                                                    class="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                                     🟢 Aman
                                                 </span>
                                             <?php endif; ?>
@@ -702,7 +800,8 @@ $tot_sp1_aktif = count($sp1_list_all);
                                 <?php endforeach; ?>
                             <?php else: ?>
                                 <tr>
-                                    <td colspan="10" class="px-4 py-6 text-center text-slate-400 italic">Tidak ada data presensi absensi untuk periode ini.</td>
+                                    <td colspan="10" class="px-4 py-6 text-center text-slate-400 italic">Tidak ada data
+                                        presensi absensi untuk periode ini.</td>
                                 </tr>
                             <?php endif; ?>
                         </tbody>
@@ -711,9 +810,11 @@ $tot_sp1_aktif = count($sp1_list_all);
             </div>
 
             <!-- REKOMENDASI DAN INSIGHT AI HRD -->
-            <div class="bg-gradient-to-r from-amber-900 via-slate-900 to-amber-950 rounded-2xl p-6 text-white shadow-md border border-amber-800/40">
+            <div
+                class="bg-gradient-to-r from-amber-900 via-slate-900 to-amber-950 rounded-2xl p-6 text-white shadow-md border border-amber-800/40">
                 <div class="flex items-start gap-4">
-                    <div class="w-12 h-12 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center text-2xl font-bold flex-shrink-0 shadow-lg">
+                    <div
+                        class="w-12 h-12 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center text-2xl font-bold flex-shrink-0 shadow-lg">
                         <i class="fas fa-brain"></i>
                     </div>
                     <div class="space-y-1">
@@ -722,9 +823,13 @@ $tot_sp1_aktif = count($sp1_list_all);
                         </h4>
                         <p class="text-xs text-slate-300 leading-relaxed">
                             <?php if ($tot_sp1_aktif > 0): ?>
-                                Terdapat <span class="text-rose-400 font-bold"><?= $tot_sp1_aktif ?> pegawai</span> yang telah diterbitkan **Surat Peringatan 1 (SP-1)** pada semester <?= $semester_str ?> karena mencapai 3 hari Alpa tanpa izin. Notifikasi otomatis via WhatsApp telah dilesatkan ke Ybs & Bos.
+                                Terdapat <span class="text-rose-400 font-bold"><?= $tot_sp1_aktif ?> pegawai</span> yang
+                                telah diterbitkan **Surat Peringatan 1 (SP-1)** pada semester <?= $semester_str ?> karena
+                                mencapai 3 hari Alpa tanpa izin. Notifikasi otomatis via WhatsApp telah dilesatkan ke Ybs &
+                                Bos.
                             <?php else: ?>
-                                Kedisiplinan kehadiran pegawai semester <?= $semester_str ?> dalam kondisi **Sangat Baik**. Belum ada pegawai yang mencapai 3 hari Alpa tanpa izin.
+                                Kedisiplinan kehadiran pegawai semester <?= $semester_str ?> dalam kondisi **Sangat Baik**.
+                                Belum ada pegawai yang mencapai 3 hari Alpa tanpa izin.
                             <?php endif; ?>
                         </p>
                     </div>
@@ -745,4 +850,5 @@ $tot_sp1_aktif = count($sp1_list_all);
         });
     </script>
 </body>
+
 </html>

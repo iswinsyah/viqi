@@ -2002,6 +2002,19 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
                 (position) => {
                     userLatitude = position.coords.latitude;
                     userLongitude = position.coords.longitude;
+                    window.userAccuracy = position.coords.accuracy || 0;
+                    window.isMocked = (position.coords.isMock || position.mocked) ? 1 : 0;
+                    let mockReason = '';
+                    if (position.coords.isMock || position.mocked) {
+                        mockReason = 'Mock Location Provider Terdeteksi di Perangkat';
+                    } else if (navigator.webdriver) {
+                        window.isMocked = 1;
+                        mockReason = 'Browser Emulasi / Otomatisasi Terdeteksi';
+                    } else if (position.coords.accuracy === 0) {
+                        window.isMocked = 1;
+                        mockReason = 'Akurasi GPS 0 meter (Indikasi Injeksi Fake GPS)';
+                    }
+                    window.mockReason = mockReason;
 
                     let closestLocation = null;
                     let minDistance = null;
@@ -2132,6 +2145,7 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
             formData.append('user_lon', userLongitude);
             formData.append('gps_accuracy', window.userAccuracy || 0);
             formData.append('is_mock', window.isMocked || 0);
+            formData.append('mock_reason', window.mockReason || '');
             formData.append('jenis_absen', jenisAbsen);
             if (jenisAbsen === 'Pegawai') {
                 formData.append('shift', currentShift);

@@ -132,18 +132,13 @@ $conn->query("CREATE TABLE IF NOT EXISTS jadwal_rapat (
 @$conn->query("ALTER TABLE jadwal_rapat ADD COLUMN lokasi_longitude DECIMAL(11, 8) DEFAULT NULL AFTER lokasi_latitude");
 @$conn->query("ALTER TABLE jadwal_rapat ADD COLUMN lokasi_radius INT DEFAULT 75 AFTER lokasi_longitude");
 
-// Auto-Recovery: Pulihkan seluruh akun pegawai/ustadz yang dinonaktifkan akibat false-positive deteksi Fake GPS
-@$conn->query("UPDATE akun_ustadz SET status_pegawai = 'Pengabdian', is_active = 1 WHERE status_pegawai = 'Nonaktif' AND id IN (SELECT DISTINCT ustadz_id FROM absensi_pegawai WHERE status_kehadiran LIKE '%Ditolak (Akun Dimatikan)%' OR keterangan LIKE '%Terdeteksi Fake GPS%')");
-@$conn->query("UPDATE app_users SET status_aktif = 1 WHERE status_aktif = 0 AND (ref_id IN (SELECT DISTINCT ustadz_id FROM absensi_pegawai WHERE status_kehadiran LIKE '%Ditolak (Akun Dimatikan)%' OR keterangan LIKE '%Terdeteksi Fake GPS%') OR nama_lengkap LIKE '%Imaduddien%')");
-@$conn->query("UPDATE akun_ustadz SET status_pegawai = 'Pengabdian', is_active = 1 WHERE (nama LIKE '%Imaduddien%' OR username LIKE '%imaduddien%') AND status_pegawai = 'Nonaktif'");
-@$conn->query("DELETE FROM absensi_pegawai WHERE DATE(waktu_absen) = CURDATE() AND (status_kehadiran LIKE '%Ditolak (Akun Dimatikan)%' OR keterangan LIKE '%Terdeteksi Fake GPS%')");
-
 $ustadz_id = $_SESSION['ustadz_id'];
 $qr_data_base64 = $_POST['qr_data'] ?? '';
 $user_lat = (float) ($_POST['user_lat'] ?? 0);
 $user_lon = (float) ($_POST['user_lon'] ?? 0);
 $gps_accuracy = isset($_POST['gps_accuracy']) ? (float) $_POST['gps_accuracy'] : null;
 $is_mock_client = (int) ($_POST['is_mock'] ?? 0);
+$mock_reason = trim($_POST['mock_reason'] ?? '');
 $req_jenis_absen = $_POST['jenis_absen'] ?? 'Harian';
 
 // Parameter Jadwal Pelajaran (Sinkronisasi KBM Ustadz, Tutor, Trainer)
@@ -330,14 +325,102 @@ if ($user_lat == 0 || $user_lon == 0) {
 }
 
 // =========================================================================
-// ATURAN PROTEKSI GEOLOKASI (RADIUS FISIK HAVERSINE 75 METER)
+// ATURAN PROTEKSI GEOLOKASI (ANTI-FAKE GPS & RADIUS FISIK HAVERSINE 75 METER)
 // =========================================================================
-// Catatan: Pengecekan koordinat statis lintas hari & akurasi < 1m telah dinonaktifkan
-// karena terbukti menimbulkan false-positive pada smartphone/laptop yang terhubung
-// ke Wi-Fi sekolah (Google Geolocation mengembalikan koordinat statis router Wi-Fi yang sama persis).
-// Keamanan absensi sepenuhnya dijamin secara adil & akurat oleh verifikasi radius Haversine (maks 75m dari gedung resmi).
 $is_fake_gps = false;
 $fake_gps_reason = '';
+
+// 1. Deteksi Mock Location Provider dari API Perangkat Klien (Android / Browser)
+if ($is_mock_client === 1) {
+    $is_fake_gps = true;
+    $fake_gps_reason = !empty($mock_reason) ? $mock_reason : 'Mock Location Provider Terdeteksi di Perangkat';
+}
+
+// 2. Deteksi Nilai Akurasi Anomali (0 meter - ciri khas Fake GPS injection)
+if (!$is_fake_gps && $gps_accuracy !== null && $gps_accuracy === 0.0) {
+    $is_fake_gps = true;
+    $fake_gps_reason = 'Akurasi GPS 0 meter (Indikasi Injeksi Fake GPS)';
+}
+
+// 3. Deteksi Pergerakan Teleportasi Tidak Wajar Hari Ini
+if (!$is_fake_gps) {
+    $res_prev_log = $conn->query("SELECT waktu_absen, koordinat_pegawai FROM absensi_pegawai 
+                                  WHERE ustadz_id = $ustadz_id 
+                                    AND DATE(waktu_absen) = CURDATE() 
+                                    AND koordinat_pegawai IS NOT NULL 
+                                    AND koordinat_pegawai != '' 
+                                  ORDER BY waktu_absen DESC LIMIT 1");
+    if ($res_prev_log && $res_prev_log->num_rows > 0) {
+        $prev_data = $res_prev_log->fetch_assoc();
+        $coords_parts = explode(',', $prev_data['koordinat_pegawai']);
+        if (count($coords_parts) === 2) {
+            $prev_lat = (float)trim($coords_parts[0]);
+            $prev_lon = (float)trim($coords_parts[1]);
+            $time_gap_sec = time() - strtotime($prev_data['waktu_absen']);
+            if ($time_gap_sec > 0 && $time_gap_sec < 300) { // Kurang dari 5 menit
+                $distance_teleport = haversine_distance($user_lat, $user_lon, $prev_lat, $prev_lon);
+                // Kecepatan > 200 km/jam antar log (teleportasi fisik yang mustahil)
+                $speed_kmh = ($distance_teleport / 1000) / ($time_gap_sec / 3600);
+                if ($speed_kmh > 200) {
+                    $is_fake_gps = true;
+                    $fake_gps_reason = "Teleportasi Koordinat Tidak Wajar (" . round($distance_teleport) . "m dalam $time_gap_sec detik)";
+                }
+            }
+        }
+    }
+}
+
+// JIKA TERDETEKSI FAKE GPS -> LANGSUNG TOLAK, REKAM FORENSIK, DAN OTOMATIS NONAKTIFKAN AKUN!
+if ($is_fake_gps) {
+    $waktu_sekarang = date('Y-m-d H:i:s');
+    $koordinat_pegawai = "$user_lat, $user_lon";
+    $status_pelanggaran = 'Ditolak (Akun Dimatikan)';
+    $ket_pelanggaran = "Terdeteksi Fake GPS: $fake_gps_reason";
+
+    // 1. Catat rekor pelanggaran ke absensi_pegawai sebagai bukti forensik
+    $durasi_null = null;
+    $stmt_fake = $conn->prepare("INSERT INTO absensi_pegawai (ustadz_id, waktu_absen, jenis_absen, shift, status_kehadiran, koordinat_pegawai, keterangan, durasi_kerja, rapat_id, jadwal_id, mapel_id, kelas_id, jam_ke, nama_mapel, nama_kelas) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    $stmt_fake->bind_param("isssssssiiiiiss", $ustadz_id, $waktu_sekarang, $req_jenis_absen, $shift, $status_pelanggaran, $koordinat_pegawai, $ket_pelanggaran, $durasi_null, $rapat_id, $req_jadwal_id, $req_mapel_id, $req_kelas_id, $req_jam_ke, $req_nama_mapel, $req_nama_kelas);
+    $stmt_fake->execute();
+    $stmt_fake->close();
+
+    // 2. OTOMATIS NONAKTIFKAN AKUN PEGAWAI SECARA INSTAN
+    $conn->query("UPDATE akun_ustadz SET status_pegawai = 'Nonaktif', is_active = 0 WHERE id = $ustadz_id");
+    $conn->query("UPDATE app_users SET status_aktif = 0 WHERE ref_id = $ustadz_id");
+
+    // 3. Kirim notifikasi WA darurat ke Ketua Yayasan
+    $pesan_wa_yayasan = "🚨 *DARURAT YAYASAN: PELANGGARAN FAKE GPS TERDETEKSI!*\n\n"
+        . "👤 Pegawai: *$nama_pegawai*\n"
+        . "⏰ Waktu: " . date('H:i:s') . " WIB\n"
+        . "📍 Koordinat Terkirim: `$user_lat, $user_lon`\n"
+        . "⚠️ Alasan Deteksi: *$fake_gps_reason*\n\n"
+        . "⚡ *TINDAKAN OTOMATIS:* Akun pegawai telah *LANGSUNG DINONAKTIFKAN / DIMATIKAN* oleh sistem.\n"
+        . "Pegawai tidak dapat absen atau login kembali sebelum menghadap langsung kepada Ketua Yayasan.\n\n"
+        . "-- SADIGS 4.0 Security Guard --";
+    kirim_notifikasi_wa_yayasan($pesan_wa_yayasan);
+
+    // 4. Kirim notifikasi WA peringatan ke nomor pegawai
+    if (!empty($no_wa_pegawai)) {
+        $clean_wa_p = WaNotificationService::formatNumber($no_wa_pegawai);
+        if (!empty($clean_wa_p)) {
+            $pesan_wa_peg = "🚨 *PERINGATAN KERAS: AKUN DINONAKTIFKAN!*\n"
+                . "Villa Quran Baron Malang\n\n"
+                . "Kepada Yth: *$nama_pegawai*\n\n"
+                . "Sistem keamanan mendeteksi penggunaan *Fake GPS / Manipulasi Lokasi*: _$fake_gps_reason_.\n\n"
+                . "⛔ Status Akun: *DINONAKTIFKAN / DIBLOKIR*\n"
+                . "Akun Anda telah dimatikan oleh sistem. Anda tidak dapat melakukan absensi atau login kembali.\n\n"
+                . "Sesuai aturan Yayasan, Anda *WAJIB MENGHADAP LANGSUNG KEPADA KETUA YAYASAN* untuk klarifikasi.\n\n"
+                . "_Sistem Keamanan Absensi SADIGS Pesantren._";
+            WaNotificationService::send($clean_wa_p, $pesan_wa_peg, $conn);
+        }
+    }
+
+    // 5. Kembalikan respon penolakan dan instruksi menghadap Ketua Yayasan
+    die(json_encode([
+        'status' => 'rejected',
+        'message' => "🚨 PELANGGARAN DISIPLIN: Sistem mendeteksi penggunaan Fake GPS / manipulasi lokasi ($fake_gps_reason). Akun Anda telah OTOMATIS DINONAKTIFKAN. Silakan menghadap langsung kepada Ketua Yayasan."
+    ]));
+}
 
 $qr_location_key = '';
 $qr_jenis_absen = $req_jenis_absen;
