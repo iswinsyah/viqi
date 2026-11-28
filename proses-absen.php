@@ -679,7 +679,7 @@ if ($qr_jenis_absen === 'Harian' || $qr_jenis_absen === 'Pegawai') {
     $nama_hari_arr = ['Sunday' => 'Ahad', 'Monday' => 'Senin', 'Tuesday' => 'Selasa', 'Wednesday' => 'Rabu', 'Thursday' => 'Kamis', 'Friday' => 'Jumat', 'Saturday' => 'Sabtu'];
     $nama_bln_arr = [1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'];
     $hari_ini_indo = $nama_hari_arr[date('l')] ?? 'Senin';
-    $tgl_indo = $hari_ini_indo . ', ' . date('d') . ' ' . ($nama_bln_arr[(int)date('m')] ?? date('F')) . ' ' . date('Y');
+    $tgl_indo = $hari_ini_indo . ', ' . date('d') . ' ' . ($nama_bln_arr[(int) date('m')] ?? date('F')) . ' ' . date('Y');
 
     $label_mapel_kelas = (!empty($req_nama_mapel) ? $req_nama_mapel : 'KBM');
     if (!empty($req_nama_kelas)) {
@@ -949,21 +949,21 @@ if ($stmt->execute()) {
         $jam_selesai_kbm = date('H:i') . ' WIB';
 
         $pesan_wa = "📑 *BUKTI KONFIRMASI ABSENSI KBM*\n"
-                  . "🕌 *Villa Quran Baron Malang*\n"
-                  . "━━━━━━━━━━━━━━━━━━━━\n\n"
-                  . "👤 *Pengajar:* $panggilan_pegawai $nama_pegawai\n"
-                  . "📅 *Hari / Tanggal:* $tgl_indo\n"
-                  . "📚 *Mata Pelajaran:* " . (!empty($req_nama_mapel) ? $req_nama_mapel : 'Umum/Diniyyah') . "\n"
-                  . "🏫 *Kelas / Rombel:* " . (!empty($req_nama_kelas) ? $req_nama_kelas : 'Reguler') . "\n"
-                  . "🕒 *Sesi Pelajaran:* $info_slot\n"
-                  . "📋 *Log Kehadiran:* $log_action_title\n"
-                  . "⏰ *Waktu Log:* " . date('H:i:s') . " WIB\n"
-                  . ($status_kehadiran === 'Pulang' ? "⏱ *Waktu Sesi:* $jam_mulai_kbm s/d $jam_selesai_kbm\n⏱ *Durasi Mengajar Riil:* *$durasi_str_final* (Standar Alokasi: 90 Menit)\n" : "")
-                  . "📍 *Lokasi:* $target_location_name\n\n"
-                  . "💬 *Catatan / Konfirmasi Kehadiran:*\n"
-                  . "$pesan_evaluasi\n\n"
-                  . "━━━━━━━━━━━━━━━━━━━━\n"
-                  . "📌 _Pesan ini diterbitkan otomatis oleh sistem SADIGS 4.0 sebagai dokumen barang bukti konfirmasi absensi jam mengajar yang sah (arsip tembusan Ketua Yayasan)._";
+            . "🕌 *Villa Quran Baron Malang*\n"
+            . "━━━━━━━━━━━━━━━━━━━━\n\n"
+            . "👤 *Pengajar:* $panggilan_pegawai $nama_pegawai\n"
+            . "📅 *Hari / Tanggal:* $tgl_indo\n"
+            . "📚 *Mata Pelajaran:* " . (!empty($req_nama_mapel) ? $req_nama_mapel : 'Umum/Diniyyah') . "\n"
+            . "🏫 *Kelas / Rombel:* " . (!empty($req_nama_kelas) ? $req_nama_kelas : 'Reguler') . "\n"
+            . "🕒 *Sesi Pelajaran:* $info_slot\n"
+            . "📋 *Log Kehadiran:* $log_action_title\n"
+            . "⏰ *Waktu Log:* " . date('H:i:s') . " WIB\n"
+            . ($status_kehadiran === 'Pulang' ? "⏱ *Waktu Sesi:* $jam_mulai_kbm s/d $jam_selesai_kbm\n⏱ *Durasi Mengajar Riil:* *$durasi_str_final* (Standar Alokasi: 90 Menit)\n" : "")
+            . "📍 *Lokasi:* $target_location_name\n\n"
+            . "💬 *Catatan / Konfirmasi Kehadiran:*\n"
+            . "$pesan_evaluasi\n\n"
+            . "━━━━━━━━━━━━━━━━━━━━\n"
+            . "📌 _Pesan ini diterbitkan otomatis oleh sistem SADIGS 4.0 sebagai dokumen barang bukti konfirmasi absensi jam mengajar yang sah (arsip tembusan Ketua Yayasan)._";
     } else {
         $wa_header = !empty($is_pelanggaran) ? "⚠️ *PERINGATAN: PELANGGARAN KEDISIPLINAN (TANPA IZIN YAYASAN)*" : "✅ *LAPORAN ABSENSI $qr_jenis_absen*";
         $pesan_wa = "$wa_header\n\n"

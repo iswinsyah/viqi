@@ -36,8 +36,204 @@ if (!function_exists('terbilang_rupiah')) {
     }
 }
 
+// Migration tabel payroll_terkunci dan payroll_periode_lock
+@$conn->query("CREATE TABLE IF NOT EXISTS payroll_periode_lock (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    bulan INT NOT NULL,
+    tahun INT NOT NULL,
+    status_lock ENUM('locked', 'unlocked') DEFAULT 'locked',
+    locked_at DATETIME NOT NULL,
+    total_pegawai INT DEFAULT 0,
+    total_pengeluaran BIGINT DEFAULT 0,
+    catatan VARCHAR(255) DEFAULT NULL,
+    UNIQUE KEY (bulan, tahun)
+)");
+
+@$conn->query("CREATE TABLE IF NOT EXISTS payroll_terkunci (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    ustadz_id INT NOT NULL,
+    bulan INT NOT NULL,
+    tahun INT NOT NULL,
+    status_pegawai VARCHAR(50),
+    grade VARCHAR(5),
+    total_skor_kpi DECIMAL(5,2),
+    gaji_pokok INT DEFAULT 0,
+    tunjangan_total INT DEFAULT 0,
+    honor INT DEFAULT 0,
+    total_pertemuan INT DEFAULT 0,
+    sesi_lengkap_count INT DEFAULT 0,
+    sesi_parsial_count INT DEFAULT 0,
+    total_durasi_kbm_menit INT DEFAULT 0,
+    total_penerimaan INT DEFAULT 0,
+    total_potongan INT DEFAULT 0,
+    total_thp INT DEFAULT 0,
+    data_json LONGTEXT,
+    locked_at DATETIME,
+    UNIQUE KEY (ustadz_id, bulan, tahun),
+    KEY (bulan, tahun)
+)");
+
+if (!function_exists('cek_dan_kunci_payroll_otomatis')) {
+    function cek_dan_kunci_payroll_otomatis($conn, $selected_month, $selected_year) {
+        $m = (int)$selected_month;
+        $y = (int)$selected_year;
+
+        // Waktu batas cut-off: Tanggal 26 bulan bersangkutan pukul 21:00:00 WIB
+        $cutoff_timestamp = strtotime(sprintf('%04d-%02d-26 21:00:00', $y, $m));
+
+        // Jika waktu sekarang belum mencapai batas cut off, jangan kunci
+        if (time() < $cutoff_timestamp) {
+            return false;
+        }
+
+        // Cek apakah periode ini sudah terkunci sebelumnya
+        $q_chk = $conn->query("SELECT id, status_lock FROM payroll_periode_lock WHERE bulan = $m AND tahun = $y LIMIT 1");
+        if ($q_chk && $q_chk->num_rows > 0) {
+            $lock_row = $q_chk->fetch_assoc();
+            if ($lock_row['status_lock'] === 'locked') {
+                return true; // Sudah terkunci
+            }
+        }
+
+        // --- LAKUKAN PENGUNCIAN & PEMBEKUAN PAYROLL SEMUA PEGAWAI SECARA OTOMATIS ---
+        $res_peg = $conn->query("SELECT id, nama, role FROM akun_ustadz WHERE status_pegawai != 'Nonaktif' ORDER BY nama ASC");
+        if (!$res_peg || $res_peg->num_rows === 0) {
+            return false;
+        }
+
+        $total_pegawai_count = 0;
+        $total_pengeluaran_thp = 0;
+        $waktu_kunci = date('Y-m-d H:i:s');
+
+        while ($peg = $res_peg->fetch_assoc()) {
+            $uid = (int)$peg['id'];
+            $p_calc = hitung_payroll_pegawai_kalkulasi($conn, $uid, $m, $y);
+            if ($p_calc) {
+                $p_calc['is_locked'] = true;
+                $p_calc['locked_at'] = $waktu_kunci;
+
+                $st_peg = $conn->real_escape_string($p_calc['status_pegawai'] ?? '');
+                $grd = $conn->real_escape_string($p_calc['grade'] ?? 'C');
+                $skor_kpi = (float)($p_calc['total_skor_kpi'] ?? 0);
+                $g_pokok = (int)($p_calc['gaji_pokok'] ?? 0);
+                $t_tunj = (int)($p_calc['tunjangan_total'] ?? 0);
+                $hnr = (int)($p_calc['honor'] ?? 0);
+                $t_pertemuan = (int)($p_calc['total_pertemuan'] ?? 0);
+                $sesi_l = (int)($p_calc['sesi_lengkap_count'] ?? 0);
+                $sesi_p = (int)($p_calc['sesi_parsial_count'] ?? 0);
+                $tot_durasi = (int)($p_calc['total_durasi_kbm_menit'] ?? 0);
+                $tot_terima = (int)($p_calc['total_penerimaan'] ?? 0);
+                $tot_pot = (int)($p_calc['total_potongan'] ?? 0);
+                $tot_thp = (int)($p_calc['total_thp'] ?? 0);
+                $json_data = $conn->real_escape_string(json_encode($p_calc, JSON_UNESCAPED_UNICODE));
+
+                $conn->query("INSERT INTO payroll_terkunci 
+                    (ustadz_id, bulan, tahun, status_pegawai, grade, total_skor_kpi, gaji_pokok, tunjangan_total, honor, total_pertemuan, sesi_lengkap_count, sesi_parsial_count, total_durasi_kbm_menit, total_penerimaan, total_potongan, total_thp, data_json, locked_at)
+                    VALUES 
+                    ($uid, $m, $y, '$st_peg', '$grd', $skor_kpi, $g_pokok, $t_tunj, $hnr, $t_pertemuan, $sesi_l, $sesi_p, $tot_durasi, $tot_terima, $tot_pot, $tot_thp, '$json_data', '$waktu_kunci')
+                    ON DUPLICATE KEY UPDATE 
+                    status_pegawai = VALUES(status_pegawai),
+                    grade = VALUES(grade),
+                    total_skor_kpi = VALUES(total_skor_kpi),
+                    gaji_pokok = VALUES(gaji_pokok),
+                    tunjangan_total = VALUES(tunjangan_total),
+                    honor = VALUES(honor),
+                    total_pertemuan = VALUES(total_pertemuan),
+                    sesi_lengkap_count = VALUES(sesi_lengkap_count),
+                    sesi_parsial_count = VALUES(sesi_parsial_count),
+                    total_durasi_kbm_menit = VALUES(total_durasi_kbm_menit),
+                    total_penerimaan = VALUES(total_penerimaan),
+                    total_potongan = VALUES(total_potongan),
+                    total_thp = VALUES(total_thp),
+                    data_json = VALUES(data_json),
+                    locked_at = VALUES(locked_at)
+                ");
+
+                $total_pegawai_count++;
+                $total_pengeluaran_thp += $tot_thp;
+            }
+        }
+
+        // Catat penguncian master periode
+        $nama_bulan_arr = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
+            7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+        ];
+        $nama_bln = $nama_bulan_arr[$m] ?? "Bulan $m";
+
+        $conn->query("INSERT INTO payroll_periode_lock 
+            (bulan, tahun, status_lock, locked_at, total_pegawai, total_pengeluaran, catatan)
+            VALUES 
+            ($m, $y, 'locked', '$waktu_kunci', $total_pegawai_count, $total_pengeluaran_thp, 'Otomatis Cut Off per Tanggal 26 Pukul 21:00 WIB')
+            ON DUPLICATE KEY UPDATE 
+            status_lock = 'locked',
+            locked_at = VALUES(locked_at),
+            total_pegawai = VALUES(total_pegawai),
+            total_pengeluaran = VALUES(total_pengeluaran),
+            catatan = VALUES(catatan)
+        ");
+
+        // Kirim Notifikasi WA ke Ketua Yayasan
+        $BOS_WA = "6281234567890";
+        if (defined('BOS_WHATSAPP')) {
+            $BOS_WA = BOS_WHATSAPP;
+        } elseif (isset($GLOBALS['BOS_WA'])) {
+            $BOS_WA = $GLOBALS['BOS_WA'];
+        }
+
+        $pesan_wa = "🔒 *NOTIFIKASI YAYASAN: CUT-OFF PAYROLL OTOMATIS TERTUTUP*\n"
+                  . "🕌 *Villa Quran Baron Malang*\n"
+                  . "━━━━━━━━━━━━━━━━━━━━\n\n"
+                  . "📅 *Periode Gaji:* $nama_bln $y\n"
+                  . "⏰ *Waktu Cut-Off:* 26 $nama_bln $y (Pukul 21:00 WIB)\n"
+                  . "👥 *Total Pegawai Terkunci:* $total_pegawai_count Orang\n"
+                  . "💰 *Total Beban Payroll (THP):* Rp " . number_format($total_pengeluaran_thp, 0, ',', '.') . "\n\n"
+                  . "✅ *Status:* *TERKUNCI & PERMANEN*\n"
+                  . "Sistem telah membekukan seluruh data gaji, honor KBM, rincian presensi, dan KPI periode ini. Data dijamin tidak akan bergeser lagi.\n\n"
+                  . "━━━━━━━━━━━━━━━━━━━━\n"
+                  . "_Sistem Payroll Otomatis SADIGS Pesantren._";
+
+        if (class_exists('WaNotificationService')) {
+            WaNotificationService::send($BOS_WA, $pesan_wa, $conn);
+        }
+
+        return true;
+    }
+}
+
 if (!function_exists('hitung_payroll_pegawai')) {
     function hitung_payroll_pegawai($conn, $ustadz_id, $selected_month, $selected_year) {
+        $m = (int)$selected_month;
+        $y = (int)$selected_year;
+        $uid = (int)$ustadz_id;
+
+        // 1. Jalankan auto-cut-off jika sudah melewati tanggal 26 pukul 21:00 WIB
+        cek_dan_kunci_payroll_otomatis($conn, $m, $y);
+
+        // 2. Jika periode sudah terkunci, baca data snapshot arsip permanen
+        $q_freeze = $conn->query("SELECT data_json, locked_at FROM payroll_terkunci WHERE ustadz_id = $uid AND bulan = $m AND tahun = $y LIMIT 1");
+        if ($q_freeze && $q_freeze->num_rows > 0) {
+            $row_freeze = $q_freeze->fetch_assoc();
+            $data = json_decode($row_freeze['data_json'], true);
+            if (is_array($data)) {
+                $data['is_locked'] = true;
+                $data['locked_at'] = $row_freeze['locked_at'];
+                return $data;
+            }
+        }
+
+        // 3. Jika belum terkunci (periode berjalan), hitung secara realtime/live
+        $live = hitung_payroll_pegawai_kalkulasi($conn, $uid, $m, $y);
+        if ($live) {
+            $live['is_locked'] = false;
+            $live['locked_at'] = null;
+        }
+        return $live;
+    }
+}
+
+if (!function_exists('hitung_payroll_pegawai_kalkulasi')) {
+    function hitung_payroll_pegawai_kalkulasi($conn, $ustadz_id, $selected_month, $selected_year) {
         // 1. Setup & Self Healing Pengaturan Gaji
         @$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN gaji_grade_c INT DEFAULT 20000");
         @$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN gaji_grade_b INT DEFAULT 22500");

@@ -39,6 +39,13 @@ if ($res_pegawai && $res_pegawai->num_rows > 0) {
 }
 
 // Summary Statistics
+$is_period_locked = false;
+$locked_time_str = null;
+if (!empty($payroll_list[0]['is_locked'])) {
+    $is_period_locked = true;
+    $locked_time_str = $payroll_list[0]['locked_at'] ?? null;
+}
+
 $total_gaji_pokok = array_sum(array_column($payroll_list, 'gaji_pokok'));
 $total_tunjangan  = array_sum(array_column($payroll_list, 'tunjangan_total'));
 $total_honor      = array_sum(array_column($payroll_list, 'honor'));
@@ -146,6 +153,17 @@ $total_employees  = count($payroll_list);
                         <p class="text-xs text-gray-500 mt-1">
                             Perhitungan transparan: <strong>Gaji Pokok</strong> + <strong>Tunjangan (KPI & Presensi)</strong> + <strong>Honor KBM</strong> = <strong>Take Home Pay (THP)</strong>.
                         </p>
+                        <div class="mt-2">
+                            <?php if ($is_period_locked): ?>
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-xs">
+                                    <i class="fas fa-lock text-emerald-600"></i> Tutup Buku Terkunci Permanen (Cut-Off: 26 <?= $months[$selected_month] ?> Pukul 21:00 WIB)
+                                </span>
+                            <?php else: ?>
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300 shadow-xs">
+                                    <i class="fas fa-clock text-amber-600"></i> Periode Berjalan (Otomatis Terkunci: 26 <?= $months[$selected_month] ?> Pukul 21:00 WIB)
+                                </span>
+                            <?php endif; ?>
+                        </div>
                     </div>
                     <!-- Filter Form -->
                     <form method="GET" class="flex items-center gap-2 bg-white p-1.5 rounded-2xl border border-gray-200 shadow-xs">

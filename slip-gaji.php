@@ -345,6 +345,11 @@ $active_menu = 'slip_gaji';
                         <div>
                             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Siklus Kerja</span>
                             <span class="font-bold text-slate-800 block"><?= date('d/m/Y', strtotime($payroll['start_date'])) ?> - <?= date('d/m/Y', strtotime($payroll['end_date'])) ?></span>
+                            <?php if (!empty($payroll['is_locked'])): ?>
+                                <span class="text-[9px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded border border-emerald-300 inline-flex items-center gap-1 mt-0.5"><i class="fas fa-lock text-[8px]"></i> Terkunci</span>
+                            <?php else: ?>
+                                <span class="text-[9px] font-bold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded border border-amber-300 inline-flex items-center gap-1 mt-0.5"><i class="fas fa-clock text-[8px]"></i> Berjalan</span>
+                            <?php endif; ?>
                         </div>
                     </div>
 

@@ -2426,6 +2426,17 @@ if (($current_hour >= '21' || $force_hrd_laporan) && (!$hrd_laporan_done || $for
     
     // Pemindaian Otomatis Penerbitan SP-1 Pegawai (Alpa 3 Hari per Semester)
     periksa_dan_terbitkan_sp1_pegawai($conn);
+
+    // Otomasi Cut-Off & Tutup Buku Payroll Bulanan (Tiap Tanggal 26 Pukul 21:00 WIB)
+    if ((int)date('d') >= 26) {
+        require_once __DIR__ . '/helper-payroll.php';
+        if (function_exists('cek_dan_kunci_payroll_otomatis')) {
+            cek_dan_kunci_payroll_otomatis($conn, (int)date('m'), (int)date('Y'));
+            if (function_exists('logAgent')) {
+                logAgent("🔒 CUT-OFF PAYROLL OTOMATIS: Berhasil diverifikasi/dikunci per tanggal 26 pukul 21:00 WIB.");
+            }
+        }
+    }
     
     // Ambil daftar seluruh pegawai aktif (Aktif/Pengabdian/Kosong, bukan Nonaktif)
     $res_pegawai = $conn->query("SELECT id, nama, role FROM akun_ustadz WHERE (status_pegawai IS NULL OR status_pegawai != 'Nonaktif') ORDER BY nama ASC");
