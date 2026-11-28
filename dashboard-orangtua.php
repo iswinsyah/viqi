@@ -80,6 +80,8 @@ $ortu_nama = $_SESSION['orangtua_nama'] ?? 'Orang Tua / Wali';
             </div>
         </header>
 
+        <?php include_once __DIR__ . '/includes/component-password-alarm.php'; ?>
+
         <!-- MAIN SCROLLABLE BODY -->
         <main class="flex-1 overflow-x-hidden overflow-y-auto bg-slate-100 p-4 sm:p-6 lg:p-8 pb-24 md:pb-8">
             <div class="max-w-6xl mx-auto space-y-6">

@@ -30,7 +30,7 @@ $conn->query("CREATE TABLE IF NOT EXISTS jurnal_mengajar (
 
 // --- Handler Hapus Jurnal ---
 if (isset($_GET['hapus_jurnal_id'])) {
-    $id = (int)$_GET['hapus_jurnal_id'];
+    $id = (int) $_GET['hapus_jurnal_id'];
     $conn->query("DELETE FROM jurnal_mengajar WHERE id = $id AND ustadz_id = $ustadz_id");
     header("Location: admin-absensi-pegawai.php?view=absensi&sukses_jurnal=deleted");
     exit;
@@ -39,7 +39,7 @@ if (isset($_GET['hapus_jurnal_id'])) {
 // --- Handler Simpan / Update Jurnal ---
 $pesan_jurnal_sukses = "";
 if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['action']) && $_POST['action'] === 'simpan_jurnal') {
-    $id = !empty($_POST['jurnal_id']) ? (int)$_POST['jurnal_id'] : 0;
+    $id = !empty($_POST['jurnal_id']) ? (int) $_POST['jurnal_id'] : 0;
     $tanggal = $conn->real_escape_string($_POST['tanggal']);
     $kelas = $conn->real_escape_string($_POST['kelas']);
     $mata_pelajaran = $conn->real_escape_string($_POST['mata_pelajaran']);
@@ -63,29 +63,41 @@ $edit_jurnal_mode = false;
 $jurnal_edit_data = null;
 if (isset($_GET['edit_jurnal_id'])) {
     $edit_jurnal_mode = true;
-    $id = (int)$_GET['edit_jurnal_id'];
+    $id = (int) $_GET['edit_jurnal_id'];
     $res = $conn->query("SELECT * FROM jurnal_mengajar WHERE id = $id AND ustadz_id = $ustadz_id");
-    if ($res) $jurnal_edit_data = $res->fetch_assoc();
+    if ($res)
+        $jurnal_edit_data = $res->fetch_assoc();
 }
 
 if (isset($_GET['sukses_jurnal'])) {
-    if ($_GET['sukses_jurnal'] === 'created') $pesan_jurnal_sukses = "Jurnal baru berhasil disimpan!";
-    elseif ($_GET['sukses_jurnal'] === 'updated') $pesan_jurnal_sukses = "Jurnal berhasil diupdate!";
-    elseif ($_GET['sukses_jurnal'] === 'deleted') $pesan_jurnal_sukses = "Jurnal berhasil dihapus!";
+    if ($_GET['sukses_jurnal'] === 'created')
+        $pesan_jurnal_sukses = "Jurnal baru berhasil disimpan!";
+    elseif ($_GET['sukses_jurnal'] === 'updated')
+        $pesan_jurnal_sukses = "Jurnal berhasil diupdate!";
+    elseif ($_GET['sukses_jurnal'] === 'deleted')
+        $pesan_jurnal_sukses = "Jurnal berhasil dihapus!";
 }
 
 // Ambil daftar kelas dari Master Kelas (Ruang Yayasan)
 $daftar_kelas = [];
 $res_kelas = $conn->query("SELECT nama_kelas FROM master_kelas ORDER BY nama_kelas ASC");
 if ($res_kelas && $res_kelas->num_rows > 0) {
-    while($row = $res_kelas->fetch_assoc()) {
+    while ($row = $res_kelas->fetch_assoc()) {
         $daftar_kelas[] = $row['nama_kelas'];
     }
 } else {
     $daftar_kelas = [
-        'Kelas 7', 'Kelas 8', 'Kelas 9', 'Kelas 10', 'Kelas 11', 'Kelas 12',
-        'Kelas A', 'Kelas B', 'Kelas C',
-        'Kelas Rijal', 'Kelas Nisa'
+        'Kelas 7',
+        'Kelas 8',
+        'Kelas 9',
+        'Kelas 10',
+        'Kelas 11',
+        'Kelas 12',
+        'Kelas A',
+        'Kelas B',
+        'Kelas C',
+        'Kelas Rijal',
+        'Kelas Nisa'
     ];
 }
 
@@ -94,7 +106,7 @@ $daftar_mapel_grouped = ['Diknas' => [], 'Diniyah' => [], 'Solopreneur' => [], '
 $mapel_kategori_lookup = [];
 $res_mapel = $conn->query("SELECT nama_mapel, kategori_mapel FROM master_mapel WHERE status_aktif = 1 ORDER BY kategori_mapel ASC, nama_mapel ASC");
 if ($res_mapel && $res_mapel->num_rows > 0) {
-    while($row = $res_mapel->fetch_assoc()) {
+    while ($row = $res_mapel->fetch_assoc()) {
         $kat = trim($row['kategori_mapel'] ?? '');
         $kat_lower = strtolower($kat);
         if (strpos($kat_lower, 'diknas') !== false || strpos($kat_lower, 'pkbm') !== false) {
@@ -114,7 +126,8 @@ if ($res_mapel && $res_mapel->num_rows > 0) {
     $daftar_mapel_grouped['Diknas'] = ['Matematika', 'Bahasa Indonesia', 'IPA', 'IPS', 'Bahasa Inggris', 'PKn'];
     $daftar_mapel_grouped['Solopreneur'] = ['Inkubator Bisnis', 'Digital Marketing', 'Coding & AI', 'Public Speaking'];
     foreach ($daftar_mapel_grouped as $g => $list) {
-        foreach ($list as $m) $mapel_kategori_lookup[$m] = $g;
+        foreach ($list as $m)
+            $mapel_kategori_lookup[$m] = $g;
     }
 }
 
@@ -157,11 +170,15 @@ if ($q_peg_today) {
     while ($row = $q_peg_today->fetch_assoc()) {
         $s = $row['shift'] ?? '';
         if (strpos($s, '2') !== false) {
-            if ($row['status_kehadiran'] === 'Masuk') $shift2_masuk = $row;
-            elseif ($row['status_kehadiran'] === 'Pulang') $shift2_pulang = $row;
+            if ($row['status_kehadiran'] === 'Masuk')
+                $shift2_masuk = $row;
+            elseif ($row['status_kehadiran'] === 'Pulang')
+                $shift2_pulang = $row;
         } else {
-            if ($row['status_kehadiran'] === 'Masuk') $shift1_masuk = $row;
-            elseif ($row['status_kehadiran'] === 'Pulang') $shift1_pulang = $row;
+            if ($row['status_kehadiran'] === 'Masuk')
+                $shift1_masuk = $row;
+            elseif ($row['status_kehadiran'] === 'Pulang')
+                $shift1_pulang = $row;
         }
     }
 }
@@ -181,14 +198,16 @@ $q_dinas_today = $conn->query("SELECT id, status_kehadiran, waktu_absen, shift, 
     ORDER BY waktu_absen ASC");
 if ($q_dinas_today) {
     while ($drow = $q_dinas_today->fetch_assoc()) {
-        if ($drow['status_kehadiran'] === 'Masuk') $dinas_today_masuk = $drow;
-        elseif ($drow['status_kehadiran'] === 'Pulang') $dinas_today_pulang = $drow;
+        if ($drow['status_kehadiran'] === 'Masuk')
+            $dinas_today_masuk = $drow;
+        elseif ($drow['status_kehadiran'] === 'Pulang')
+            $dinas_today_pulang = $drow;
     }
 }
 
 // Penentuan Shift Default Cerdas Berdasarkan Waktu Sekarang & Status Aktif
-$current_h = (int)date('H');
-$current_m = (int)date('i');
+$current_h = (int) date('H');
+$current_m = (int) date('i');
 $current_min = ($current_h * 60) + $current_m;
 $default_active_shift = ($current_min >= 840) ? 'Shift 2' : 'Shift 1'; // Jam 14.00 WIB batas siang/sore
 if ($shift1_masuk && !$shift1_pulang) {
@@ -214,48 +233,61 @@ if ($rapat_aktif) {
     $rapat_id = $rapat_aktif['id'];
     $pengundang = $rapat_aktif['pengundang'];
     $peserta_json = $rapat_aktif['peserta_terundang'] ?? null;
-    
+
     if (in_array('super_admin', $user_roles)) {
         $is_invited_rapat = true;
     } elseif (!empty($peserta_json)) {
         $target_data = json_decode($peserta_json, true);
         $t_roles = $target_data['roles'] ?? [];
         $t_ids = array_map('intval', $target_data['ids'] ?? []);
-        
-        if (in_array((int)$ustadz_id, $t_ids)) {
+
+        if (in_array((int) $ustadz_id, $t_ids)) {
             $is_invited_rapat = true;
         } elseif (in_array('semua_pegawai', $t_roles)) {
             $is_invited_rapat = true;
         } else {
             foreach ($t_roles as $tr) {
                 if ($tr === 'musyrif' && (in_array('musyrif', $user_roles) || in_array('kepala_asrama', $user_roles))) {
-                    $is_invited_rapat = true; break;
+                    $is_invited_rapat = true;
+                    break;
                 }
                 if ($tr === 'admin_sekolah' && (in_array('admin_sekolah', $user_roles) || in_array('sekretaris_sekolah', $user_roles) || in_array('bendahara_sekolah', $user_roles))) {
-                    $is_invited_rapat = true; break;
+                    $is_invited_rapat = true;
+                    break;
                 }
                 if ($tr === 'kepala_sekolah' && in_array('kepala_sekolah', $user_roles)) {
-                    $is_invited_rapat = true; break;
+                    $is_invited_rapat = true;
+                    break;
                 }
                 if ($tr === 'kepala_mahad' && in_array('kepala_mahad', $user_roles)) {
-                    $is_invited_rapat = true; break;
+                    $is_invited_rapat = true;
+                    break;
                 }
                 if ($tr === 'tutor' && in_array('tutor', $user_roles)) {
-                    $is_invited_rapat = true; break;
+                    $is_invited_rapat = true;
+                    break;
                 }
                 if ($tr === 'ustadz' && in_array('ustadz', $user_roles)) {
-                    $is_invited_rapat = true; break;
+                    $is_invited_rapat = true;
+                    break;
                 }
                 if ($tr === 'trainer' && in_array('trainer', $user_roles)) {
-                    $is_invited_rapat = true; break;
+                    $is_invited_rapat = true;
+                    break;
                 }
                 if ($tr === 'ustadz_diknas' && in_array('ustadz', $user_roles)) {
                     $check_diknas = $conn->query("SELECT m.id FROM master_mapel m WHERE m.pengampu_id = $ustadz_id AND m.kategori_mapel = 'Diknas' LIMIT 1");
-                    if ($check_diknas && $check_diknas->num_rows > 0) { $is_invited_rapat = true; break; }
+                    if ($check_diknas && $check_diknas->num_rows > 0) {
+                        $is_invited_rapat = true;
+                        break;
+                    }
                 }
                 if ($tr === 'ustadz_diniyah' && in_array('ustadz', $user_roles)) {
                     $check_diniyah = $conn->query("SELECT m.id FROM master_mapel m WHERE m.pengampu_id = $ustadz_id AND m.kategori_mapel = 'Diniyah' LIMIT 1");
-                    if ($check_diniyah && $check_diniyah->num_rows > 0) { $is_invited_rapat = true; break; }
+                    if ($check_diniyah && $check_diniyah->num_rows > 0) {
+                        $is_invited_rapat = true;
+                        break;
+                    }
                 }
             }
         }
@@ -283,7 +315,7 @@ if ($rapat_aktif) {
             $is_invited_rapat = true; // Siapa saja boleh
         }
     }
-    
+
     if ($is_invited_rapat) {
         $res_check_rapat = $conn->query("SELECT status_kehadiran FROM absensi_pegawai WHERE ustadz_id = $ustadz_id AND jenis_absen = 'Rapat' AND rapat_id = $rapat_id ORDER BY waktu_absen ASC");
         $rapat_status = 'belum_absen';
@@ -295,7 +327,7 @@ if ($rapat_aktif) {
                 $rapat_status = 'hadir';
             }
         }
-        
+
         if ($rapat_status === 'belum_absen') {
             $rapat_btn_text = 'Hadir Rapat';
             $rapat_btn_icon = 'fa-handshake';
@@ -357,8 +389,8 @@ $res_logs_kbm = $conn->query("SELECT id, jadwal_id, jam_ke, status_kehadiran, wa
     ORDER BY waktu_absen ASC");
 if ($res_logs_kbm) {
     while ($rlk = $res_logs_kbm->fetch_assoc()) {
-        $jid = (int)($rlk['jadwal_id'] ?? 0);
-        $jke = (int)($rlk['jam_ke'] ?? 0);
+        $jid = (int) ($rlk['jadwal_id'] ?? 0);
+        $jke = (int) ($rlk['jam_ke'] ?? 0);
         if ($jid > 0) {
             $logs_kbm_today["jid_$jid"][] = $rlk;
         }
@@ -380,8 +412,8 @@ $found_active = false;
 
 if ($q_jadwal) {
     while ($r = $q_jadwal->fetch_assoc()) {
-        $jid = (int)$r['id'];
-        $jke = (int)$r['jam_ke'];
+        $jid = (int) $r['id'];
+        $jke = (int) $r['jam_ke'];
         $slot_info = $slot_times_def[$jke] ?? ['start' => '-', 'end' => '-', 'label' => "Jam ke-$jke"];
         $r['slot_start'] = $slot_info['start'];
         $r['slot_end'] = $slot_info['end'];
@@ -390,7 +422,7 @@ if ($q_jadwal) {
         // Cek log kehadiran untuk jadwal ini
         $s_logs = $logs_kbm_today["jid_$jid"] ?? ($logs_kbm_today["jam_$jke"] ?? []);
         $r['num_logs'] = count($s_logs);
-        
+
         if (empty($s_logs)) {
             $r['session_status'] = 'belum_absen';
             $r['waktu_masuk'] = null;
@@ -418,25 +450,35 @@ $has_schedule_today = !empty($jadwal_hari_ini);
 
 // J. Perhitungan Akumulasi Alfa Pegawai (Bulanan Siklus Cut Off 27-26 & Semester Ini)
 $nama_bulan_arr = [
-    1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
-    7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+    1 => 'Januari',
+    2 => 'Februari',
+    3 => 'Maret',
+    4 => 'April',
+    5 => 'Mei',
+    6 => 'Juni',
+    7 => 'Juli',
+    8 => 'Agustus',
+    9 => 'September',
+    10 => 'Oktober',
+    11 => 'November',
+    12 => 'Desember'
 ];
 
-$cur_d = (int)date('d');
-$cur_m = (int)date('m');
-$cur_y = (int)date('Y');
+$cur_d = (int) date('d');
+$cur_m = (int) date('m');
+$cur_y = (int) date('Y');
 
 // Formula Cut Off & Semester via AttendanceService (Single Source of Truth)
 $cutoffInfo = AttendanceService::getCutoffRange();
 $cutoff_start = $cutoffInfo['start_date'];
-$cutoff_end   = $cutoffInfo['end_date'];
+$cutoff_end = $cutoffInfo['end_date'];
 $cutoff_periode_label = $cutoffInfo['periode_label'];
 $cutoff_range_label = date('d M Y', strtotime($cutoff_start)) . " s/d " . date('d M Y', strtotime($cutoff_end));
 
 $semInfo = AttendanceService::getCurrentSemester();
 $sem_label = $semInfo['label'];
 $sem_start = $semInfo['start_date'];
-$sem_end   = $semInfo['end_date'];
+$sem_end = $semInfo['end_date'];
 $sem_range_label = $semInfo['range_label'];
 
 // Jalankan self-healing pemutihan alpa fiktif masa lalu & sinkronisasi hari libur Kalender Akademik
@@ -496,7 +538,7 @@ if ($is_eligible_mengajar) {
         while ($row_kbm = $q_kbm_cutoff->fetch_assoc()) {
             $tgl_sesi = date('Y-m-d', strtotime($row_kbm['waktu_absen']));
             $key_sesi = $tgl_sesi . '_' . ($row_kbm['jadwal_id'] > 0 ? 'j' . $row_kbm['jadwal_id'] : 'k' . $row_kbm['jam_ke'] . '_' . ($row_kbm['nama_mapel'] ?? ''));
-            
+
             if (!isset($grouped_sessions[$key_sesi])) {
                 $grouped_sessions[$key_sesi] = [
                     'tanggal' => $tgl_sesi,
@@ -517,7 +559,7 @@ if ($is_eligible_mengajar) {
             } elseif ($row_kbm['status_kehadiran'] === 'Pulang' && !$grouped_sessions[$key_sesi]['pulang']) {
                 $grouped_sessions[$key_sesi]['pulang'] = $row_kbm;
                 $durasi_raw = $row_kbm['durasi_kerja'] ?? '';
-                $menit_val = (int)preg_replace('/[^0-9]/', '', $durasi_raw);
+                $menit_val = (int) preg_replace('/[^0-9]/', '', $durasi_raw);
                 $grouped_sessions[$key_sesi]['durasi_menit'] = $menit_val;
                 $grouped_sessions[$key_sesi]['durasi_str'] = !empty($durasi_raw) ? $durasi_raw : ($menit_val > 0 ? "$menit_val menit" : '-');
                 $grouped_sessions[$key_sesi]['keterangan'] = $row_kbm['keterangan'] ?? '';
@@ -552,6 +594,7 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
 ?>
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -561,22 +604,32 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
     <!-- Library untuk scan QR Code -->
     <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
     <style>
-        .no-scrollbar::-webkit-scrollbar { display: none; }
-        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
         /* Android Icon Style Interaction */
         .android-icon {
             transition: transform 0.18s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.18s ease;
             -webkit-tap-highlight-color: transparent;
         }
+
         .android-icon:hover {
             transform: translateY(-3px) scale(1.05);
             box-shadow: 0 10px 20px -3px rgba(0, 0, 0, 0.15);
         }
+
         .android-icon:active {
             transform: scale(0.92);
         }
     </style>
 </head>
+
 <body class="bg-gray-100 font-sans antialiased text-gray-800 flex h-screen overflow-hidden">
     <?php include 'sidebar-hr.php'; ?>
     <?php
@@ -640,13 +693,13 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
     ];
 
     // Filter kartu menu secara dinamis sesuai hak akses akun pegawai (berdasarkan Manajemen Menu)
-    $cards_beranda = array_values(array_filter($cards_beranda, function($c) use ($user_roles, $menu_permissions, $is_super_admin) {
+    $cards_beranda = array_values(array_filter($cards_beranda, function ($c) use ($user_roles, $menu_permissions, $is_super_admin) {
         return has_access($c['key'], $user_roles, $menu_permissions, $is_super_admin);
     }));
-    $cards_kbm = array_values(array_filter($cards_kbm, function($c) use ($user_roles, $menu_permissions, $is_super_admin) {
+    $cards_kbm = array_values(array_filter($cards_kbm, function ($c) use ($user_roles, $menu_permissions, $is_super_admin) {
         return has_access($c['key'], $user_roles, $menu_permissions, $is_super_admin);
     }));
-    $cards_asrama = array_values(array_filter($cards_asrama, function($c) use ($user_roles, $menu_permissions, $is_super_admin) {
+    $cards_asrama = array_values(array_filter($cards_asrama, function ($c) use ($user_roles, $menu_permissions, $is_super_admin) {
         return has_access($c['key'], $user_roles, $menu_permissions, $is_super_admin);
     }));
 
@@ -694,11 +747,15 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
                         <span class="w-2.5 h-2.5 rounded-full bg-emerald-300 animate-pulse"></span>
                         Ruang Pegawai
                     </h2>
-                    <span class="hidden md:inline-block text-[11px] font-medium bg-teal-800/80 text-teal-200 px-2 py-0.5 rounded-full border border-teal-600/40">SADIGS 4.0</span>
+                    <span
+                        class="hidden md:inline-block text-[11px] font-medium bg-teal-800/80 text-teal-200 px-2 py-0.5 rounded-full border border-teal-600/40">SADIGS
+                        4.0</span>
                 </div>
                 <div class="flex items-center space-x-3">
-                    <a href="akunku.php" title="Halaman Akun (<?= htmlspecialchars($u_nama) ?>)" class="flex items-center group focus:outline-none">
-                        <div class="w-10 h-10 rounded-full bg-white text-[#0b8478] flex items-center justify-center font-black text-sm shadow-md border-2 border-white/90 overflow-hidden flex-shrink-0 group-hover:scale-105 transition-transform">
+                    <a href="akunku.php" title="Halaman Akun (<?= htmlspecialchars($u_nama) ?>)"
+                        class="flex items-center group focus:outline-none">
+                        <div
+                            class="w-10 h-10 rounded-full bg-white text-[#0b8478] flex items-center justify-center font-black text-sm shadow-md border-2 border-white/90 overflow-hidden flex-shrink-0 group-hover:scale-105 transition-transform">
                             <?php if (!empty($u_foto)): ?>
                                 <img src="<?= htmlspecialchars($u_foto) ?>" alt="Profil" class="w-full h-full object-cover">
                             <?php else: ?>
@@ -710,1218 +767,1498 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
             </div>
 
             <?php if ($active_view !== 'absensi'): ?>
-            <!-- BARIS BAWAH: SEARCH BAR DALAM AREA HEADER HIJAU -->
-            <div class="px-4 sm:px-6 pb-4 pt-1">
-                <div class="max-w-6xl mx-auto">
-                    <div class="relative w-full">
-                        <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                        <input type="text" id="androidSearch" placeholder="Cari menu pegawai..." 
-                               class="w-full pl-11 pr-4 py-2.5 md:py-3 rounded-2xl border border-teal-600/40 text-xs md:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-400 bg-white shadow-md transition placeholder:text-slate-400">
+                <!-- BARIS BAWAH: SEARCH BAR DALAM AREA HEADER HIJAU -->
+                <div class="px-4 sm:px-6 pb-4 pt-1">
+                    <div class="max-w-6xl mx-auto">
+                        <div class="relative w-full">
+                            <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                            <input type="text" id="androidSearch" placeholder="Cari menu pegawai..."
+                                class="w-full pl-11 pr-4 py-2.5 md:py-3 rounded-2xl border border-teal-600/40 text-xs md:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-400 bg-white shadow-md transition placeholder:text-slate-400">
+                        </div>
                     </div>
                 </div>
-            </div>
             <?php endif; ?>
         </header>
 
+        <?php include_once __DIR__ . '/includes/component-password-alarm.php'; ?>
+
         <main class="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 p-4 md:p-6 pb-24 md:pb-12">
-            
+
             <?php if ($active_view !== 'absensi'): ?>
-            <!-- BANNER RINGKASAN CUT OFF & DISIPLIN PEGAWAI -->
-            <div class="max-w-6xl mx-auto mb-5 px-1">
-                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3.5 sm:p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-left">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-xl bg-teal-50 border border-teal-100 text-teal-700 flex items-center justify-center text-lg flex-shrink-0">
-                            <i class="fas fa-calendar-check"></i>
-                        </div>
-                        <div>
-                            <div class="flex items-center gap-2 flex-wrap">
-                                <span class="text-xs font-bold text-slate-800">Siklus Kerja <?= $cutoff_periode_label ?>:</span>
-                                <span class="text-[11px] font-extrabold text-teal-800 bg-teal-50 px-2 py-0.5 rounded-md border border-teal-200 font-mono">
-                                    <?= $cutoff_range_label ?> (Cut Off 27 - 26)
-                                </span>
+                <!-- BANNER RINGKASAN CUT OFF & DISIPLIN PEGAWAI -->
+                <div class="max-w-6xl mx-auto mb-5 px-1">
+                    <div
+                        class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3.5 sm:p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-left">
+                        <div class="flex items-center gap-3">
+                            <div
+                                class="w-10 h-10 rounded-xl bg-teal-50 border border-teal-100 text-teal-700 flex items-center justify-center text-lg flex-shrink-0">
+                                <i class="fas fa-calendar-check"></i>
                             </div>
-                            <p class="text-[11px] text-slate-500 mt-0.5">
-                                Alfa Bulan Ini: <strong class="<?= $total_alpa_bulan > 0 ? 'text-rose-600' : 'text-emerald-600' ?>"><?= $total_alpa_bulan ?> Hari</strong> • 
-                                Alfa Semester: <strong class="<?= $total_alpa_sem >= 3 ? 'text-rose-600' : ($total_alpa_sem > 0 ? 'text-amber-600' : 'text-blue-600') ?>"><?= $total_alpa_sem ?> / 3 Hari (SP-1)</strong>
-                            </p>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
-                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold <?= $status_disiplin_badge ?> border">
-                            <i class="fas <?= $status_disiplin_icon ?>"></i>
-                            <?= $status_disiplin_title ?>
-                        </span>
-                        <a href="admin-absensi-pegawai.php?view=absensi" class="inline-flex items-center gap-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold px-3 py-1.5 rounded-xl transition shadow-xs">
-                            <i class="fas fa-qrcode"></i> Presensi
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-            <!-- CARD SECTIONS LAUNCHER (ANDROID SQUIRCLE ICON STYLE) -->
-            <div id="androidLauncher" class="max-w-6xl mx-auto mb-10 pt-1">
-                <div class="app-section bg-white rounded-3xl p-4 sm:p-6 border border-slate-200/70 shadow-xs">
-                    
-                    <!-- ANDROID SQUIRCLE ICON GRID (4 KOLOM DI HP, 6-7 KOLOM DI PC) -->
-                    <?php if (!empty($active_meta['cards'])): ?>
-                    <div class="grid grid-cols-4 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7 gap-y-5 sm:gap-y-6 gap-x-2 sm:gap-x-4 items-start justify-items-center">
-                        <?php foreach ($active_meta['cards'] as $item): ?>
-                        <div class="app-item flex flex-col items-center w-full text-center select-none" data-title="<?= strtolower(htmlspecialchars($item['title'])) ?>">
-                            <a href="<?= htmlspecialchars($item['href']) ?>" class="flex flex-col items-center w-full focus:outline-none group">
-                                
-                                <!-- SQUIRCLE ICON ANDROID -->
-                                <div class="android-icon relative w-14 h-14 sm:w-16 sm:h-16 rounded-[22px] sm:rounded-[24px] bg-gradient-to-br <?= $item['bg'] ?> text-white shadow-sm flex items-center justify-center text-xl sm:text-2xl border border-white/25">
-                                    <i class="<?= $item['icon'] ?>"></i>
+                            <div>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="text-xs font-bold text-slate-800">Siklus Kerja
+                                        <?= $cutoff_periode_label ?>:</span>
+                                    <span
+                                        class="text-[11px] font-extrabold text-teal-800 bg-teal-50 px-2 py-0.5 rounded-md border border-teal-200 font-mono">
+                                        <?= $cutoff_range_label ?> (Cut Off 27 - 26)
+                                    </span>
                                 </div>
-
-                                <!-- CAPTION MENU -->
-                                <span class="text-[11px] sm:text-xs font-semibold text-slate-700 group-hover:text-[#0b8478] mt-2 tracking-tight text-center leading-tight line-clamp-2 max-w-[88px] sm:max-w-[105px] min-h-[28px] transition-colors">
-                                    <?= htmlspecialchars($item['title']) ?>
-                                </span>
+                                <p class="text-[11px] text-slate-500 mt-0.5">
+                                    Alfa Bulan Ini: <strong
+                                        class="<?= $total_alpa_bulan > 0 ? 'text-rose-600' : 'text-emerald-600' ?>"><?= $total_alpa_bulan ?>
+                                        Hari</strong> •
+                                    Alfa Semester: <strong
+                                        class="<?= $total_alpa_sem >= 3 ? 'text-rose-600' : ($total_alpa_sem > 0 ? 'text-amber-600' : 'text-blue-600') ?>"><?= $total_alpa_sem ?>
+                                        / 3 Hari (SP-1)</strong>
+                                </p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+                            <span
+                                class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold <?= $status_disiplin_badge ?> border">
+                                <i class="fas <?= $status_disiplin_icon ?>"></i>
+                                <?= $status_disiplin_title ?>
+                            </span>
+                            <a href="admin-absensi-pegawai.php?view=absensi"
+                                class="inline-flex items-center gap-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold px-3 py-1.5 rounded-xl transition shadow-xs">
+                                <i class="fas fa-qrcode"></i> Presensi
                             </a>
                         </div>
-                        <?php endforeach; ?>
                     </div>
-                    <?php else: ?>
-                    <div class="py-10 px-4 text-center">
-                        <div class="w-14 h-14 rounded-2xl bg-teal-50 text-[#0b8478] flex items-center justify-center text-2xl mx-auto mb-3 shadow-xs">
-                            <i class="fas fa-user-lock"></i>
-                        </div>
-                        <h4 class="font-bold text-slate-700 text-sm">Tidak Ada Akses Menu</h4>
-                        <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">Tidak ada menu pada kategori ini yang diizinkan untuk hak akses akun Anda.</p>
+                </div>
+
+                <!-- CARD SECTIONS LAUNCHER (ANDROID SQUIRCLE ICON STYLE) -->
+                <div id="androidLauncher" class="max-w-6xl mx-auto mb-10 pt-1">
+                    <div class="app-section bg-white rounded-3xl p-4 sm:p-6 border border-slate-200/70 shadow-xs">
+
+                        <!-- ANDROID SQUIRCLE ICON GRID (4 KOLOM DI HP, 6-7 KOLOM DI PC) -->
+                        <?php if (!empty($active_meta['cards'])): ?>
+                            <div
+                                class="grid grid-cols-4 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7 gap-y-5 sm:gap-y-6 gap-x-2 sm:gap-x-4 items-start justify-items-center">
+                                <?php foreach ($active_meta['cards'] as $item): ?>
+                                    <div class="app-item flex flex-col items-center w-full text-center select-none"
+                                        data-title="<?= strtolower(htmlspecialchars($item['title'])) ?>">
+                                        <a href="<?= htmlspecialchars($item['href']) ?>"
+                                            class="flex flex-col items-center w-full focus:outline-none group">
+
+                                            <!-- SQUIRCLE ICON ANDROID -->
+                                            <div
+                                                class="android-icon relative w-14 h-14 sm:w-16 sm:h-16 rounded-[22px] sm:rounded-[24px] bg-gradient-to-br <?= $item['bg'] ?> text-white shadow-sm flex items-center justify-center text-xl sm:text-2xl border border-white/25">
+                                                <i class="<?= $item['icon'] ?>"></i>
+                                            </div>
+
+                                            <!-- CAPTION MENU -->
+                                            <span
+                                                class="text-[11px] sm:text-xs font-semibold text-slate-700 group-hover:text-[#0b8478] mt-2 tracking-tight text-center leading-tight line-clamp-2 max-w-[88px] sm:max-w-[105px] min-h-[28px] transition-colors">
+                                                <?= htmlspecialchars($item['title']) ?>
+                                            </span>
+                                        </a>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php else: ?>
+                            <div class="py-10 px-4 text-center">
+                                <div
+                                    class="w-14 h-14 rounded-2xl bg-teal-50 text-[#0b8478] flex items-center justify-center text-2xl mx-auto mb-3 shadow-xs">
+                                    <i class="fas fa-user-lock"></i>
+                                </div>
+                                <h4 class="font-bold text-slate-700 text-sm">Tidak Ada Akses Menu</h4>
+                                <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">Tidak ada menu pada kategori ini yang
+                                    diizinkan untuk hak akses akun Anda.</p>
+                            </div>
+                        <?php endif; ?>
+
                     </div>
-                    <?php endif; ?>
-
                 </div>
-            </div>
 
-            <!-- EMPTY STATE PENCARIAN -->
-            <div id="noAppFound" class="hidden text-center py-12 bg-white rounded-3xl border border-slate-200 max-w-6xl mx-auto mb-10">
-                <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center text-xl mx-auto mb-2">
-                    <i class="fas fa-search"></i>
+                <!-- EMPTY STATE PENCARIAN -->
+                <div id="noAppFound"
+                    class="hidden text-center py-12 bg-white rounded-3xl border border-slate-200 max-w-6xl mx-auto mb-10">
+                    <div
+                        class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center text-xl mx-auto mb-2">
+                        <i class="fas fa-search"></i>
+                    </div>
+                    <p class="font-bold text-slate-600 text-xs">Menu tidak ditemukan</p>
                 </div>
-                <p class="font-bold text-slate-600 text-xs">Menu tidak ditemukan</p>
-            </div>
 
-            <!-- SCRIPT PENCARIAN INSTAN -->
-            <script>
-            document.addEventListener('DOMContentLoaded', function() {
-                const searchInput = document.getElementById('androidSearch');
-                const sections = document.querySelectorAll('.app-section');
-                const emptyState = document.getElementById('noAppFound');
+                <!-- SCRIPT PENCARIAN INSTAN -->
+                <script>
+                    document.addEventListener('DOMContentLoaded', function () {
+                        const searchInput = document.getElementById('androidSearch');
+                        const sections = document.querySelectorAll('.app-section');
+                        const emptyState = document.getElementById('noAppFound');
 
-                if (searchInput) {
-                    searchInput.addEventListener('input', function() {
-                        const query = this.value.toLowerCase().trim();
-                        let totalVisible = 0;
+                        if (searchInput) {
+                            searchInput.addEventListener('input', function () {
+                                const query = this.value.toLowerCase().trim();
+                                let totalVisible = 0;
 
-                        sections.forEach(sec => {
-                            let secVisible = 0;
-                            const items = sec.querySelectorAll('.app-item');
+                                sections.forEach(sec => {
+                                    let secVisible = 0;
+                                    const items = sec.querySelectorAll('.app-item');
 
-                            items.forEach(item => {
-                                const title = item.getAttribute('data-title') || '';
-                                if (!query || title.includes(query)) {
-                                    item.classList.remove('hidden');
-                                    secVisible++;
-                                    totalVisible++;
-                                } else {
-                                    item.classList.add('hidden');
+                                    items.forEach(item => {
+                                        const title = item.getAttribute('data-title') || '';
+                                        if (!query || title.includes(query)) {
+                                            item.classList.remove('hidden');
+                                            secVisible++;
+                                            totalVisible++;
+                                        } else {
+                                            item.classList.add('hidden');
+                                        }
+                                    });
+
+                                    if (secVisible === 0 && query !== '') {
+                                        sec.classList.add('hidden');
+                                    } else {
+                                        sec.classList.remove('hidden');
+                                    }
+                                });
+
+                                if (emptyState) {
+                                    if (totalVisible === 0 && query !== '') {
+                                        emptyState.classList.remove('hidden');
+                                    } else {
+                                        emptyState.classList.add('hidden');
+                                    }
                                 }
                             });
-
-                            if (secVisible === 0 && query !== '') {
-                                sec.classList.add('hidden');
-                            } else {
-                                sec.classList.remove('hidden');
-                            }
-                        });
-
-                        if (emptyState) {
-                            if (totalVisible === 0 && query !== '') {
-                                emptyState.classList.remove('hidden');
-                            } else {
-                                emptyState.classList.add('hidden');
-                            }
                         }
                     });
-                }
-            });
-            </script>
+                </script>
             <?php else: ?>
-            <!-- NAVIGATION BAR KEMBALI KE BERANDA KHUSUS VIEW ABSENSI -->
-            <div class="max-w-4xl mx-auto mb-6 flex items-center justify-between">
-                <a href="admin-absensi-pegawai.php?view=beranda" class="inline-flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-slate-100 text-[#0b8478] text-xs font-bold rounded-2xl border border-slate-200 shadow-sm transition">
-                    <i class="fas fa-arrow-left"></i> Kembali ke Beranda
-                </a>
-                <span class="text-xs font-bold text-teal-800 bg-teal-50 px-3.5 py-1.5 rounded-full border border-teal-200">
-                    <i class="fas fa-qrcode text-[#0b8478] mr-1.5"></i> Presensi & Jurnal KBM
-                </span>
-            </div>
+                <!-- NAVIGATION BAR KEMBALI KE BERANDA KHUSUS VIEW ABSENSI -->
+                <div class="max-w-4xl mx-auto mb-6 flex items-center justify-between">
+                    <a href="admin-absensi-pegawai.php?view=beranda"
+                        class="inline-flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-slate-100 text-[#0b8478] text-xs font-bold rounded-2xl border border-slate-200 shadow-sm transition">
+                        <i class="fas fa-arrow-left"></i> Kembali ke Beranda
+                    </a>
+                    <span
+                        class="text-xs font-bold text-teal-800 bg-teal-50 px-3.5 py-1.5 rounded-full border border-teal-200">
+                        <i class="fas fa-qrcode text-[#0b8478] mr-1.5"></i> Presensi & Jurnal KBM
+                    </span>
+                </div>
             <?php endif; ?>
 
             <?php if ($active_view === 'absensi'): ?>
-            <!-- ================================================== -->
-            <!-- SECTION FORM ABSENSI & JURNAL KBM                  -->
-            <!-- ================================================== -->
-            <div id="section-absensi" class="max-w-6xl mx-auto">
-                <div class="mb-6">
-                    <h2 class="text-xl font-bold text-gray-900"><i class="fas fa-calendar-check text-[#0b8478] mr-2"></i>Formulir Absensi & Jurnal KBM Harian</h2>
-                    <p class="text-gray-500 text-xs mt-1">Verifikasi lokasi GPS Anda untuk melakukan absensi harian (Shift 1 & 2) serta lengkapi jurnal mengajar Anda.</p>
-                </div>
-
-            <?php if (isset($_GET['sukses_rapat']) && $_GET['sukses_rapat'] == 1): ?>
-                <div class="bg-emerald-100 text-emerald-700 px-4 py-3 rounded-lg mb-6 shadow-sm max-w-4xl mx-auto flex items-center">
-                    <i class="fas fa-check-circle mr-2 text-lg flex-shrink-0"></i> 
-                    <span>Jadwal rapat baru berhasil dipublikasikan!</span>
-                </div>
-            <?php elseif (isset($_GET['sukses_rapat']) && $_GET['sukses_rapat'] == 2): ?>
-                <div class="bg-emerald-100 text-emerald-700 px-4 py-3 rounded-lg mb-6 shadow-sm max-w-4xl mx-auto flex items-center">
-                    <i class="fas fa-check-circle mr-2 text-lg flex-shrink-0"></i> 
-                    <span>Rapat berhasil diselesaikan dan dinonaktifkan!</span>
-                </div>
-            <?php elseif (isset($_GET['gagal_rapat'])): ?>
-                <div class="bg-rose-100 text-rose-700 px-4 py-3 rounded-lg mb-6 shadow-sm max-w-4xl mx-auto flex items-center">
-                    <i class="fas fa-circle-exclamation mr-2 text-lg flex-shrink-0"></i> 
-                    <span>Gagal: Anda tidak memiliki wewenang untuk membuat rapat dengan pengundang tersebut.</span>
-                </div>
-            <?php endif; ?>
-
-            <?php if ($latest_update): ?>
-                <!-- BANNER UPDATE APLIKASI -->
-                <div id="app-update-banner" class="hidden bg-gradient-to-r from-red-500 to-rose-600 rounded-2xl shadow-md p-5 mb-6 max-w-4xl mx-auto text-white relative transition-all duration-350">
-                    <div class="flex items-start gap-4 pr-8 text-left">
-                        <div class="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center text-2xl flex-shrink-0">
-                            <i class="fas fa-bullhorn"></i>
-                        </div>
-                        <div>
-                            <div class="flex flex-wrap items-center gap-2">
-                                <span class="bg-white/30 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full tracking-wider">Update Fitur Baru</span>
-                                <span class="text-[10px] text-white/80 font-mono"><?= date('d F Y', strtotime($latest_update['created_at'])) ?></span>
-                            </div>
-                            <h3 class="font-bold text-sm sm:text-base mt-1.5"><?= htmlspecialchars($latest_update['judul']) ?></h3>
-                            <p class="text-xs text-white/90 mt-1 leading-relaxed whitespace-pre-wrap"><?= htmlspecialchars($latest_update['konten']) ?></p>
-                        </div>
+                <!-- ================================================== -->
+                <!-- SECTION FORM ABSENSI & JURNAL KBM                  -->
+                <!-- ================================================== -->
+                <div id="section-absensi" class="max-w-6xl mx-auto">
+                    <div class="mb-6">
+                        <h2 class="text-xl font-bold text-gray-900"><i
+                                class="fas fa-calendar-check text-[#0b8478] mr-2"></i>Formulir Absensi & Jurnal KBM Harian
+                        </h2>
+                        <p class="text-gray-500 text-xs mt-1">Verifikasi lokasi GPS Anda untuk melakukan absensi harian
+                            (Shift 1 & 2) serta lengkapi jurnal mengajar Anda.</p>
                     </div>
-                    <button onclick="dismissUpdateBanner(<?= $latest_update['id'] ?>)" class="absolute top-4 right-4 text-white/70 hover:text-white hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition" title="Tutup & Jangan tampilkan lagi">
-                        <i class="fas fa-times text-sm"></i>
-                    </button>
-                </div>
 
-                <script>
-                    document.addEventListener("DOMContentLoaded", function() {
-                        const latestUpdateId = <?= $latest_update['id'] ?>;
-                        const dismissedId = localStorage.getItem('dismissed_update_id');
-                        if (dismissedId !== String(latestUpdateId)) {
-                            document.getElementById('app-update-banner').classList.remove('hidden');
-                        }
-                    });
-
-                    function dismissUpdateBanner(id) {
-                        localStorage.setItem('dismissed_update_id', String(id));
-                        document.getElementById('app-update-banner').classList.add('hidden');
-                    }
-                </script>
-            <?php endif; ?>
-
-            <!-- Tampilan Status GPS (Global) -->
-            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-6 max-w-4xl mx-auto">
-                <div id="gps-status-card" class="bg-slate-50 border border-slate-100 rounded-xl p-4 text-sm text-gray-600 flex flex-col sm:flex-row items-center justify-between gap-4">
-                    <div class="flex items-center text-left">
-                        <i class="fas fa-circle-notch fa-spin text-cyan-500 text-2xl mr-3 flex-shrink-0" id="gps-loading-icon"></i>
-                        <i class="fas fa-location-dot text-emerald-500 text-2xl mr-3 flex-shrink-0 hidden" id="gps-success-icon"></i>
-                        <i class="fas fa-circle-exclamation text-rose-500 text-2xl mr-3 flex-shrink-0 hidden" id="gps-error-icon"></i>
-                        <div>
-                            <p class="font-semibold text-gray-800" id="gps-status-title">Mendeteksi Lokasi Anda...</p>
-                            <p class="text-xs text-gray-500" id="gps-status-desc">Izinkan akses GPS jika diminta oleh browser.</p>
+                    <?php if (isset($_GET['sukses_rapat']) && $_GET['sukses_rapat'] == 1): ?>
+                        <div
+                            class="bg-emerald-100 text-emerald-700 px-4 py-3 rounded-lg mb-6 shadow-sm max-w-4xl mx-auto flex items-center">
+                            <i class="fas fa-check-circle mr-2 text-lg flex-shrink-0"></i>
+                            <span>Jadwal rapat baru berhasil dipublikasikan!</span>
                         </div>
-                    </div>
-                    <button id="btn-refresh-gps" class="w-full sm:w-auto text-xs font-semibold text-cyan-600 hover:text-cyan-800 bg-cyan-50 hover:bg-cyan-100 px-4 py-2 rounded-lg transition-all duration-200">
-                        <i class="fas fa-sync-alt mr-2"></i>Segarkan Lokasi
-                    </button>
-                </div>
-            </div>
+                    <?php elseif (isset($_GET['sukses_rapat']) && $_GET['sukses_rapat'] == 2): ?>
+                        <div
+                            class="bg-emerald-100 text-emerald-700 px-4 py-3 rounded-lg mb-6 shadow-sm max-w-4xl mx-auto flex items-center">
+                            <i class="fas fa-check-circle mr-2 text-lg flex-shrink-0"></i>
+                            <span>Rapat berhasil diselesaikan dan dinonaktifkan!</span>
+                        </div>
+                    <?php elseif (isset($_GET['gagal_rapat'])): ?>
+                        <div
+                            class="bg-rose-100 text-rose-700 px-4 py-3 rounded-lg mb-6 shadow-sm max-w-4xl mx-auto flex items-center">
+                            <i class="fas fa-circle-exclamation mr-2 text-lg flex-shrink-0"></i>
+                            <span>Gagal: Anda tidak memiliki wewenang untuk membuat rapat dengan pengundang tersebut.</span>
+                        </div>
+                    <?php endif; ?>
 
-            <?php if ($is_eligible_mengajar && $has_schedule_today): ?>
-                <!-- Jadwal Mengajar Hari Ini -->
-                <div class="bg-white rounded-xl shadow-sm border border-gray-150 p-5 mb-6 max-w-4xl mx-auto text-left">
-                    <h3 class="font-bold text-gray-800 text-sm mb-3.5 flex items-center"><i class="fas fa-calendar-day mr-2 text-cyan-600"></i>Jadwal Mengajar Anda Hari Ini (<?= $hari_ini ?>)</h3>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                        <?php foreach ($jadwal_hari_ini as $j): ?>
-                            <div class="p-3 bg-cyan-50/50 rounded-xl border border-cyan-100 flex items-center space-x-3">
-                                <div class="w-8 h-8 rounded-lg bg-cyan-500 text-white flex items-center justify-center font-bold text-xs">
-                                    <i class="fas fa-chalkboard"></i>
+                    <?php if ($latest_update): ?>
+                        <!-- BANNER UPDATE APLIKASI -->
+                        <div id="app-update-banner"
+                            class="hidden bg-gradient-to-r from-red-500 to-rose-600 rounded-2xl shadow-md p-5 mb-6 max-w-4xl mx-auto text-white relative transition-all duration-350">
+                            <div class="flex items-start gap-4 pr-8 text-left">
+                                <div
+                                    class="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center text-2xl flex-shrink-0">
+                                    <i class="fas fa-bullhorn"></i>
                                 </div>
                                 <div>
-                                    <p class="text-xs font-bold text-slate-800"><?= htmlspecialchars($j['nama_mapel']) ?></p>
-                                    <p class="text-[10px] text-gray-500 font-medium">Kelas: <?= htmlspecialchars($j['nama_kelas']) ?></p>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span
+                                            class="bg-white/30 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full tracking-wider">Update
+                                            Fitur Baru</span>
+                                        <span
+                                            class="text-[10px] text-white/80 font-mono"><?= date('d F Y', strtotime($latest_update['created_at'])) ?></span>
+                                    </div>
+                                    <h3 class="font-bold text-sm sm:text-base mt-1.5">
+                                        <?= htmlspecialchars($latest_update['judul']) ?></h3>
+                                    <p class="text-xs text-white/90 mt-1 leading-relaxed whitespace-pre-wrap">
+                                        <?= htmlspecialchars($latest_update['konten']) ?></p>
                                 </div>
                             </div>
-                        <?php endforeach; ?>
-                    </div>
-                </div>
-            <?php endif; ?>
-
-            <?php
-            $cols_count = 0;
-            if ($is_eligible_pegawai) $cols_count++;
-            if ($is_eligible_mengajar) $cols_count++;
-            
-            $grid_cols_class = 'flex justify-center max-w-md';
-            if ($cols_count == 2) {
-                $grid_cols_class = 'grid grid-cols-1 md:grid-cols-2';
-            }
-            ?>
-
-            <!-- PANEL MONITORING KEDISIPLINAN & REKAPITULASI ALFA (BULANAN CUT OFF 27-26 & SEMESTER) -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 md:p-6 mb-8 max-w-4xl mx-auto text-left">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-150 pb-4 mb-4">
-                    <div>
-                        <div class="flex items-center gap-2">
-                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                            <h3 class="font-bold text-slate-800 text-sm md:text-base flex items-center gap-2">
-                                <i class="fas fa-clipboard-user text-teal-600"></i> Rekapitulasi Alfa & Kedisiplinan Kehadiran
-                            </h3>
-                        </div>
-                        <p class="text-xs text-slate-500 mt-1">
-                            Akumulasi ketidakhadiran tanpa izin resmi (Alpa) per siklus cut off kerja bulanan dan per semester.
-                        </p>
-                    </div>
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold <?= $status_disiplin_badge ?> border">
-                        <i class="fas <?= $status_disiplin_icon ?>"></i>
-                        <?= $status_disiplin_title ?>
-                    </span>
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <!-- KARTU 1: ALFA BULAN INI (CUT OFF 27 - 26) -->
-                    <div class="rounded-xl border <?= $total_alpa_bulan > 0 ? 'border-rose-200 bg-rose-50/40' : 'border-emerald-200 bg-emerald-50/30' ?> p-4 relative overflow-hidden transition">
-                        <div class="flex items-center justify-between mb-2">
-                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
-                                <i class="fas fa-calendar-week <?= $total_alpa_bulan > 0 ? 'text-rose-600' : 'text-emerald-600' ?>"></i>
-                                Alfa Bulan Ini (Cut Off 27 - 26)
-                            </span>
-                            <span class="text-[10px] font-bold text-slate-500 bg-white/80 px-2 py-0.5 rounded-md border border-slate-200">
-                                <?= $cutoff_periode_label ?>
-                            </span>
-                        </div>
-                        <div class="flex items-baseline gap-2 mb-1.5">
-                            <span class="text-3xl font-black <?= $total_alpa_bulan > 0 ? 'text-rose-600' : 'text-emerald-700' ?>">
-                                <?= $total_alpa_bulan ?>
-                            </span>
-                            <span class="text-xs font-bold text-slate-600">Hari Alfa</span>
-                        </div>
-                        <div class="text-[11px] text-slate-500 font-medium flex items-center gap-1">
-                            <i class="far fa-clock text-slate-400"></i>
-                            <span>Siklus Cut Off: <strong><?= $cutoff_range_label ?></strong></span>
-                        </div>
-
-                        <?php if ($total_alpa_bulan > 0): ?>
-                            <div class="mt-3 pt-2.5 border-t border-rose-200/70">
-                                <span class="text-[10px] font-bold text-rose-800 uppercase block mb-1">Rincian Tanggal Alpa:</span>
-                                <div class="flex flex-wrap gap-1.5">
-                                    <?php foreach ($daftar_alpa_bulan as $ab): ?>
-                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-rose-100 text-rose-800 rounded-md text-[10px] font-bold border border-rose-200" title="<?= htmlspecialchars($ab['keterangan'] ?? 'Alpa') ?>">
-                                            <i class="fas fa-circle-exclamation text-[9px]"></i> <?= date('d/m/Y', strtotime($ab['tgl'])) ?>
-                                        </span>
-                                    <?php endforeach; ?>
-                                </div>
-                            </div>
-                        <?php else: ?>
-                            <div class="mt-2 text-[10px] text-emerald-700 font-semibold flex items-center gap-1">
-                                <i class="fas fa-check-circle"></i> Alhamdulillah, nihil alpa pada siklus kerja periode ini.
-                            </div>
-                        <?php endif; ?>
-                    </div>
-
-                    <!-- KARTU 2: AKUMULASI ALFA SEMESTER INI (BATAS SP-1: 3 HARI) -->
-                    <div class="rounded-xl border <?= $total_alpa_sem >= 3 ? 'border-rose-300 bg-rose-50/50' : ($total_alpa_sem > 0 ? 'border-amber-200 bg-amber-50/30' : 'border-blue-200 bg-blue-50/30') ?> p-4 relative overflow-hidden transition">
-                        <div class="flex items-center justify-between mb-2">
-                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
-                                <i class="fas fa-shield-halved <?= $total_alpa_sem >= 3 ? 'text-rose-600' : ($total_alpa_sem > 0 ? 'text-amber-600' : 'text-blue-600') ?>"></i>
-                                Akumulasi Alfa Semester Ini
-                            </span>
-                            <span class="text-[10px] font-bold text-slate-500 bg-white/80 px-2 py-0.5 rounded-md border border-slate-200">
-                                <?= $sem_label ?>
-                            </span>
-                        </div>
-                        <div class="flex items-baseline justify-between mb-1.5">
-                            <div class="flex items-baseline gap-2">
-                                <span class="text-3xl font-black <?= $total_alpa_sem >= 3 ? 'text-rose-600' : ($total_alpa_sem > 0 ? 'text-amber-700' : 'text-blue-700') ?>">
-                                    <?= $total_alpa_sem ?>
-                                </span>
-                                <span class="text-xs font-bold text-slate-600">/ 3 Hari (Batas SP-1)</span>
-                            </div>
-                            <?php if ($total_alpa_sem >= 3): ?>
-                                <span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-rose-600 text-white animate-pulse">SP-1 DITERBITKAN</span>
-                            <?php elseif ($total_alpa_sem > 0): ?>
-                                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Sisa <?= (3 - $total_alpa_sem) ?> Hari</span>
-                            <?php else: ?>
-                                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">Aman</span>
-                            <?php endif; ?>
-                        </div>
-
-                        <!-- Progress Bar SP-1 -->
-                        <?php 
-                        $pct_alpa = min(100, round(($total_alpa_sem / 3) * 100)); 
-                        $bar_color = ($total_alpa_sem >= 3) ? 'bg-rose-500' : (($total_alpa_sem > 0) ? 'bg-amber-500' : 'bg-emerald-500');
-                        ?>
-                        <div class="w-full bg-slate-200 rounded-full h-2 mb-2 overflow-hidden">
-                            <div class="<?= $bar_color ?> h-2 rounded-full transition-all duration-500" style="width: <?= max(5, $pct_alpa) ?>%"></div>
-                        </div>
-
-                        <div class="text-[11px] text-slate-500 font-medium flex items-center justify-between">
-                            <span>Rentang Semester: <strong><?= $sem_range_label ?></strong></span>
-                            <span class="text-[10px] text-slate-400">Aturan SP-1: ≥ 3 Alpa</span>
-                        </div>
-
-                        <?php if ($total_alpa_sem > 0): ?>
-                            <div class="mt-3 pt-2.5 border-t border-slate-200">
-                                <span class="text-[10px] font-bold text-slate-700 uppercase block mb-1">Riwayat Tanggal Alpa Semester:</span>
-                                <div class="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto">
-                                    <?php foreach ($daftar_alpa_sem as $as): ?>
-                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 text-slate-700 rounded-md text-[10px] font-medium border border-slate-200" title="<?= htmlspecialchars($as['keterangan'] ?? 'Alpa') ?>">
-                                            <?= date('d/m/Y', strtotime($as['tgl'])) ?>
-                                        </span>
-                                    <?php endforeach; ?>
-                                </div>
-                            </div>
-                        <?php endif; ?>
-                    </div>
-                </div>
-            </div>
-
-            <!-- KARTU / BANNER PRESENSI TUGAS LUAR (DINAS / SPPD) -->
-            <div class="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 rounded-2xl shadow-lg p-5 md:p-6 mb-8 max-w-4xl mx-auto text-white relative overflow-hidden border border-blue-700/50">
-                <div class="absolute -right-8 -top-8 w-40 h-40 bg-blue-500/10 rounded-full blur-2xl pointer-events-none"></div>
-                <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div>
-                        <div class="flex flex-wrap items-center gap-2 mb-2">
-                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-500/20 text-blue-200 border border-blue-400/30 flex items-center gap-1.5">
-                                <i class="fas fa-car-side text-blue-300"></i> Penugasan Luar Kampus (SPPD)
-                            </span>
-                            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
-                                <i class="fas fa-satellite-dish text-emerald-400"></i> Bebas Radius Kampus (GPS Riil)
-                            </span>
-                            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-200 border border-amber-500/30 flex items-center gap-1">
-                                <i class="fas fa-camera text-amber-300"></i> Wajib Foto Bukti
-                            </span>
-                        </div>
-                        <h3 class="text-base md:text-lg font-black text-white flex items-center gap-2">
-                            Presensi Tugas Luar (Dinas Pendidikan, Kemenag, Lomba, dll)
-                        </h3>
-                        <p class="text-xs text-blue-100/80 mt-1 max-w-2xl leading-relaxed">
-                            Khusus guru / pegawai yang bertugas di luar kampus. Dilengkapi foto dokumentasi / surat tugas serta lokasi agenda. Tercatat sah sebagai kehadiran kerja di rekap presensi dan payroll.
-                        </p>
-
-                        <!-- Status Tugas Luar Hari Ini -->
-                        <div class="mt-3 flex flex-wrap items-center gap-2 text-xs">
-                            <?php if ($dinas_today_masuk && $dinas_today_pulang): ?>
-                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">
-                                    <i class="fas fa-check-double text-emerald-400"></i> Tugas Selesai (Masuk: <?= date('H:i', strtotime($dinas_today_masuk['waktu_absen'])) ?> • Pulang: <?= date('H:i', strtotime($dinas_today_pulang['waktu_absen'])) ?> WIB)
-                                </span>
-                                <span class="text-[11px] text-blue-200 font-medium">
-                                    Lokasi: <strong><?= htmlspecialchars($dinas_today_masuk['lokasi_tugas'] ?? 'Luar Kampus') ?></strong>
-                                </span>
-                            <?php elseif ($dinas_today_masuk): ?>
-                                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 font-bold border border-amber-500/40 animate-pulse">
-                                    <i class="fas fa-clock text-amber-400"></i> Sedang Bertugas Dinas (Check-In: <?= date('H:i', strtotime($dinas_today_masuk['waktu_absen'])) ?> WIB)
-                                </span>
-                                <span class="text-[11px] text-blue-200 font-medium">
-                                    Lokasi: <strong><?= htmlspecialchars($dinas_today_masuk['lokasi_tugas'] ?? 'Luar Kampus') ?></strong>
-                                </span>
-                            <?php else: ?>
-                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white/10 text-blue-200 text-xs font-semibold border border-white/10">
-                                    <i class="fas fa-info-circle text-blue-300"></i> Belum ada presensi tugas luar hari ini
-                                </span>
-                            <?php endif; ?>
-                        </div>
-                    </div>
-
-                    <!-- Tombol Aksi Tugas Luar -->
-                    <div class="flex items-center flex-shrink-0 gap-2">
-                        <?php if ($dinas_today_masuk && $dinas_today_pulang): ?>
-                            <?php if (!empty($dinas_today_masuk['foto'])): ?>
-                                <a href="<?= htmlspecialchars($dinas_today_masuk['foto']) ?>" target="_blank" class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs shadow transition flex items-center gap-2 border border-white/20">
-                                    <i class="fas fa-image text-sm text-cyan-300"></i>
-                                    <span>Bukti Masuk</span>
-                                </a>
-                            <?php endif; ?>
-                            <?php if (!empty($dinas_today_pulang['foto'])): ?>
-                                <a href="<?= htmlspecialchars($dinas_today_pulang['foto']) ?>" target="_blank" class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs shadow transition flex items-center gap-2 border border-white/20">
-                                    <i class="fas fa-image text-sm text-emerald-300"></i>
-                                    <span>Bukti Pulang</span>
-                                </a>
-                            <?php endif; ?>
-                        <?php elseif ($dinas_today_masuk): ?>
-                            <button type="button" onclick="openModalDinasLuar('Pulang')" class="px-6 py-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs shadow-lg shadow-rose-900/40 transition active:scale-95 flex items-center gap-2 cursor-pointer border border-rose-400/40">
-                                <i class="fas fa-sign-out-alt text-base"></i>
-                                <span>Check-Out (Selesai Tugas Luar)</span>
+                            <button onclick="dismissUpdateBanner(<?= $latest_update['id'] ?>)"
+                                class="absolute top-4 right-4 text-white/70 hover:text-white hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition"
+                                title="Tutup & Jangan tampilkan lagi">
+                                <i class="fas fa-times text-sm"></i>
                             </button>
-                        <?php else: ?>
-                            <button type="button" onclick="openModalDinasLuar('Masuk')" class="px-6 py-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black text-xs shadow-lg shadow-emerald-900/40 transition active:scale-95 flex items-center gap-2 cursor-pointer border border-emerald-400/40">
-                                <i class="fas fa-camera text-base"></i>
-                                <span>Presensi Tugas Luar (Check-In)</span>
+                        </div>
+
+                        <script>
+                            document.addEventListener("DOMContentLoaded", function () {
+                                const latestUpdateId = <?= $latest_update['id'] ?>;
+                                const dismissedId = localStorage.getItem('dismissed_update_id');
+                                if (dismissedId !== String(latestUpdateId)) {
+                                    document.getElementById('app-update-banner').classList.remove('hidden');
+                                }
+                            });
+
+                            function dismissUpdateBanner(id) {
+                                localStorage.setItem('dismissed_update_id', String(id));
+                                document.getElementById('app-update-banner').classList.add('hidden');
+                            }
+                        </script>
+                    <?php endif; ?>
+
+                    <!-- Tampilan Status GPS (Global) -->
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-6 max-w-4xl mx-auto">
+                        <div id="gps-status-card"
+                            class="bg-slate-50 border border-slate-100 rounded-xl p-4 text-sm text-gray-600 flex flex-col sm:flex-row items-center justify-between gap-4">
+                            <div class="flex items-center text-left">
+                                <i class="fas fa-circle-notch fa-spin text-cyan-500 text-2xl mr-3 flex-shrink-0"
+                                    id="gps-loading-icon"></i>
+                                <i class="fas fa-location-dot text-emerald-500 text-2xl mr-3 flex-shrink-0 hidden"
+                                    id="gps-success-icon"></i>
+                                <i class="fas fa-circle-exclamation text-rose-500 text-2xl mr-3 flex-shrink-0 hidden"
+                                    id="gps-error-icon"></i>
+                                <div>
+                                    <p class="font-semibold text-gray-800" id="gps-status-title">Mendeteksi Lokasi Anda...
+                                    </p>
+                                    <p class="text-xs text-gray-500" id="gps-status-desc">Izinkan akses GPS jika diminta
+                                        oleh browser.</p>
+                                </div>
+                            </div>
+                            <button id="btn-refresh-gps"
+                                class="w-full sm:w-auto text-xs font-semibold text-cyan-600 hover:text-cyan-800 bg-cyan-50 hover:bg-cyan-100 px-4 py-2 rounded-lg transition-all duration-200">
+                                <i class="fas fa-sync-alt mr-2"></i>Segarkan Lokasi
                             </button>
-                        <?php endif; ?>
-                    </div>
-                </div>
-            </div>
-
-            <!-- GRID KARTU ABSENSI -->
-            <div class="<?= $grid_cols_class ?> gap-6 max-w-4xl mx-auto mb-8">
-                
-                <?php if ($is_eligible_pegawai): ?>
-                    <!-- KARTU 1: ABSENSI PEGAWAI TETAP (2 SHIFT KERJA, 6 JAM/HARI, 6 HARI KERJA) -->
-                    <div class="bg-white rounded-2xl shadow-md border border-slate-200/90 p-5 md:p-6 flex flex-col justify-between text-center transition-all duration-300 hover:shadow-xl w-full relative overflow-hidden">
-                        <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-600"></div>
-                        
-                        <div>
-                            <div class="flex items-center justify-between gap-2 mb-3">
-                                <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-1">
-                                    <i class="fas fa-id-badge text-emerald-600"></i> Pegawai Tetap
-                                </span>
-                                <span class="text-[11px] font-bold text-slate-500 flex items-center gap-1">
-                                    <i class="far fa-clock text-slate-400"></i> 6 Jam / Hari (6 Hari Kerja)
-                                </span>
-                            </div>
-
-                            <div class="w-14 h-14 bg-gradient-to-br from-emerald-50 to-teal-100 text-emerald-700 rounded-2xl flex items-center justify-center mx-auto mb-3 text-2xl shadow-inner border border-emerald-200/60">
-                                <i class="fas fa-user-check"></i>
-                            </div>
-
-                            <h2 class="text-lg md:text-xl font-black text-gray-800 mb-1">Absensi Pegawai & Piket</h2>
-                            <p class="text-[11px] text-gray-500 mb-4 font-medium leading-relaxed">
-                                Kepala Sekolah, Admin Sekolah, Musyrif, Musyrifah, Guru & Staf
-                            </p>
-
-                            <!-- PILIHAN SHIFT ABSEN KERJA -->
-                            <div class="mb-4 text-left bg-slate-50 border border-slate-200/90 rounded-xl p-3.5 shadow-2xs">
-                                <label class="block text-xs font-black text-slate-700 mb-2.5 flex items-center justify-between">
-                                    <span class="flex items-center gap-1.5">
-                                        <i class="fas fa-business-time text-emerald-600"></i> Pilih Shift Kerja Hari Ini:
-                                    </span>
-                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-white text-slate-600 border border-slate-200" id="current-shift-indicator">
-                                        <?= $default_active_shift ?>
-                                    </span>
-                                </label>
-
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                                    <!-- SHIFT 1 -->
-                                    <label id="label-shift-1" class="shift-card-option relative flex flex-col p-3 rounded-xl border-2 cursor-pointer transition-all duration-200 select-none <?= ($default_active_shift === 'Shift 1' ? 'border-emerald-500 bg-emerald-50/40 shadow-sm' : 'border-slate-200 bg-white hover:border-slate-300') ?>">
-                                        <input type="radio" name="pilihan_shift" value="Shift 1" class="hidden shift-radio" <?= ($default_active_shift === 'Shift 1' ? 'checked' : '') ?>>
-                                        <div class="flex items-center justify-between mb-1">
-                                            <div class="flex items-center gap-1.5">
-                                                <span class="w-2.5 h-2.5 rounded-full <?= ($default_active_shift === 'Shift 1' ? 'bg-emerald-600' : 'bg-slate-300') ?>" id="dot-shift-1"></span>
-                                                <span class="text-xs font-black text-slate-800">Shift 1 (Pagi)</span>
-                                            </div>
-                                            <span class="text-[10px] font-extrabold text-emerald-700 bg-emerald-100/70 px-2 py-0.5 rounded-md">07:00 - 13:00</span>
-                                        </div>
-                                        <div class="text-[10px] text-slate-500 font-medium mt-0.5 flex items-center justify-between" id="badge-shift-1">
-                                            <?php if ($shift1_masuk && $shift1_pulang): ?>
-                                                <span class="text-emerald-700 font-bold"><i class="fas fa-check-circle"></i> Selesai (<?= date('H:i', strtotime($shift1_masuk['waktu_absen'])) ?> - <?= date('H:i', strtotime($shift1_pulang['waktu_absen'])) ?>)</span>
-                                            <?php elseif ($shift1_masuk): ?>
-                                                <span class="text-amber-700 font-bold"><i class="fas fa-clock"></i> Sedang Bertugas (Masuk: <?= date('H:i', strtotime($shift1_masuk['waktu_absen'])) ?>)</span>
-                                            <?php else: ?>
-                                                <span class="text-slate-400 italic">Belum Absen Masuk</span>
-                                            <?php endif; ?>
-                                        </div>
-                                    </label>
-
-                                    <!-- SHIFT 2 -->
-                                    <label id="label-shift-2" class="shift-card-option relative flex flex-col p-3 rounded-xl border-2 cursor-pointer transition-all duration-200 select-none <?= ($default_active_shift === 'Shift 2' ? 'border-indigo-500 bg-indigo-50/40 shadow-sm' : 'border-slate-200 bg-white hover:border-slate-300') ?>">
-                                        <input type="radio" name="pilihan_shift" value="Shift 2" class="hidden shift-radio" <?= ($default_active_shift === 'Shift 2' ? 'checked' : '') ?>>
-                                        <div class="flex items-center justify-between mb-1">
-                                            <div class="flex items-center gap-1.5">
-                                                <span class="w-2.5 h-2.5 rounded-full <?= ($default_active_shift === 'Shift 2' ? 'bg-indigo-600' : 'bg-slate-300') ?>" id="dot-shift-2"></span>
-                                                <span class="text-xs font-black text-slate-800">Shift 2 (Sore/Mlm)</span>
-                                            </div>
-                                            <span class="text-[10px] font-extrabold text-indigo-700 bg-indigo-100/70 px-2 py-0.5 rounded-md">15:00 - 21:00</span>
-                                        </div>
-                                        <div class="text-[10px] text-slate-500 font-medium mt-0.5 flex items-center justify-between" id="badge-shift-2">
-                                            <?php if ($shift2_masuk && $shift2_pulang): ?>
-                                                <span class="text-indigo-700 font-bold"><i class="fas fa-check-circle"></i> Selesai (<?= date('H:i', strtotime($shift2_masuk['waktu_absen'])) ?> - <?= date('H:i', strtotime($shift2_pulang['waktu_absen'])) ?>)</span>
-                                            <?php elseif ($shift2_masuk): ?>
-                                                <span class="text-amber-700 font-bold"><i class="fas fa-clock"></i> Sedang Bertugas (Masuk: <?= date('H:i', strtotime($shift2_masuk['waktu_absen'])) ?>)</span>
-                                            <?php else: ?>
-                                                <span class="text-slate-400 italic">Belum Absen Masuk</span>
-                                            <?php endif; ?>
-                                        </div>
-                                    </label>
-                                </div>
-                            </div>
-
-                            <!-- KETERANGAN STATUS DINAMIS -->
-                            <p id="pegawai-keterangan-status" class="text-xs text-slate-600 mb-3 font-medium leading-relaxed bg-slate-50 py-2 px-3 rounded-lg border border-slate-200">
-                                Memuat status kehadiran...
-                            </p>
-
-                            <!-- INDIKATOR LOKASI SYARAT ABSENSI (GEDUNG A, B, C, MASJID) -->
-                            <div id="pegawai-location-badge" class="mb-4 px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-2 bg-amber-50 text-amber-800 border border-amber-200 transition-all">
-                                <i class="fas fa-circle-notch fa-spin text-amber-600"></i>
-                                <span>Memverifikasi koordinat lokasi Anda...</span>
-                            </div>
-                        </div>
-                        
-                        <!-- TOMBOL UTAMA ABSENSI (CHECK LOG AWAL / AKHIR) -->
-                        <div>
-                            <button id="btn-absen-pegawai" 
-                                    data-jenis="Pegawai"
-                                    class="w-full py-4 px-6 font-bold rounded-xl shadow-md transition-all duration-300 flex items-center justify-center gap-3 bg-emerald-600 hover:bg-emerald-700 text-white hover:shadow-lg active:scale-95 cursor-pointer">
-                                <i class="fas fa-sign-in-alt text-xl" id="btn-pegawai-icon"></i>
-                                <span id="btn-pegawai-text">Absensi Masuk</span>
-                            </button>
-
-                            <p class="text-[10px] text-slate-400 mt-2 font-medium flex items-center justify-center gap-1">
-                                <i class="fab fa-whatsapp text-emerald-500"></i> Notifikasi otomatis terkirim ke WhatsApp Anda & Ketua Yayasan
-                            </p>
-                        </div>
-
-                        <!-- RINCIAN 2 CHECK LOG HARI INI -->
-                        <div class="mt-5 pt-4 border-t border-slate-150 text-left">
-                            <span class="text-[10px] font-black uppercase tracking-wider text-slate-500 block mb-2 flex items-center gap-1.5">
-                                <i class="fas fa-clipboard-check text-emerald-600"></i> Log Kehadiran Hari Ini:
-                            </span>
-                            <div class="grid grid-cols-2 gap-2 text-[11px]">
-                                <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-200">
-                                    <div class="font-bold text-slate-700 flex items-center justify-between mb-1">
-                                        <span>Check Log Awal (Masuk)</span>
-                                        <i class="fas fa-sign-in-alt text-emerald-600"></i>
-                                    </div>
-                                    <div id="log-awal-text" class="text-slate-500 text-[10px]">
-                                        Belum Absen
-                                    </div>
-                                </div>
-                                <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-200">
-                                    <div class="font-bold text-slate-700 flex items-center justify-between mb-1">
-                                        <span>Check Log Akhir (Pulang)</span>
-                                        <i class="fas fa-sign-out-alt text-rose-600"></i>
-                                    </div>
-                                    <div id="log-akhir-text" class="text-slate-500 text-[10px]">
-                                        Belum Absen
-                                    </div>
-                                </div>
-                            </div>
                         </div>
                     </div>
-                <?php endif; ?>
 
-                <?php if ($is_eligible_mengajar): ?>
-                    <!-- KARTU 2: ABSENSI MENGAJAR (SINKRON JADWAL PELAJARAN KBM) -->
-                    <div class="bg-white rounded-xl shadow-md border border-gray-100 p-6 flex flex-col justify-between text-center transition-all duration-300 hover:shadow-lg w-full">
-                        <div>
-                            <div class="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-3 text-xl">
-                                <i class="fas fa-chalkboard-user"></i>
-                            </div>
-                            <h2 class="text-xl font-bold text-gray-800 mb-1">Absensi Mengajar</h2>
-                            <p class="text-xs text-gray-500 mb-3 font-medium">
-                                Sinkron dengan Jadwal Pelajaran (<?= $hari_ini ?>, <?= date('d M Y') ?>)
-                            </p>
-
-                            <!-- Sesi Jadwal Selector -->
-                            <div class="text-left mb-3">
-                                <label class="block text-[11px] font-bold text-slate-700 mb-1 flex items-center justify-between">
-                                    <span>Pilih Sesi Mengajar Hari Ini:</span>
-                                    <span class="text-[10px] text-emerald-600 font-semibold"><i class="fas fa-clock mr-1"></i>Standar KBM: 90 Menit</span>
-                                </label>
-                                <select id="select-sesi-mengajar" class="w-full text-xs font-semibold px-3 py-2.5 border border-emerald-300 rounded-xl bg-emerald-50/40 text-slate-800 focus:ring-2 focus:ring-emerald-500 focus:bg-white transition">
-                                    <?php if (!empty($jadwal_hari_ini)): ?>
-                                        <?php foreach ($jadwal_hari_ini as $idx => $sch): ?>
-                                            <?php
-                                                $badge_status = '';
-                                                if ($sch['session_status'] === 'selesai') {
-                                                    $badge_status = '✅ [Selesai]';
-                                                } elseif ($sch['session_status'] === 'sedang_mengajar') {
-                                                    $badge_status = '🔵 [Sedang Berlangsung]';
-                                                } else {
-                                                    $badge_status = '🟡 [Belum Absen]';
-                                                }
-                                                $slot_lbl = $sch['slot_label'] ?? "Jam ke-{$sch['jam_ke']}";
-                                            ?>
-                                            <option value="<?= $sch['id'] ?>" data-index="<?= $idx ?>">
-                                                <?= $badge_status ?> Jam <?= $sch['jam_ke'] ?> (<?= $slot_lbl ?>) - <?= htmlspecialchars($sch['nama_mapel']) ?> (<?= htmlspecialchars($sch['nama_kelas']) ?>)
-                                            </option>
-                                        <?php endforeach; ?>
-                                    <?php endif; ?>
-                                    <option value="inval" data-index="-1">
-                                        ➕ Sesi Khusus / Inval / Jadwal Pengganti
-                                    </option>
-                                </select>
-                            </div>
-
-                            <!-- Input Tambahan jika Inval / Jadwal Tambahan dipilih -->
-                            <div id="box-inval-kbm" class="hidden text-left mb-3 bg-amber-50/70 p-2.5 rounded-xl border border-amber-200">
-                                <div class="grid grid-cols-2 gap-2 text-xs">
-                                    <div>
-                                        <label class="block text-[10px] font-bold text-slate-600 mb-0.5">Mapel Pengganti</label>
-                                        <input type="text" id="inval-nama-mapel" placeholder="Contoh: Diniyyah / Al-Quran" class="w-full px-2 py-1.5 border rounded-lg text-xs bg-white">
+                    <?php if ($is_eligible_mengajar && $has_schedule_today): ?>
+                        <!-- Jadwal Mengajar Hari Ini -->
+                        <div class="bg-white rounded-xl shadow-sm border border-gray-150 p-5 mb-6 max-w-4xl mx-auto text-left">
+                            <h3 class="font-bold text-gray-800 text-sm mb-3.5 flex items-center"><i
+                                    class="fas fa-calendar-day mr-2 text-cyan-600"></i>Jadwal Mengajar Anda Hari Ini
+                                (<?= $hari_ini ?>)</h3>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                                <?php foreach ($jadwal_hari_ini as $j): ?>
+                                    <div class="p-3 bg-cyan-50/50 rounded-xl border border-cyan-100 flex items-center space-x-3">
+                                        <div
+                                            class="w-8 h-8 rounded-lg bg-cyan-500 text-white flex items-center justify-center font-bold text-xs">
+                                            <i class="fas fa-chalkboard"></i>
+                                        </div>
+                                        <div>
+                                            <p class="text-xs font-bold text-slate-800"><?= htmlspecialchars($j['nama_mapel']) ?>
+                                            </p>
+                                            <p class="text-[10px] text-gray-500 font-medium">Kelas:
+                                                <?= htmlspecialchars($j['nama_kelas']) ?></p>
+                                        </div>
                                     </div>
-                                    <div>
-                                        <label class="block text-[10px] font-bold text-slate-600 mb-0.5">Kelas</label>
-                                        <input type="text" id="inval-nama-kelas" placeholder="Contoh: E4 406" class="w-full px-2 py-1.5 border rounded-lg text-xs bg-white">
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Detail Card Status Sesi Aktif -->
-                            <div id="sesi-kbm-detail" class="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-4 text-left">
-                                <div class="flex items-center justify-between text-xs font-bold text-slate-700 mb-1">
-                                    <span id="sesi-detail-mapel" class="text-emerald-700">Mata Pelajaran</span>
-                                    <span id="sesi-detail-kelas" class="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-600 text-[10px]">Kelas</span>
-                                </div>
-                                <div class="flex items-center justify-between text-[11px] text-slate-500">
-                                    <span id="sesi-detail-jam"><i class="far fa-clock mr-1 text-slate-400"></i> Jam Ke-</span>
-                                    <span id="sesi-detail-status" class="font-semibold text-slate-600">Status</span>
-                                </div>
+                                <?php endforeach; ?>
                             </div>
                         </div>
-                        
-                        <button id="btn-absen-mengajar" 
-                                data-status="belum_absen" 
-                                data-jenis="Mengajar"
-                                class="w-full py-3.5 px-6 font-bold rounded-xl shadow-md transition-all duration-300 flex items-center justify-center gap-2.5 bg-emerald-600 hover:bg-emerald-700 text-white hover:shadow-lg active:scale-95">
-                            <i id="btn-mengajar-icon" class="fas fa-door-open text-lg"></i>
-                            <span id="btn-mengajar-text">Mulai Mengajar (Check-In)</span>
-                        </button>
-                    </div>
-                <?php endif; ?>
+                    <?php endif; ?>
 
-                
-            </div>
+                    <?php
+                    $cols_count = 0;
+                    if ($is_eligible_pegawai)
+                        $cols_count++;
+                    if ($is_eligible_mengajar)
+                        $cols_count++;
 
-            <!-- KOTAK HASIL/STATUS UTAMA -->
-            <div id="scan-result" class="max-w-4xl mx-auto mb-8 text-center">
-                <!-- Status akan diisi secara dinamis -->
-            </div>
+                    $grid_cols_class = 'flex justify-center max-w-md';
+                    if ($cols_count == 2) {
+                        $grid_cols_class = 'grid grid-cols-1 md:grid-cols-2';
+                    }
+                    ?>
 
-            <!-- NOTIFIKASI JURNAL -->
-            <?php if (!empty($pesan_jurnal_sukses)): ?>
-                <div class="bg-emerald-50 border border-emerald-200 text-emerald-850 px-4 py-3 rounded-xl mb-6 shadow-sm max-w-4xl mx-auto flex items-center text-xs">
-                    <i class="fas fa-check-circle mr-2 text-sm text-emerald-600"></i>
-                    <span><?= $pesan_jurnal_sukses ?></span>
-                </div>
-            <?php endif; ?>
-
-            <?php if ($is_eligible_mengajar): ?>
-                <!-- PANEL REKAPITULASI JUMLAH JAM MENGAJAR (USTADZ / TUTOR / TRAINER) -->
-                <div class="max-w-4xl mx-auto mb-8 space-y-4">
-                    <!-- Stat Cards Header -->
-                    <div class="bg-gradient-to-r from-emerald-800 via-teal-800 to-cyan-900 rounded-2xl p-5 text-white shadow-lg relative overflow-hidden">
-                        <div class="absolute -right-6 -bottom-6 w-32 h-32 bg-white/5 rounded-full pointer-events-none"></div>
-                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-white/10 pb-3 mb-4">
+                    <!-- PANEL MONITORING KEDISIPLINAN & REKAPITULASI ALFA (BULANAN CUT OFF 27-26 & SEMESTER) -->
+                    <div
+                        class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 md:p-6 mb-8 max-w-4xl mx-auto text-left">
+                        <div
+                            class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-150 pb-4 mb-4">
                             <div>
-                                <span class="text-[10px] uppercase tracking-wider font-extrabold text-emerald-300 flex items-center gap-1.5">
-                                    <i class="fas fa-chart-pie"></i> Rekapitulasi Jam Mengajar Pengajar
-                                </span>
-                                <h3 class="text-base font-black text-white mt-0.5">
-                                    Akumulasi KBM Periode <?= htmlspecialchars($cutoff_periode_label) ?>
-                                </h3>
-                                <p class="text-[11px] text-emerald-100/80">
-                                    Siklus Cut-Off: <?= htmlspecialchars($cutoff_range_label) ?> • Standar: 90 Menit / Sesi
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                    <h3 class="font-bold text-slate-800 text-sm md:text-base flex items-center gap-2">
+                                        <i class="fas fa-clipboard-user text-teal-600"></i> Rekapitulasi Alfa & Kedisiplinan
+                                        Kehadiran
+                                    </h3>
+                                </div>
+                                <p class="text-xs text-slate-500 mt-1">
+                                    Akumulasi ketidakhadiran tanpa izin resmi (Alpa) per siklus cut off kerja bulanan dan
+                                    per semester.
                                 </p>
                             </div>
-                            <div class="flex items-center gap-2">
-                                <span class="px-3 py-1.5 rounded-xl bg-white/15 backdrop-blur-xs text-white text-xs font-bold border border-white/20">
-                                    <i class="fas fa-user-tie text-emerald-300 mr-1.5"></i> <?= htmlspecialchars($_SESSION['ustadz_nama'] ?? 'Pengajar') ?>
-                                </span>
-                            </div>
-                        </div>
-
-                        <!-- 4 Stat Counters Grid -->
-                        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-center">
-                            <div class="bg-white/10 backdrop-blur-xs rounded-xl p-3 border border-white/10">
-                                <div class="text-[10px] text-emerald-200 font-semibold mb-0.5 uppercase tracking-wide">Total Durasi Riil</div>
-                                <div class="text-xl font-black text-white"><?= $total_jam_kbm ?> Jam <?= $sisa_menit_kbm ?> Mnt</div>
-                                <div class="text-[9px] text-emerald-200/70 mt-0.5"><?= number_format($total_menit_kbm) ?> Menit Terakumulasi</div>
-                            </div>
-                            <div class="bg-white/10 backdrop-blur-xs rounded-xl p-3 border border-white/10">
-                                <div class="text-[10px] text-emerald-200 font-semibold mb-0.5 uppercase tracking-wide">Sesi Terselesaikan</div>
-                                <div class="text-xl font-black text-emerald-300"><?= $total_sesi_kbm ?> Sesi</div>
-                                <div class="text-[9px] text-emerald-200/70 mt-0.5">Check-In & Check-Out Lengkap</div>
-                            </div>
-                            <div class="bg-white/10 backdrop-blur-xs rounded-xl p-3 border border-white/10">
-                                <div class="text-[10px] text-emerald-200 font-semibold mb-0.5 uppercase tracking-wide">Tepat Waktu (≥90m)</div>
-                                <div class="text-xl font-black text-emerald-200"><?= $sesi_tepat_waktu_kbm ?> Sesi</div>
-                                <div class="text-[9px] text-emerald-200/70 mt-0.5"><?= $persen_tepat_waktu_kbm ?>% Memenuhi Standar</div>
-                            </div>
-                            <div class="bg-white/10 backdrop-blur-xs rounded-xl p-3 border border-white/10">
-                                <div class="text-[10px] text-amber-200 font-semibold mb-0.5 uppercase tracking-wide">Kurang dari 90m</div>
-                                <div class="text-xl font-black text-amber-300"><?= $sesi_kurang_waktu_kbm ?> Sesi</div>
-                                <div class="text-[9px] text-amber-200/70 mt-0.5">Catatan Evaluasi / Izin</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Tabel Rincian Riwayat Jam Mengajar -->
-                    <div class="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-6 text-left">
-                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 mb-4 border-b pb-3">
-                            <div>
-                                <h3 class="font-bold text-slate-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
-                                    <i class="fas fa-list-check text-emerald-600"></i> Rincian Riwayat Absensi Mengajar
-                                </h3>
-                                <p class="text-[11px] text-gray-500 font-medium mt-0.5">Data resmi yang tersinkronisasi dengan WhatsApp Pengajar dan Ketua Yayasan</p>
-                            </div>
-                            <span class="text-[10px] font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg self-start md:self-auto">
-                                Menampilkan <?= count($rekap_sesi_kbm) ?> Sesi
+                            <span
+                                class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold <?= $status_disiplin_badge ?> border">
+                                <i class="fas <?= $status_disiplin_icon ?>"></i>
+                                <?= $status_disiplin_title ?>
                             </span>
                         </div>
 
-                        <div class="overflow-x-auto">
-                            <table class="min-w-full divide-y divide-gray-150 text-xs">
-                                <thead>
-                                    <tr class="bg-slate-50 text-slate-600 text-[11px]">
-                                        <th class="px-3 py-2.5 text-left font-bold">Tanggal & Sesi</th>
-                                        <th class="px-3 py-2.5 text-left font-bold">Mata Pelajaran & Kelas</th>
-                                        <th class="px-3 py-2.5 text-center font-bold">Waktu Mulai - Selesai</th>
-                                        <th class="px-3 py-2.5 text-center font-bold">Durasi Riil</th>
-                                        <th class="px-3 py-2.5 text-left font-bold">Status & Bukti Konfirmasi</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-gray-100">
-                                    <?php if (!empty($rekap_sesi_kbm)): ?>
-                                        <?php foreach ($rekap_sesi_kbm as $sesi): ?>
-                                            <?php
-                                                $jam_msk = ($sesi['masuk']) ? date('H:i', strtotime($sesi['masuk']['waktu_absen'])) . ' WIB' : '-';
-                                                $jam_plg = ($sesi['pulang']) ? date('H:i', strtotime($sesi['pulang']['waktu_absen'])) . ' WIB' : 'Belum Selesai';
-                                                $tgl_formatted = date('d M Y', strtotime($sesi['tanggal']));
-                                            ?>
-                                            <tr class="hover:bg-slate-50/70 transition">
-                                                <td class="px-3 py-3 whitespace-nowrap">
-                                                    <span class="font-bold text-slate-800 block"><?= $tgl_formatted ?></span>
-                                                    <span class="text-[10px] text-slate-500 font-semibold"><i class="far fa-clock mr-1 text-slate-400"></i><?= ($sesi['jam_ke'] > 0) ? "Jam ke-{$sesi['jam_ke']}" : "Sesi KBM" ?></span>
-                                                </td>
-                                                <td class="px-3 py-3">
-                                                    <span class="font-bold text-emerald-800 block"><?= htmlspecialchars($sesi['nama_mapel']) ?></span>
-                                                    <span class="text-slate-600 text-[10px] font-semibold bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">Kelas <?= htmlspecialchars($sesi['nama_kelas']) ?></span>
-                                                </td>
-                                                <td class="px-3 py-3 text-center whitespace-nowrap">
-                                                    <div class="font-bold text-slate-700 text-xs"><?= $jam_msk ?> s/d <?= $jam_plg ?></div>
-                                                </td>
-                                                <td class="px-3 py-3 text-center whitespace-nowrap">
-                                                    <span class="px-2.5 py-1 rounded-full text-[11px] font-black border <?= $sesi['badge_class'] ?? 'bg-slate-100 text-slate-700 border-slate-200' ?>">
-                                                        <?= htmlspecialchars($sesi['durasi_str']) ?>
-                                                    </span>
-                                                </td>
-                                                <td class="px-3 py-3 text-left">
-                                                    <div class="font-semibold text-slate-700 text-[11px]"><?= htmlspecialchars($sesi['status_label'] ?? '-') ?></div>
-                                                    <?php if (!empty($sesi['keterangan'])): ?>
-                                                        <div class="text-[10px] text-slate-500 italic truncate max-w-xs" title="<?= htmlspecialchars($sesi['keterangan']) ?>"><?= htmlspecialchars($sesi['keterangan']) ?></div>
-                                                    <?php endif; ?>
-                                                </td>
-                                            </tr>
-                                        <?php endforeach; ?>
-                                    <?php else: ?>
-                                        <tr>
-                                            <td colspan="5" class="px-3 py-6 text-center text-gray-400 italic">
-                                                Belum ada riwayat absensi jam mengajar pada periode cut-off ini (<?= htmlspecialchars($cutoff_range_label) ?>).
-                                            </td>
-                                        </tr>
-                                    <?php endif; ?>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            <?php endif; ?>
-
-            <!-- JURNAL MENGAJAR SECTION -->
-            <div class="max-w-4xl mx-auto space-y-6 mb-8">
-                
-                <!-- 1. FORM INPUT/EDIT JURNAL -->
-                <div class="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-6 text-left">
-                    <h3 class="font-bold text-slate-800 text-xs uppercase tracking-wider mb-4 flex items-center gap-1.5 border-b pb-2">
-                        <i class="fas <?= $edit_jurnal_mode ? 'fa-edit' : 'fa-plus' ?> text-cyan-600"></i>
-                        <?= $edit_jurnal_mode ? 'Edit Jurnal Mengajar' : 'Isi Jurnal Mengajar Baru' ?>
-                    </h3>
-                    
-                    <form action="admin-absensi-pegawai.php?view=absensi" method="POST" class="space-y-4">
-                        <input type="hidden" name="action" value="simpan_jurnal">
-                        <input type="hidden" name="jurnal_id" value="<?= $edit_jurnal_mode ? $jurnal_edit_data['id'] : '' ?>">
-                        
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <div>
-                                <label class="block text-xs font-bold text-gray-700 mb-1">Tanggal KBM</label>
-                                <input type="date" name="tanggal" value="<?= $edit_jurnal_mode ? $jurnal_edit_data['tanggal'] : date('Y-m-d') ?>" required class="w-full px-3 py-2 border rounded-xl text-xs focus:ring-2 focus:ring-cyan-500">
-                            </div>
-                            
-                            <div>
-                                <label class="block text-xs font-bold text-gray-700 mb-1">Kelas / Rombel</label>
-                                <div class="flex gap-1.5">
-                                    <select name="kelas" id="input-kelas-jurnal" required class="w-full px-3 py-2 border rounded-xl text-xs focus:ring-2 focus:ring-cyan-500 bg-white">
-                                        <option value="">-- Pilih Kelas --</option>
-                                        <?php
-                                        $kelas_tersimpan = $edit_jurnal_mode ? $jurnal_edit_data['kelas'] : '';
-                                        $ada_di_list = false;
-                                        foreach ($daftar_kelas as $nama_kelas) {
-                                            $sel = ($kelas_tersimpan == $nama_kelas) ? 'selected' : '';
-                                            if ($sel) $ada_di_list = true;
-                                            echo "<option value=\"".htmlspecialchars($nama_kelas)."\" $sel>".htmlspecialchars($nama_kelas)."</option>";
-                                        }
-                                        if ($edit_jurnal_mode && !$ada_di_list && !empty($kelas_tersimpan)) {
-                                            echo "<option value=\"".htmlspecialchars($kelas_tersimpan)."\" selected>".htmlspecialchars($kelas_tersimpan)." (Data Lama)</option>";
-                                        }
-                                        ?>
-                                    </select>
-                                    <button type="button" onclick="bukaScannerKelas()" class="bg-cyan-50 text-cyan-700 hover:bg-cyan-100 px-3 py-2 rounded-xl border border-cyan-200 transition flex items-center justify-center" title="Scan QR Kelas">
-                                        <i class="fas fa-qrcode text-sm"></i>
-                                    </button>
-                                </div>
-                            </div>
-                            
-                            <div>
-                            <div>
-                                <label class="block text-xs font-bold text-gray-700 mb-1">Mata Pelajaran</label>
-                                <select name="mata_pelajaran" required class="w-full px-3 py-2 border rounded-xl text-xs focus:ring-2 focus:ring-cyan-500 bg-white">
-                                    <option value="">-- Pilih Mapel --</option>
-                                    <?php
-                                    $mapel_tersimpan = $edit_jurnal_mode ? $jurnal_edit_data['mata_pelajaran'] : '';
-                                    $mapel_ada = false;
-                                    foreach ($daftar_mapel_grouped as $grp_name => $m_list) {
-                                        if (empty($m_list)) continue;
-                                        echo "<optgroup label=\"Mapel ".htmlspecialchars($grp_name)."\">";
-                                        foreach ($m_list as $nama_mapel) {
-                                            $sel = ($mapel_tersimpan == $nama_mapel) ? 'selected' : '';
-                                            if ($sel) $mapel_ada = true;
-                                            echo "<option value=\"".htmlspecialchars($nama_mapel)."\" $sel>".htmlspecialchars($nama_mapel)." (".htmlspecialchars($grp_name).")</option>";
-                                        }
-                                        echo "</optgroup>";
-                                    }
-                                    if ($edit_jurnal_mode && !$mapel_ada && !empty($mapel_tersimpan)) {
-                                        echo "<option value=\"".htmlspecialchars($mapel_tersimpan)."\" selected>".htmlspecialchars($mapel_tersimpan)." (Data Lainnya)</option>";
-                                    }
-                                    ?>
-                                </select>
-                            </div>
-                        </div>
-                        
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-xs font-bold text-gray-700 mb-1">Materi / Bahasan Pembelajaran</label>
-                                <textarea name="materi" rows="3" required class="w-full px-3 py-2 border rounded-xl text-xs focus:ring-2 focus:ring-cyan-500" placeholder="Tulis ringkasan materi/kompetensi yang diajarkan hari ini..."><?= $edit_jurnal_mode ? htmlspecialchars($jurnal_edit_data['materi']) : '' ?></textarea>
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold text-gray-700 mb-1">Catatan Absensi Siswa / Kendala Kelas</label>
-                                <textarea name="absensi_notes" rows="3" class="w-full px-3 py-2 border rounded-xl text-xs focus:ring-2 focus:ring-cyan-500" placeholder="Contoh: Ahmad (sakit), Budi (izin), kondisi kelas kondusif..."><?= $edit_jurnal_mode ? htmlspecialchars($jurnal_edit_data['absensi']) : '' ?></textarea>
-                            </div>
-                        </div>
-                        
-                        <div class="flex justify-end gap-2 pt-2">
-                            <?php if ($edit_jurnal_mode): ?>
-                                <a href="admin-absensi-pegawai.php?view=absensi" class="bg-gray-100 text-gray-700 font-bold px-4 py-2 rounded-xl text-xs transition hover:bg-gray-200">
-                                    Batal
-                                </a>
-                            <?php endif; ?>
-                            <button type="submit" class="bg-cyan-600 hover:bg-cyan-700 text-white font-bold px-5 py-2.5 rounded-xl transition text-xs shadow-md flex items-center gap-1.5">
-                                <i class="fas fa-save text-xs"></i>
-                                <span><?= $edit_jurnal_mode ? 'Update Jurnal' : 'Simpan Jurnal' ?></span>
-                            </button>
-                        </div>
-                    </form>
-                </div>
-                
-                <!-- 2. RIWAYAT JURNAL MENGAJAR -->
-                <div class="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-6 text-left">
-                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 mb-4 border-b pb-2">
-                        <h3 class="font-bold text-slate-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
-                            <i class="fas fa-history text-cyan-600"></i> Riwayat Jurnal Mengajar
-                        </h3>
-                        <span class="text-[11px] text-gray-500 font-medium">Tercatat di form dashboard pengajar</span>
-                    </div>
-                    
-                    <div class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-gray-150 text-xs">
-                            <thead>
-                                <tr class="bg-gray-50 text-gray-500">
-                                    <th class="px-3 py-2 text-left font-bold">Tanggal</th>
-                                    <th class="px-3 py-2 text-left font-bold">Kelas & Mapel</th>
-                                    <th class="px-3 py-2 text-left font-bold">Kategori</th>
-                                    <th class="px-3 py-2 text-left font-bold">Materi Pembelajaran</th>
-                                    <th class="px-3 py-2 text-left font-bold">Absensi/Kendala</th>
-                                    <th class="px-3 py-2 text-center font-bold">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-gray-100">
-                                <?php
-                                $res_jurnal = $conn->query("SELECT * FROM jurnal_mengajar WHERE ustadz_id = $ustadz_id ORDER BY tanggal DESC, id DESC LIMIT 50");
-                                if ($res_jurnal && $res_jurnal->num_rows > 0):
-                                    while ($row = $res_jurnal->fetch_assoc()):
-                                        $mpl_name = $row['mata_pelajaran'];
-                                        $kat_jurnal = $mapel_kategori_lookup[$mpl_name] ?? 'Lainnya';
-                                        
-                                        $badge_class = "bg-gray-100 text-gray-700 border-gray-200";
-                                        if ($kat_jurnal === 'Diknas') $badge_class = "bg-blue-50 text-blue-700 border-blue-200";
-                                        elseif ($kat_jurnal === 'Diniyah') $badge_class = "bg-emerald-50 text-emerald-700 border-emerald-200";
-                                        elseif ($kat_jurnal === 'Solopreneur') $badge_class = "bg-amber-50 text-amber-700 border-amber-200";
-                                ?>
-                                        <tr class="hover:bg-slate-50/55 transition">
-                                            <td class="px-3 py-3 text-gray-700 font-medium whitespace-nowrap">
-                                                <?= date('d M Y', strtotime($row['tanggal'])) ?>
-                                            </td>
-                                            <td class="px-3 py-3">
-                                                <span class="font-bold text-cyan-700 block"><?= htmlspecialchars($row['kelas']) ?></span>
-                                                <span class="text-gray-600 text-[11px] font-semibold"><?= htmlspecialchars($row['mata_pelajaran']) ?></span>
-                                            </td>
-                                            <td class="px-3 py-3 whitespace-nowrap">
-                                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border <?= $badge_class ?>">
-                                                    <?= htmlspecialchars($kat_jurnal) ?>
-                                                </span>
-                                            </td>
-                                            <td class="px-3 py-3 text-gray-600 font-medium max-w-xs truncate" title="<?= htmlspecialchars($row['materi']) ?>">
-                                                <?= htmlspecialchars($row['materi']) ?>
-                                            </td>
-                                            <td class="px-3 py-3 text-rose-500 font-medium max-w-xs truncate" title="<?= htmlspecialchars($row['absensi'] ?? '') ?>">
-                                                <?= empty($row['absensi']) ? '<span class="text-gray-400 italic">Nihil</span>' : htmlspecialchars($row['absensi']) ?>
-                                            </td>
-                                            <td class="px-3 py-3 text-center whitespace-nowrap">
-                                                <a href="admin-absensi-pegawai.php?view=absensi&edit_jurnal_id=<?= $row['id'] ?>" class="text-blue-500 hover:text-blue-700 mr-2.5" title="Edit"><i class="fas fa-edit"></i></a>
-                                                <a href="admin-absensi-pegawai.php?view=absensi&hapus_jurnal_id=<?= $row['id'] ?>" onclick="return confirm('Hapus jurnal ini?')" class="text-red-500 hover:text-red-700" title="Hapus"><i class="fas fa-trash"></i></a>
-                                            </td>
-                                        </tr>
-                                <?php
-                                    endwhile;
-                                else:
-                                ?>
-                                    <tr>
-                                        <td colspan="6" class="px-3 py-4 text-center text-gray-400 italic">Belum ada riwayat jurnal mengajar.</td>
-                                    </tr>
-                                <?php endif; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- 3. DAFTAR SANTRI TIDAK MASUK HARI INI -->
-                <div class="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-6 text-left">
-                    <h3 class="font-bold text-slate-800 text-xs uppercase tracking-wider mb-4 flex items-center gap-1.5 border-b pb-2">
-                        <i class="fas fa-user-slash text-rose-600"></i> Daftar Santri Tidak Masuk Sekolah Hari Ini
-                    </h3>
-                    
-                    <div class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-gray-150 text-xs">
-                            <thead>
-                                <tr class="bg-gray-50 text-gray-500">
-                                    <th class="px-3 py-2 text-center font-bold w-10">No</th>
-                                    <th class="px-3 py-2 text-left font-bold">Nama Santri</th>
-                                    <th class="px-3 py-2 text-left font-bold">Kelas & Kamar</th>
-                                    <th class="px-3 py-2 text-left font-bold">Keluhan Sakit</th>
-                                    <th class="px-3 py-2 text-left font-bold">Musyrif PJ</th>
-                                    <th class="px-3 py-2 text-center font-bold">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-gray-100">
-                                <?php if (!empty($daftar_santri_tidak_masuk_hari_ini)): ?>
-                                    <?php $no = 1; foreach ($daftar_santri_tidak_masuk_hari_ini as $st): ?>
-                                        <tr class="hover:bg-slate-50/55 transition">
-                                            <td class="px-3 py-3 text-center font-bold text-slate-500"><?= $no++ ?></td>
-                                            <td class="px-3 py-3">
-                                                <span class="font-bold text-slate-800 block"><?= htmlspecialchars($st['nama_lengkap']) ?></span>
-                                                <span class="text-gray-500 text-[10px]"><?= htmlspecialchars($st['jenis_kelamin'] === 'Laki-laki' ? 'Laki-laki' : 'Perempuan') ?></span>
-                                            </td>
-                                            <td class="px-3 py-3 font-semibold text-slate-800">
-                                                <div>Kelas: <span class="text-rose-800 font-bold"><?= htmlspecialchars($st['kelas_sekarang']) ?></span></div>
-                                                <div class="text-[10px] text-gray-500">Kamar: <?= htmlspecialchars($st['kamar_asrama'] ?? 'Asrama') ?></div>
-                                            </td>
-                                            <td class="px-3 py-3">
-                                                <div class="font-bold text-rose-800"><?= htmlspecialchars($st['gejala_keluhan']) ?></div>
-                                                <div class="text-[10px] text-amber-700 font-medium"><?= htmlspecialchars($st['status_kesehatan']) ?></div>
-                                            </td>
-                                            <td class="px-3 py-3 font-semibold text-slate-700">
-                                                <div><?= htmlspecialchars($st['nama_musyrif'] ?? 'Musyrif') ?></div>
-                                                <?php if (!empty($st['no_whatsapp'])): ?>
-                                                    <a href="https://wa.me/<?= preg_replace('/[^0-9]/', '', $st['no_whatsapp']) ?>" target="_blank" class="text-[10px] text-emerald-600 font-bold hover:underline flex items-center gap-0.5 mt-0.5">
-                                                        <i class="fab fa-whatsapp"></i> WA Musyrif
-                                                    </a>
-                                                <?php endif; ?>
-                                            </td>
-                                            <td class="px-3 py-3 text-center whitespace-nowrap">
-                                                <a href="admin-cek-kesehatan-santri.php?print_surat_id=<?= $st['id'] ?>" target="_blank" class="bg-rose-600 hover:bg-rose-700 text-white font-bold px-2.5 py-1.5 rounded-lg text-[10px] transition inline-flex items-center gap-1 shadow-sm">
-                                                    <i class="fas fa-file-invoice text-[10px]"></i>
-                                                    <span>Surat Sakit</span>
-                                                </a>
-                                            </td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                <?php else: ?>
-                                    <tr>
-                                        <td colspan="6" class="px-3 py-4 text-center text-gray-400 italic">Alhamdulillah, tidak ada catatan santri sakit/izin tidak masuk hari ini.</td>
-                                    </tr>
-                                <?php endif; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-            <?php endif; ?>
-
-            <!-- MODAL SCANNER QR RUANG KELAS -->
-            <div id="qr-modal-jurnal" class="fixed inset-0 bg-black bg-opacity-75 z-50 hidden flex items-center justify-center p-4">
-                <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden border border-gray-100">
-                    <div class="px-6 py-4 border-b flex justify-between items-center bg-gray-50">
-                        <h3 class="font-bold text-gray-800 text-xs uppercase tracking-wider flex items-center gap-1.5"><i class="fas fa-qrcode text-emerald-600"></i> Scan QR Ruang Kelas</h3>
-                        <button type="button" onclick="tutupScannerKelas()" class="text-gray-400 hover:text-red-500 text-lg">&times;</button>
-                    </div>
-                    <div class="p-6 text-center">
-                        <p class="text-xs text-gray-500 mb-4">Arahkan kamera ke stiker QR Code yang tertempel di dinding kelas.</p>
-                        <div id="reader-jurnal" class="w-full bg-black rounded-xl overflow-hidden min-h-[300px] shadow-inner"></div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- MODAL FORMULIR PRESENSI TUGAS LUAR (DINAS / SPPD) -->
-            <div id="modal-dinas-luar" class="fixed inset-0 z-50 overflow-y-auto hidden" aria-labelledby="modal-dinas-title" role="dialog" aria-modal="true">
-                <div class="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
-                    <div class="fixed inset-0 bg-slate-900/75 backdrop-blur-xs transition-opacity" onclick="closeModalDinasLuar()"></div>
-                    <span class="hidden sm:inline-block sm:align-middle sm:h-screen">&#8203;</span>
-                    
-                    <div class="inline-block align-bottom bg-white rounded-3xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full border border-slate-200">
-                        <!-- Header Modal -->
-                        <div class="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 px-6 py-4 text-white flex items-center justify-between border-b border-blue-700/50">
-                            <div class="flex items-center gap-3">
-                                <div class="w-10 h-10 rounded-xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center text-blue-300 text-lg">
-                                    <i class="fas fa-car-side"></i>
+                            <!-- KARTU 1: ALFA BULAN INI (CUT OFF 27 - 26) -->
+                            <div
+                                class="rounded-xl border <?= $total_alpa_bulan > 0 ? 'border-rose-200 bg-rose-50/40' : 'border-emerald-200 bg-emerald-50/30' ?> p-4 relative overflow-hidden transition">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span
+                                        class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                                        <i
+                                            class="fas fa-calendar-week <?= $total_alpa_bulan > 0 ? 'text-rose-600' : 'text-emerald-600' ?>"></i>
+                                        Alfa Bulan Ini (Cut Off 27 - 26)
+                                    </span>
+                                    <span
+                                        class="text-[10px] font-bold text-slate-500 bg-white/80 px-2 py-0.5 rounded-md border border-slate-200">
+                                        <?= $cutoff_periode_label ?>
+                                    </span>
                                 </div>
+                                <div class="flex items-baseline gap-2 mb-1.5">
+                                    <span
+                                        class="text-3xl font-black <?= $total_alpa_bulan > 0 ? 'text-rose-600' : 'text-emerald-700' ?>">
+                                        <?= $total_alpa_bulan ?>
+                                    </span>
+                                    <span class="text-xs font-bold text-slate-600">Hari Alfa</span>
+                                </div>
+                                <div class="text-[11px] text-slate-500 font-medium flex items-center gap-1">
+                                    <i class="far fa-clock text-slate-400"></i>
+                                    <span>Siklus Cut Off: <strong><?= $cutoff_range_label ?></strong></span>
+                                </div>
+
+                                <?php if ($total_alpa_bulan > 0): ?>
+                                    <div class="mt-3 pt-2.5 border-t border-rose-200/70">
+                                        <span class="text-[10px] font-bold text-rose-800 uppercase block mb-1">Rincian Tanggal
+                                            Alpa:</span>
+                                        <div class="flex flex-wrap gap-1.5">
+                                            <?php foreach ($daftar_alpa_bulan as $ab): ?>
+                                                <span
+                                                    class="inline-flex items-center gap-1 px-2 py-0.5 bg-rose-100 text-rose-800 rounded-md text-[10px] font-bold border border-rose-200"
+                                                    title="<?= htmlspecialchars($ab['keterangan'] ?? 'Alpa') ?>">
+                                                    <i class="fas fa-circle-exclamation text-[9px]"></i>
+                                                    <?= date('d/m/Y', strtotime($ab['tgl'])) ?>
+                                                </span>
+                                            <?php endforeach; ?>
+                                        </div>
+                                    </div>
+                                <?php else: ?>
+                                    <div class="mt-2 text-[10px] text-emerald-700 font-semibold flex items-center gap-1">
+                                        <i class="fas fa-check-circle"></i> Alhamdulillah, nihil alpa pada siklus kerja periode
+                                        ini.
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+
+                            <!-- KARTU 2: AKUMULASI ALFA SEMESTER INI (BATAS SP-1: 3 HARI) -->
+                            <div
+                                class="rounded-xl border <?= $total_alpa_sem >= 3 ? 'border-rose-300 bg-rose-50/50' : ($total_alpa_sem > 0 ? 'border-amber-200 bg-amber-50/30' : 'border-blue-200 bg-blue-50/30') ?> p-4 relative overflow-hidden transition">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span
+                                        class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                                        <i
+                                            class="fas fa-shield-halved <?= $total_alpa_sem >= 3 ? 'text-rose-600' : ($total_alpa_sem > 0 ? 'text-amber-600' : 'text-blue-600') ?>"></i>
+                                        Akumulasi Alfa Semester Ini
+                                    </span>
+                                    <span
+                                        class="text-[10px] font-bold text-slate-500 bg-white/80 px-2 py-0.5 rounded-md border border-slate-200">
+                                        <?= $sem_label ?>
+                                    </span>
+                                </div>
+                                <div class="flex items-baseline justify-between mb-1.5">
+                                    <div class="flex items-baseline gap-2">
+                                        <span
+                                            class="text-3xl font-black <?= $total_alpa_sem >= 3 ? 'text-rose-600' : ($total_alpa_sem > 0 ? 'text-amber-700' : 'text-blue-700') ?>">
+                                            <?= $total_alpa_sem ?>
+                                        </span>
+                                        <span class="text-xs font-bold text-slate-600">/ 3 Hari (Batas SP-1)</span>
+                                    </div>
+                                    <?php if ($total_alpa_sem >= 3): ?>
+                                        <span
+                                            class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-rose-600 text-white animate-pulse">SP-1
+                                            DITERBITKAN</span>
+                                    <?php elseif ($total_alpa_sem > 0): ?>
+                                        <span
+                                            class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Sisa
+                                            <?= (3 - $total_alpa_sem) ?> Hari</span>
+                                    <?php else: ?>
+                                        <span
+                                            class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">Aman</span>
+                                    <?php endif; ?>
+                                </div>
+
+                                <!-- Progress Bar SP-1 -->
+                                <?php
+                                $pct_alpa = min(100, round(($total_alpa_sem / 3) * 100));
+                                $bar_color = ($total_alpa_sem >= 3) ? 'bg-rose-500' : (($total_alpa_sem > 0) ? 'bg-amber-500' : 'bg-emerald-500');
+                                ?>
+                                <div class="w-full bg-slate-200 rounded-full h-2 mb-2 overflow-hidden">
+                                    <div class="<?= $bar_color ?> h-2 rounded-full transition-all duration-500"
+                                        style="width: <?= max(5, $pct_alpa) ?>%"></div>
+                                </div>
+
+                                <div class="text-[11px] text-slate-500 font-medium flex items-center justify-between">
+                                    <span>Rentang Semester: <strong><?= $sem_range_label ?></strong></span>
+                                    <span class="text-[10px] text-slate-400">Aturan SP-1: ≥ 3 Alpa</span>
+                                </div>
+
+                                <?php if ($total_alpa_sem > 0): ?>
+                                    <div class="mt-3 pt-2.5 border-t border-slate-200">
+                                        <span class="text-[10px] font-bold text-slate-700 uppercase block mb-1">Riwayat Tanggal
+                                            Alpa Semester:</span>
+                                        <div class="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto">
+                                            <?php foreach ($daftar_alpa_sem as $as): ?>
+                                                <span
+                                                    class="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 text-slate-700 rounded-md text-[10px] font-medium border border-slate-200"
+                                                    title="<?= htmlspecialchars($as['keterangan'] ?? 'Alpa') ?>">
+                                                    <?= date('d/m/Y', strtotime($as['tgl'])) ?>
+                                                </span>
+                                            <?php endforeach; ?>
+                                        </div>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- KARTU / BANNER PRESENSI TUGAS LUAR (DINAS / SPPD) -->
+                    <div
+                        class="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 rounded-2xl shadow-lg p-5 md:p-6 mb-8 max-w-4xl mx-auto text-white relative overflow-hidden border border-blue-700/50">
+                        <div
+                            class="absolute -right-8 -top-8 w-40 h-40 bg-blue-500/10 rounded-full blur-2xl pointer-events-none">
+                        </div>
+                        <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                            <div>
+                                <div class="flex flex-wrap items-center gap-2 mb-2">
+                                    <span
+                                        class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-500/20 text-blue-200 border border-blue-400/30 flex items-center gap-1.5">
+                                        <i class="fas fa-car-side text-blue-300"></i> Penugasan Luar Kampus (SPPD)
+                                    </span>
+                                    <span
+                                        class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
+                                        <i class="fas fa-satellite-dish text-emerald-400"></i> Bebas Radius Kampus (GPS
+                                        Riil)
+                                    </span>
+                                    <span
+                                        class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-200 border border-amber-500/30 flex items-center gap-1">
+                                        <i class="fas fa-camera text-amber-300"></i> Wajib Foto Bukti
+                                    </span>
+                                </div>
+                                <h3 class="text-base md:text-lg font-black text-white flex items-center gap-2">
+                                    Presensi Tugas Luar (Dinas Pendidikan, Kemenag, Lomba, dll)
+                                </h3>
+                                <p class="text-xs text-blue-100/80 mt-1 max-w-2xl leading-relaxed">
+                                    Khusus guru / pegawai yang bertugas di luar kampus. Dilengkapi foto dokumentasi / surat
+                                    tugas serta lokasi agenda. Tercatat sah sebagai kehadiran kerja di rekap presensi dan
+                                    payroll.
+                                </p>
+
+                                <!-- Status Tugas Luar Hari Ini -->
+                                <div class="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                                    <?php if ($dinas_today_masuk && $dinas_today_pulang): ?>
+                                        <span
+                                            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">
+                                            <i class="fas fa-check-double text-emerald-400"></i> Tugas Selesai (Masuk:
+                                            <?= date('H:i', strtotime($dinas_today_masuk['waktu_absen'])) ?> • Pulang:
+                                            <?= date('H:i', strtotime($dinas_today_pulang['waktu_absen'])) ?> WIB)
+                                        </span>
+                                        <span class="text-[11px] text-blue-200 font-medium">
+                                            Lokasi:
+                                            <strong><?= htmlspecialchars($dinas_today_masuk['lokasi_tugas'] ?? 'Luar Kampus') ?></strong>
+                                        </span>
+                                    <?php elseif ($dinas_today_masuk): ?>
+                                        <span
+                                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 font-bold border border-amber-500/40 animate-pulse">
+                                            <i class="fas fa-clock text-amber-400"></i> Sedang Bertugas Dinas (Check-In:
+                                            <?= date('H:i', strtotime($dinas_today_masuk['waktu_absen'])) ?> WIB)
+                                        </span>
+                                        <span class="text-[11px] text-blue-200 font-medium">
+                                            Lokasi:
+                                            <strong><?= htmlspecialchars($dinas_today_masuk['lokasi_tugas'] ?? 'Luar Kampus') ?></strong>
+                                        </span>
+                                    <?php else: ?>
+                                        <span
+                                            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white/10 text-blue-200 text-xs font-semibold border border-white/10">
+                                            <i class="fas fa-info-circle text-blue-300"></i> Belum ada presensi tugas luar hari
+                                            ini
+                                        </span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+
+                            <!-- Tombol Aksi Tugas Luar -->
+                            <div class="flex items-center flex-shrink-0 gap-2">
+                                <?php if ($dinas_today_masuk && $dinas_today_pulang): ?>
+                                    <?php if (!empty($dinas_today_masuk['foto'])): ?>
+                                        <a href="<?= htmlspecialchars($dinas_today_masuk['foto']) ?>" target="_blank"
+                                            class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs shadow transition flex items-center gap-2 border border-white/20">
+                                            <i class="fas fa-image text-sm text-cyan-300"></i>
+                                            <span>Bukti Masuk</span>
+                                        </a>
+                                    <?php endif; ?>
+                                    <?php if (!empty($dinas_today_pulang['foto'])): ?>
+                                        <a href="<?= htmlspecialchars($dinas_today_pulang['foto']) ?>" target="_blank"
+                                            class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs shadow transition flex items-center gap-2 border border-white/20">
+                                            <i class="fas fa-image text-sm text-emerald-300"></i>
+                                            <span>Bukti Pulang</span>
+                                        </a>
+                                    <?php endif; ?>
+                                <?php elseif ($dinas_today_masuk): ?>
+                                    <button type="button" onclick="openModalDinasLuar('Pulang')"
+                                        class="px-6 py-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs shadow-lg shadow-rose-900/40 transition active:scale-95 flex items-center gap-2 cursor-pointer border border-rose-400/40">
+                                        <i class="fas fa-sign-out-alt text-base"></i>
+                                        <span>Check-Out (Selesai Tugas Luar)</span>
+                                    </button>
+                                <?php else: ?>
+                                    <button type="button" onclick="openModalDinasLuar('Masuk')"
+                                        class="px-6 py-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black text-xs shadow-lg shadow-emerald-900/40 transition active:scale-95 flex items-center gap-2 cursor-pointer border border-emerald-400/40">
+                                        <i class="fas fa-camera text-base"></i>
+                                        <span>Presensi Tugas Luar (Check-In)</span>
+                                    </button>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- GRID KARTU ABSENSI -->
+                    <div class="<?= $grid_cols_class ?> gap-6 max-w-4xl mx-auto mb-8">
+
+                        <?php if ($is_eligible_pegawai): ?>
+                            <!-- KARTU 1: ABSENSI PEGAWAI TETAP (2 SHIFT KERJA, 6 JAM/HARI, 6 HARI KERJA) -->
+                            <div
+                                class="bg-white rounded-2xl shadow-md border border-slate-200/90 p-5 md:p-6 flex flex-col justify-between text-center transition-all duration-300 hover:shadow-xl w-full relative overflow-hidden">
+                                <div
+                                    class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-600">
+                                </div>
+
                                 <div>
-                                    <h3 class="text-base font-black text-white" id="modal-dinas-title">
-                                        Formulir Presensi Tugas Luar (SPPD)
-                                    </h3>
-                                    <p class="text-[11px] text-blue-200">
-                                        Villa Quran Baron • Verifikasi Koordinat & Foto Dokumentasi
+                                    <div class="flex items-center justify-between gap-2 mb-3">
+                                        <span
+                                            class="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-1">
+                                            <i class="fas fa-id-badge text-emerald-600"></i> Pegawai Tetap
+                                        </span>
+                                        <span class="text-[11px] font-bold text-slate-500 flex items-center gap-1">
+                                            <i class="far fa-clock text-slate-400"></i> 6 Jam / Hari (6 Hari Kerja)
+                                        </span>
+                                    </div>
+
+                                    <div
+                                        class="w-14 h-14 bg-gradient-to-br from-emerald-50 to-teal-100 text-emerald-700 rounded-2xl flex items-center justify-center mx-auto mb-3 text-2xl shadow-inner border border-emerald-200/60">
+                                        <i class="fas fa-user-check"></i>
+                                    </div>
+
+                                    <h2 class="text-lg md:text-xl font-black text-gray-800 mb-1">Absensi Pegawai & Piket</h2>
+                                    <p class="text-[11px] text-gray-500 mb-4 font-medium leading-relaxed">
+                                        Kepala Sekolah, Admin Sekolah, Musyrif, Musyrifah, Guru & Staf
+                                    </p>
+
+                                    <!-- PILIHAN SHIFT ABSEN KERJA -->
+                                    <div
+                                        class="mb-4 text-left bg-slate-50 border border-slate-200/90 rounded-xl p-3.5 shadow-2xs">
+                                        <label
+                                            class="block text-xs font-black text-slate-700 mb-2.5 flex items-center justify-between">
+                                            <span class="flex items-center gap-1.5">
+                                                <i class="fas fa-business-time text-emerald-600"></i> Pilih Shift Kerja Hari
+                                                Ini:
+                                            </span>
+                                            <span
+                                                class="text-[10px] font-bold px-2 py-0.5 rounded bg-white text-slate-600 border border-slate-200"
+                                                id="current-shift-indicator">
+                                                <?= $default_active_shift ?>
+                                            </span>
+                                        </label>
+
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                            <!-- SHIFT 1 -->
+                                            <label id="label-shift-1"
+                                                class="shift-card-option relative flex flex-col p-3 rounded-xl border-2 cursor-pointer transition-all duration-200 select-none <?= ($default_active_shift === 'Shift 1' ? 'border-emerald-500 bg-emerald-50/40 shadow-sm' : 'border-slate-200 bg-white hover:border-slate-300') ?>">
+                                                <input type="radio" name="pilihan_shift" value="Shift 1"
+                                                    class="hidden shift-radio" <?= ($default_active_shift === 'Shift 1' ? 'checked' : '') ?>>
+                                                <div class="flex items-center justify-between mb-1">
+                                                    <div class="flex items-center gap-1.5">
+                                                        <span
+                                                            class="w-2.5 h-2.5 rounded-full <?= ($default_active_shift === 'Shift 1' ? 'bg-emerald-600' : 'bg-slate-300') ?>"
+                                                            id="dot-shift-1"></span>
+                                                        <span class="text-xs font-black text-slate-800">Shift 1 (Pagi)</span>
+                                                    </div>
+                                                    <span
+                                                        class="text-[10px] font-extrabold text-emerald-700 bg-emerald-100/70 px-2 py-0.5 rounded-md">07:00
+                                                        - 13:00</span>
+                                                </div>
+                                                <div class="text-[10px] text-slate-500 font-medium mt-0.5 flex items-center justify-between"
+                                                    id="badge-shift-1">
+                                                    <?php if ($shift1_masuk && $shift1_pulang): ?>
+                                                        <span class="text-emerald-700 font-bold"><i class="fas fa-check-circle"></i>
+                                                            Selesai (<?= date('H:i', strtotime($shift1_masuk['waktu_absen'])) ?> -
+                                                            <?= date('H:i', strtotime($shift1_pulang['waktu_absen'])) ?>)</span>
+                                                    <?php elseif ($shift1_masuk): ?>
+                                                        <span class="text-amber-700 font-bold"><i class="fas fa-clock"></i> Sedang
+                                                            Bertugas (Masuk:
+                                                            <?= date('H:i', strtotime($shift1_masuk['waktu_absen'])) ?>)</span>
+                                                    <?php else: ?>
+                                                        <span class="text-slate-400 italic">Belum Absen Masuk</span>
+                                                    <?php endif; ?>
+                                                </div>
+                                            </label>
+
+                                            <!-- SHIFT 2 -->
+                                            <label id="label-shift-2"
+                                                class="shift-card-option relative flex flex-col p-3 rounded-xl border-2 cursor-pointer transition-all duration-200 select-none <?= ($default_active_shift === 'Shift 2' ? 'border-indigo-500 bg-indigo-50/40 shadow-sm' : 'border-slate-200 bg-white hover:border-slate-300') ?>">
+                                                <input type="radio" name="pilihan_shift" value="Shift 2"
+                                                    class="hidden shift-radio" <?= ($default_active_shift === 'Shift 2' ? 'checked' : '') ?>>
+                                                <div class="flex items-center justify-between mb-1">
+                                                    <div class="flex items-center gap-1.5">
+                                                        <span
+                                                            class="w-2.5 h-2.5 rounded-full <?= ($default_active_shift === 'Shift 2' ? 'bg-indigo-600' : 'bg-slate-300') ?>"
+                                                            id="dot-shift-2"></span>
+                                                        <span class="text-xs font-black text-slate-800">Shift 2
+                                                            (Sore/Mlm)</span>
+                                                    </div>
+                                                    <span
+                                                        class="text-[10px] font-extrabold text-indigo-700 bg-indigo-100/70 px-2 py-0.5 rounded-md">15:00
+                                                        - 21:00</span>
+                                                </div>
+                                                <div class="text-[10px] text-slate-500 font-medium mt-0.5 flex items-center justify-between"
+                                                    id="badge-shift-2">
+                                                    <?php if ($shift2_masuk && $shift2_pulang): ?>
+                                                        <span class="text-indigo-700 font-bold"><i class="fas fa-check-circle"></i>
+                                                            Selesai (<?= date('H:i', strtotime($shift2_masuk['waktu_absen'])) ?> -
+                                                            <?= date('H:i', strtotime($shift2_pulang['waktu_absen'])) ?>)</span>
+                                                    <?php elseif ($shift2_masuk): ?>
+                                                        <span class="text-amber-700 font-bold"><i class="fas fa-clock"></i> Sedang
+                                                            Bertugas (Masuk:
+                                                            <?= date('H:i', strtotime($shift2_masuk['waktu_absen'])) ?>)</span>
+                                                    <?php else: ?>
+                                                        <span class="text-slate-400 italic">Belum Absen Masuk</span>
+                                                    <?php endif; ?>
+                                                </div>
+                                            </label>
+                                        </div>
+                                    </div>
+
+                                    <!-- KETERANGAN STATUS DINAMIS -->
+                                    <p id="pegawai-keterangan-status"
+                                        class="text-xs text-slate-600 mb-3 font-medium leading-relaxed bg-slate-50 py-2 px-3 rounded-lg border border-slate-200">
+                                        Memuat status kehadiran...
+                                    </p>
+
+                                    <!-- INDIKATOR LOKASI SYARAT ABSENSI (GEDUNG A, B, C, MASJID) -->
+                                    <div id="pegawai-location-badge"
+                                        class="mb-4 px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-2 bg-amber-50 text-amber-800 border border-amber-200 transition-all">
+                                        <i class="fas fa-circle-notch fa-spin text-amber-600"></i>
+                                        <span>Memverifikasi koordinat lokasi Anda...</span>
+                                    </div>
+                                </div>
+
+                                <!-- TOMBOL UTAMA ABSENSI (CHECK LOG AWAL / AKHIR) -->
+                                <div>
+                                    <button id="btn-absen-pegawai" data-jenis="Pegawai"
+                                        class="w-full py-4 px-6 font-bold rounded-xl shadow-md transition-all duration-300 flex items-center justify-center gap-3 bg-emerald-600 hover:bg-emerald-700 text-white hover:shadow-lg active:scale-95 cursor-pointer">
+                                        <i class="fas fa-sign-in-alt text-xl" id="btn-pegawai-icon"></i>
+                                        <span id="btn-pegawai-text">Absensi Masuk</span>
+                                    </button>
+
+                                    <p
+                                        class="text-[10px] text-slate-400 mt-2 font-medium flex items-center justify-center gap-1">
+                                        <i class="fab fa-whatsapp text-emerald-500"></i> Notifikasi otomatis terkirim ke
+                                        WhatsApp Anda & Ketua Yayasan
                                     </p>
                                 </div>
-                            </div>
-                            <button type="button" onclick="closeModalDinasLuar()" class="text-blue-200 hover:text-white p-1 rounded-lg hover:bg-white/10 transition">
-                                <i class="fas fa-times text-lg"></i>
-                            </button>
-                        </div>
 
-                        <!-- Form Body -->
-                        <form id="form-dinas-luar" class="p-6 space-y-4">
-                            <!-- Status Kehadiran (Masuk / Pulang) -->
-                            <div class="bg-blue-50/70 border border-blue-200 rounded-2xl p-3.5 text-xs text-blue-900 flex items-center justify-between">
-                                <div>
-                                    <span class="text-[10px] uppercase font-black tracking-wider text-blue-600 block">Jenis Check Log:</span>
-                                    <strong class="text-sm font-black text-blue-950" id="dinas-status-label">
-                                        <?= $dinas_today_masuk && !$dinas_today_pulang ? 'Check-Out (Selesai Tugas Luar)' : 'Check-In (Mulai Tugas Luar)' ?>
-                                    </strong>
-                                </div>
-                                <span class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold bg-blue-600 text-white shadow-xs" id="dinas-shift-badge">
-                                    <?= $default_active_shift ?>
-                                </span>
-                            </div>
-
-                            <!-- Input Instansi / Tempat Tujuan -->
-                            <div>
-                                <label class="block text-xs font-black text-slate-700 mb-1 flex items-center justify-between">
-                                    <span><i class="fas fa-building text-blue-600 mr-1"></i> Nama Instansi / Lokasi Tujuan <span class="text-rose-500">*</span></span>
-                                    <span class="text-[10px] font-semibold text-slate-400">Contoh: Dinas Pendidikan, Kemenag</span>
-                                </label>
-                                <input type="text" id="dinas-lokasi-input" 
-                                       value="<?= htmlspecialchars($dinas_today_masuk['lokasi_tugas'] ?? '') ?>"
-                                       placeholder="Contoh: Kantor Dinas Pendidikan Kab. Malang" 
-                                       required
-                                       class="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition font-medium">
-                            </div>
-
-                            <!-- Input Agenda / Keterangan Penugasan -->
-                            <div>
-                                <label class="block text-xs font-black text-slate-700 mb-1 flex items-center justify-between">
-                                    <span><i class="fas fa-file-signature text-blue-600 mr-1"></i> Agenda / Keterangan Penugasan <span class="text-rose-500">*</span></span>
-                                    <span class="text-[10px] font-semibold text-slate-400">Maks. 250 karakter</span>
-                                </label>
-                                <textarea id="dinas-agenda-input" rows="2" 
-                                          placeholder="Contoh: Rapat Koordinasi Kurikulum Merdeka bersama Pengawas Sekolah dan Tim MGMP..." 
-                                          required
-                                          class="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition font-medium leading-relaxed"></textarea>
-                            </div>
-
-                            <!-- Upload Foto Kamera / Berkas Dokumen -->
-                            <div>
-                                <label class="block text-xs font-black text-slate-700 mb-1 flex items-center justify-between">
-                                    <span><i class="fas fa-camera text-blue-600 mr-1"></i> Foto Bukti Kegiatan / Surat Tugas <span class="text-rose-500">*</span></span>
-                                    <span class="text-[10px] font-semibold text-emerald-600 font-bold"><i class="fas fa-shield-halved"></i> Validasi Dokumen</span>
-                                </label>
-                                
-                                <input type="file" id="dinas-foto-file" accept="image/*" capture="environment" class="hidden">
-                                
-                                <div id="dinas-upload-placeholder" onclick="document.getElementById('dinas-foto-file').click()" class="border-2 border-dashed border-blue-300 hover:border-blue-500 bg-blue-50/40 hover:bg-blue-50 rounded-2xl p-4 text-center cursor-pointer transition select-none">
-                                    <div class="w-12 h-12 mx-auto rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-xl mb-1.5 shadow-xs">
-                                        <i class="fas fa-camera-retro"></i>
+                                <!-- RINCIAN 2 CHECK LOG HARI INI -->
+                                <div class="mt-5 pt-4 border-t border-slate-150 text-left">
+                                    <span
+                                        class="text-[10px] font-black uppercase tracking-wider text-slate-500 block mb-2 flex items-center gap-1.5">
+                                        <i class="fas fa-clipboard-check text-emerald-600"></i> Log Kehadiran Hari Ini:
+                                    </span>
+                                    <div class="grid grid-cols-2 gap-2 text-[11px]">
+                                        <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-200">
+                                            <div class="font-bold text-slate-700 flex items-center justify-between mb-1">
+                                                <span>Check Log Awal (Masuk)</span>
+                                                <i class="fas fa-sign-in-alt text-emerald-600"></i>
+                                            </div>
+                                            <div id="log-awal-text" class="text-slate-500 text-[10px]">
+                                                Belum Absen
+                                            </div>
+                                        </div>
+                                        <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-200">
+                                            <div class="font-bold text-slate-700 flex items-center justify-between mb-1">
+                                                <span>Check Log Akhir (Pulang)</span>
+                                                <i class="fas fa-sign-out-alt text-rose-600"></i>
+                                            </div>
+                                            <div id="log-akhir-text" class="text-slate-500 text-[10px]">
+                                                Belum Absen
+                                            </div>
+                                        </div>
                                     </div>
-                                    <p class="text-xs font-bold text-slate-700">Ambil Foto Kamera / Pilih Gambar</p>
-                                    <p class="text-[10px] text-slate-400 mt-0.5">Selfie di lokasi tugas atau foto surat tugas resmi (JPG, PNG)</p>
+                                </div>
+                            </div>
+                        <?php endif; ?>
+
+                        <?php if ($is_eligible_mengajar): ?>
+                            <!-- KARTU 2: ABSENSI MENGAJAR (SINKRON JADWAL PELAJARAN KBM) -->
+                            <div
+                                class="bg-white rounded-xl shadow-md border border-gray-100 p-6 flex flex-col justify-between text-center transition-all duration-300 hover:shadow-lg w-full">
+                                <div>
+                                    <div
+                                        class="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-3 text-xl">
+                                        <i class="fas fa-chalkboard-user"></i>
+                                    </div>
+                                    <h2 class="text-xl font-bold text-gray-800 mb-1">Absensi Mengajar</h2>
+                                    <p class="text-xs text-gray-500 mb-3 font-medium">
+                                        Sinkron dengan Jadwal Pelajaran (<?= $hari_ini ?>, <?= date('d M Y') ?>)
+                                    </p>
+
+                                    <!-- Sesi Jadwal Selector -->
+                                    <div class="text-left mb-3">
+                                        <label
+                                            class="block text-[11px] font-bold text-slate-700 mb-1 flex items-center justify-between">
+                                            <span>Pilih Sesi Mengajar Hari Ini:</span>
+                                            <span class="text-[10px] text-emerald-600 font-semibold"><i
+                                                    class="fas fa-clock mr-1"></i>Standar KBM: 90 Menit</span>
+                                        </label>
+                                        <select id="select-sesi-mengajar"
+                                            class="w-full text-xs font-semibold px-3 py-2.5 border border-emerald-300 rounded-xl bg-emerald-50/40 text-slate-800 focus:ring-2 focus:ring-emerald-500 focus:bg-white transition">
+                                            <?php if (!empty($jadwal_hari_ini)): ?>
+                                                <?php foreach ($jadwal_hari_ini as $idx => $sch): ?>
+                                                    <?php
+                                                    $badge_status = '';
+                                                    if ($sch['session_status'] === 'selesai') {
+                                                        $badge_status = '✅ [Selesai]';
+                                                    } elseif ($sch['session_status'] === 'sedang_mengajar') {
+                                                        $badge_status = '🔵 [Sedang Berlangsung]';
+                                                    } else {
+                                                        $badge_status = '🟡 [Belum Absen]';
+                                                    }
+                                                    $slot_lbl = $sch['slot_label'] ?? "Jam ke-{$sch['jam_ke']}";
+                                                    ?>
+                                                    <option value="<?= $sch['id'] ?>" data-index="<?= $idx ?>">
+                                                        <?= $badge_status ?> Jam <?= $sch['jam_ke'] ?> (<?= $slot_lbl ?>) -
+                                                        <?= htmlspecialchars($sch['nama_mapel']) ?>
+                                                        (<?= htmlspecialchars($sch['nama_kelas']) ?>)
+                                                    </option>
+                                                <?php endforeach; ?>
+                                            <?php endif; ?>
+                                            <option value="inval" data-index="-1">
+                                                ➕ Sesi Khusus / Inval / Jadwal Pengganti
+                                            </option>
+                                        </select>
+                                    </div>
+
+                                    <!-- Input Tambahan jika Inval / Jadwal Tambahan dipilih -->
+                                    <div id="box-inval-kbm"
+                                        class="hidden text-left mb-3 bg-amber-50/70 p-2.5 rounded-xl border border-amber-200">
+                                        <div class="grid grid-cols-2 gap-2 text-xs">
+                                            <div>
+                                                <label class="block text-[10px] font-bold text-slate-600 mb-0.5">Mapel
+                                                    Pengganti</label>
+                                                <input type="text" id="inval-nama-mapel"
+                                                    placeholder="Contoh: Diniyyah / Al-Quran"
+                                                    class="w-full px-2 py-1.5 border rounded-lg text-xs bg-white">
+                                            </div>
+                                            <div>
+                                                <label class="block text-[10px] font-bold text-slate-600 mb-0.5">Kelas</label>
+                                                <input type="text" id="inval-nama-kelas" placeholder="Contoh: E4 406"
+                                                    class="w-full px-2 py-1.5 border rounded-lg text-xs bg-white">
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Detail Card Status Sesi Aktif -->
+                                    <div id="sesi-kbm-detail"
+                                        class="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-4 text-left">
+                                        <div class="flex items-center justify-between text-xs font-bold text-slate-700 mb-1">
+                                            <span id="sesi-detail-mapel" class="text-emerald-700">Mata Pelajaran</span>
+                                            <span id="sesi-detail-kelas"
+                                                class="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-600 text-[10px]">Kelas</span>
+                                        </div>
+                                        <div class="flex items-center justify-between text-[11px] text-slate-500">
+                                            <span id="sesi-detail-jam"><i class="far fa-clock mr-1 text-slate-400"></i> Jam
+                                                Ke-</span>
+                                            <span id="sesi-detail-status" class="font-semibold text-slate-600">Status</span>
+                                        </div>
+                                    </div>
                                 </div>
 
-                                <!-- Box Preview Foto -->
-                                <div id="dinas-preview-box" class="hidden mt-2 p-2.5 bg-slate-50 border border-slate-200 rounded-2xl relative">
-                                    <img id="dinas-preview-img" src="" alt="Preview Bukti" class="w-full max-h-48 object-cover rounded-xl shadow-xs">
-                                    <div class="mt-2 flex items-center justify-between px-1">
-                                        <span id="dinas-file-name" class="text-[10px] font-mono text-slate-500 truncate max-w-[200px]">foto.jpg</span>
-                                        <button type="button" onclick="document.getElementById('dinas-foto-file').click()" class="text-[11px] font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1">
-                                            <i class="fas fa-sync-alt"></i> Ganti Foto
+                                <button id="btn-absen-mengajar" data-status="belum_absen" data-jenis="Mengajar"
+                                    class="w-full py-3.5 px-6 font-bold rounded-xl shadow-md transition-all duration-300 flex items-center justify-center gap-2.5 bg-emerald-600 hover:bg-emerald-700 text-white hover:shadow-lg active:scale-95">
+                                    <i id="btn-mengajar-icon" class="fas fa-door-open text-lg"></i>
+                                    <span id="btn-mengajar-text">Mulai Mengajar (Check-In)</span>
+                                </button>
+                            </div>
+                        <?php endif; ?>
+
+
+                    </div>
+
+                    <!-- KOTAK HASIL/STATUS UTAMA -->
+                    <div id="scan-result" class="max-w-4xl mx-auto mb-8 text-center">
+                        <!-- Status akan diisi secara dinamis -->
+                    </div>
+
+                    <!-- NOTIFIKASI JURNAL -->
+                    <?php if (!empty($pesan_jurnal_sukses)): ?>
+                        <div
+                            class="bg-emerald-50 border border-emerald-200 text-emerald-850 px-4 py-3 rounded-xl mb-6 shadow-sm max-w-4xl mx-auto flex items-center text-xs">
+                            <i class="fas fa-check-circle mr-2 text-sm text-emerald-600"></i>
+                            <span><?= $pesan_jurnal_sukses ?></span>
+                        </div>
+                    <?php endif; ?>
+
+                    <?php if ($is_eligible_mengajar): ?>
+                        <!-- PANEL REKAPITULASI JUMLAH JAM MENGAJAR (USTADZ / TUTOR / TRAINER) -->
+                        <div class="max-w-4xl mx-auto mb-8 space-y-4">
+                            <!-- Stat Cards Header -->
+                            <div
+                                class="bg-gradient-to-r from-emerald-800 via-teal-800 to-cyan-900 rounded-2xl p-5 text-white shadow-lg relative overflow-hidden">
+                                <div class="absolute -right-6 -bottom-6 w-32 h-32 bg-white/5 rounded-full pointer-events-none">
+                                </div>
+                                <div
+                                    class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-white/10 pb-3 mb-4">
+                                    <div>
+                                        <span
+                                            class="text-[10px] uppercase tracking-wider font-extrabold text-emerald-300 flex items-center gap-1.5">
+                                            <i class="fas fa-chart-pie"></i> Rekapitulasi Jam Mengajar Pengajar
+                                        </span>
+                                        <h3 class="text-base font-black text-white mt-0.5">
+                                            Akumulasi KBM Periode <?= htmlspecialchars($cutoff_periode_label) ?>
+                                        </h3>
+                                        <p class="text-[11px] text-emerald-100/80">
+                                            Siklus Cut-Off: <?= htmlspecialchars($cutoff_range_label) ?> • Standar: 90 Menit /
+                                            Sesi
+                                        </p>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <span
+                                            class="px-3 py-1.5 rounded-xl bg-white/15 backdrop-blur-xs text-white text-xs font-bold border border-white/20">
+                                            <i class="fas fa-user-tie text-emerald-300 mr-1.5"></i>
+                                            <?= htmlspecialchars($_SESSION['ustadz_nama'] ?? 'Pengajar') ?>
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <!-- 4 Stat Counters Grid -->
+                                <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-center">
+                                    <div class="bg-white/10 backdrop-blur-xs rounded-xl p-3 border border-white/10">
+                                        <div class="text-[10px] text-emerald-200 font-semibold mb-0.5 uppercase tracking-wide">
+                                            Total Durasi Riil</div>
+                                        <div class="text-xl font-black text-white"><?= $total_jam_kbm ?> Jam
+                                            <?= $sisa_menit_kbm ?> Mnt</div>
+                                        <div class="text-[9px] text-emerald-200/70 mt-0.5">
+                                            <?= number_format($total_menit_kbm) ?> Menit Terakumulasi</div>
+                                    </div>
+                                    <div class="bg-white/10 backdrop-blur-xs rounded-xl p-3 border border-white/10">
+                                        <div class="text-[10px] text-emerald-200 font-semibold mb-0.5 uppercase tracking-wide">
+                                            Sesi Terselesaikan</div>
+                                        <div class="text-xl font-black text-emerald-300"><?= $total_sesi_kbm ?> Sesi</div>
+                                        <div class="text-[9px] text-emerald-200/70 mt-0.5">Check-In & Check-Out Lengkap</div>
+                                    </div>
+                                    <div class="bg-white/10 backdrop-blur-xs rounded-xl p-3 border border-white/10">
+                                        <div class="text-[10px] text-emerald-200 font-semibold mb-0.5 uppercase tracking-wide">
+                                            Tepat Waktu (≥90m)</div>
+                                        <div class="text-xl font-black text-emerald-200"><?= $sesi_tepat_waktu_kbm ?> Sesi</div>
+                                        <div class="text-[9px] text-emerald-200/70 mt-0.5"><?= $persen_tepat_waktu_kbm ?>%
+                                            Memenuhi Standar</div>
+                                    </div>
+                                    <div class="bg-white/10 backdrop-blur-xs rounded-xl p-3 border border-white/10">
+                                        <div class="text-[10px] text-amber-200 font-semibold mb-0.5 uppercase tracking-wide">
+                                            Kurang dari 90m</div>
+                                        <div class="text-xl font-black text-amber-300"><?= $sesi_kurang_waktu_kbm ?> Sesi</div>
+                                        <div class="text-[9px] text-amber-200/70 mt-0.5">Catatan Evaluasi / Izin</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Tabel Rincian Riwayat Jam Mengajar -->
+                            <div class="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-6 text-left">
+                                <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 mb-4 border-b pb-3">
+                                    <div>
+                                        <h3
+                                            class="font-bold text-slate-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                                            <i class="fas fa-list-check text-emerald-600"></i> Rincian Riwayat Absensi Mengajar
+                                        </h3>
+                                        <p class="text-[11px] text-gray-500 font-medium mt-0.5">Data resmi yang tersinkronisasi
+                                            dengan WhatsApp Pengajar dan Ketua Yayasan</p>
+                                    </div>
+                                    <span
+                                        class="text-[10px] font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg self-start md:self-auto">
+                                        Menampilkan <?= count($rekap_sesi_kbm) ?> Sesi
+                                    </span>
+                                </div>
+
+                                <div class="overflow-x-auto">
+                                    <table class="min-w-full divide-y divide-gray-150 text-xs">
+                                        <thead>
+                                            <tr class="bg-slate-50 text-slate-600 text-[11px]">
+                                                <th class="px-3 py-2.5 text-left font-bold">Tanggal & Sesi</th>
+                                                <th class="px-3 py-2.5 text-left font-bold">Mata Pelajaran & Kelas</th>
+                                                <th class="px-3 py-2.5 text-center font-bold">Waktu Mulai - Selesai</th>
+                                                <th class="px-3 py-2.5 text-center font-bold">Durasi Riil</th>
+                                                <th class="px-3 py-2.5 text-left font-bold">Status & Bukti Konfirmasi</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-gray-100">
+                                            <?php if (!empty($rekap_sesi_kbm)): ?>
+                                                <?php foreach ($rekap_sesi_kbm as $sesi): ?>
+                                                    <?php
+                                                    $jam_msk = ($sesi['masuk']) ? date('H:i', strtotime($sesi['masuk']['waktu_absen'])) . ' WIB' : '-';
+                                                    $jam_plg = ($sesi['pulang']) ? date('H:i', strtotime($sesi['pulang']['waktu_absen'])) . ' WIB' : 'Belum Selesai';
+                                                    $tgl_formatted = date('d M Y', strtotime($sesi['tanggal']));
+                                                    ?>
+                                                    <tr class="hover:bg-slate-50/70 transition">
+                                                        <td class="px-3 py-3 whitespace-nowrap">
+                                                            <span class="font-bold text-slate-800 block"><?= $tgl_formatted ?></span>
+                                                            <span class="text-[10px] text-slate-500 font-semibold"><i
+                                                                    class="far fa-clock mr-1 text-slate-400"></i><?= ($sesi['jam_ke'] > 0) ? "Jam ke-{$sesi['jam_ke']}" : "Sesi KBM" ?></span>
+                                                        </td>
+                                                        <td class="px-3 py-3">
+                                                            <span
+                                                                class="font-bold text-emerald-800 block"><?= htmlspecialchars($sesi['nama_mapel']) ?></span>
+                                                            <span
+                                                                class="text-slate-600 text-[10px] font-semibold bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">Kelas
+                                                                <?= htmlspecialchars($sesi['nama_kelas']) ?></span>
+                                                        </td>
+                                                        <td class="px-3 py-3 text-center whitespace-nowrap">
+                                                            <div class="font-bold text-slate-700 text-xs"><?= $jam_msk ?> s/d
+                                                                <?= $jam_plg ?></div>
+                                                        </td>
+                                                        <td class="px-3 py-3 text-center whitespace-nowrap">
+                                                            <span
+                                                                class="px-2.5 py-1 rounded-full text-[11px] font-black border <?= $sesi['badge_class'] ?? 'bg-slate-100 text-slate-700 border-slate-200' ?>">
+                                                                <?= htmlspecialchars($sesi['durasi_str']) ?>
+                                                            </span>
+                                                        </td>
+                                                        <td class="px-3 py-3 text-left">
+                                                            <div class="font-semibold text-slate-700 text-[11px]">
+                                                                <?= htmlspecialchars($sesi['status_label'] ?? '-') ?></div>
+                                                            <?php if (!empty($sesi['keterangan'])): ?>
+                                                                <div class="text-[10px] text-slate-500 italic truncate max-w-xs"
+                                                                    title="<?= htmlspecialchars($sesi['keterangan']) ?>">
+                                                                    <?= htmlspecialchars($sesi['keterangan']) ?></div>
+                                                            <?php endif; ?>
+                                                        </td>
+                                                    </tr>
+                                                <?php endforeach; ?>
+                                            <?php else: ?>
+                                                <tr>
+                                                    <td colspan="5" class="px-3 py-6 text-center text-gray-400 italic">
+                                                        Belum ada riwayat absensi jam mengajar pada periode cut-off ini
+                                                        (<?= htmlspecialchars($cutoff_range_label) ?>).
+                                                    </td>
+                                                </tr>
+                                            <?php endif; ?>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+
+                    <!-- JURNAL MENGAJAR SECTION -->
+                    <div class="max-w-4xl mx-auto space-y-6 mb-8">
+
+                        <!-- 1. FORM INPUT/EDIT JURNAL -->
+                        <div class="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-6 text-left">
+                            <h3
+                                class="font-bold text-slate-800 text-xs uppercase tracking-wider mb-4 flex items-center gap-1.5 border-b pb-2">
+                                <i class="fas <?= $edit_jurnal_mode ? 'fa-edit' : 'fa-plus' ?> text-cyan-600"></i>
+                                <?= $edit_jurnal_mode ? 'Edit Jurnal Mengajar' : 'Isi Jurnal Mengajar Baru' ?>
+                            </h3>
+
+                            <form action="admin-absensi-pegawai.php?view=absensi" method="POST" class="space-y-4">
+                                <input type="hidden" name="action" value="simpan_jurnal">
+                                <input type="hidden" name="jurnal_id"
+                                    value="<?= $edit_jurnal_mode ? $jurnal_edit_data['id'] : '' ?>">
+
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 mb-1">Tanggal KBM</label>
+                                        <input type="date" name="tanggal"
+                                            value="<?= $edit_jurnal_mode ? $jurnal_edit_data['tanggal'] : date('Y-m-d') ?>"
+                                            required
+                                            class="w-full px-3 py-2 border rounded-xl text-xs focus:ring-2 focus:ring-cyan-500">
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 mb-1">Kelas / Rombel</label>
+                                        <div class="flex gap-1.5">
+                                            <select name="kelas" id="input-kelas-jurnal" required
+                                                class="w-full px-3 py-2 border rounded-xl text-xs focus:ring-2 focus:ring-cyan-500 bg-white">
+                                                <option value="">-- Pilih Kelas --</option>
+                                                <?php
+                                                $kelas_tersimpan = $edit_jurnal_mode ? $jurnal_edit_data['kelas'] : '';
+                                                $ada_di_list = false;
+                                                foreach ($daftar_kelas as $nama_kelas) {
+                                                    $sel = ($kelas_tersimpan == $nama_kelas) ? 'selected' : '';
+                                                    if ($sel)
+                                                        $ada_di_list = true;
+                                                    echo "<option value=\"" . htmlspecialchars($nama_kelas) . "\" $sel>" . htmlspecialchars($nama_kelas) . "</option>";
+                                                }
+                                                if ($edit_jurnal_mode && !$ada_di_list && !empty($kelas_tersimpan)) {
+                                                    echo "<option value=\"" . htmlspecialchars($kelas_tersimpan) . "\" selected>" . htmlspecialchars($kelas_tersimpan) . " (Data Lama)</option>";
+                                                }
+                                                ?>
+                                            </select>
+                                            <button type="button" onclick="bukaScannerKelas()"
+                                                class="bg-cyan-50 text-cyan-700 hover:bg-cyan-100 px-3 py-2 rounded-xl border border-cyan-200 transition flex items-center justify-center"
+                                                title="Scan QR Kelas">
+                                                <i class="fas fa-qrcode text-sm"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-700 mb-1">Mata Pelajaran</label>
+                                            <select name="mata_pelajaran" required
+                                                class="w-full px-3 py-2 border rounded-xl text-xs focus:ring-2 focus:ring-cyan-500 bg-white">
+                                                <option value="">-- Pilih Mapel --</option>
+                                                <?php
+                                                $mapel_tersimpan = $edit_jurnal_mode ? $jurnal_edit_data['mata_pelajaran'] : '';
+                                                $mapel_ada = false;
+                                                foreach ($daftar_mapel_grouped as $grp_name => $m_list) {
+                                                    if (empty($m_list))
+                                                        continue;
+                                                    echo "<optgroup label=\"Mapel " . htmlspecialchars($grp_name) . "\">";
+                                                    foreach ($m_list as $nama_mapel) {
+                                                        $sel = ($mapel_tersimpan == $nama_mapel) ? 'selected' : '';
+                                                        if ($sel)
+                                                            $mapel_ada = true;
+                                                        echo "<option value=\"" . htmlspecialchars($nama_mapel) . "\" $sel>" . htmlspecialchars($nama_mapel) . " (" . htmlspecialchars($grp_name) . ")</option>";
+                                                    }
+                                                    echo "</optgroup>";
+                                                }
+                                                if ($edit_jurnal_mode && !$mapel_ada && !empty($mapel_tersimpan)) {
+                                                    echo "<option value=\"" . htmlspecialchars($mapel_tersimpan) . "\" selected>" . htmlspecialchars($mapel_tersimpan) . " (Data Lainnya)</option>";
+                                                }
+                                                ?>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-700 mb-1">Materi / Bahasan
+                                                Pembelajaran</label>
+                                            <textarea name="materi" rows="3" required
+                                                class="w-full px-3 py-2 border rounded-xl text-xs focus:ring-2 focus:ring-cyan-500"
+                                                placeholder="Tulis ringkasan materi/kompetensi yang diajarkan hari ini..."><?= $edit_jurnal_mode ? htmlspecialchars($jurnal_edit_data['materi']) : '' ?></textarea>
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-700 mb-1">Catatan Absensi Siswa
+                                                / Kendala Kelas</label>
+                                            <textarea name="absensi_notes" rows="3"
+                                                class="w-full px-3 py-2 border rounded-xl text-xs focus:ring-2 focus:ring-cyan-500"
+                                                placeholder="Contoh: Ahmad (sakit), Budi (izin), kondisi kelas kondusif..."><?= $edit_jurnal_mode ? htmlspecialchars($jurnal_edit_data['absensi']) : '' ?></textarea>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex justify-end gap-2 pt-2">
+                                        <?php if ($edit_jurnal_mode): ?>
+                                            <a href="admin-absensi-pegawai.php?view=absensi"
+                                                class="bg-gray-100 text-gray-700 font-bold px-4 py-2 rounded-xl text-xs transition hover:bg-gray-200">
+                                                Batal
+                                            </a>
+                                        <?php endif; ?>
+                                        <button type="submit"
+                                            class="bg-cyan-600 hover:bg-cyan-700 text-white font-bold px-5 py-2.5 rounded-xl transition text-xs shadow-md flex items-center gap-1.5">
+                                            <i class="fas fa-save text-xs"></i>
+                                            <span><?= $edit_jurnal_mode ? 'Update Jurnal' : 'Simpan Jurnal' ?></span>
                                         </button>
                                     </div>
-                                </div>
+                            </form>
+                        </div>
+
+                        <!-- 2. RIWAYAT JURNAL MENGAJAR -->
+                        <div class="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-6 text-left">
+                            <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 mb-4 border-b pb-2">
+                                <h3
+                                    class="font-bold text-slate-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                                    <i class="fas fa-history text-cyan-600"></i> Riwayat Jurnal Mengajar
+                                </h3>
+                                <span class="text-[11px] text-gray-500 font-medium">Tercatat di form dashboard
+                                    pengajar</span>
                             </div>
 
-                            <!-- Indikator Geolocation Riil Klien -->
-                            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs">
-                                <div class="flex items-center justify-between mb-1">
-                                    <span class="font-bold text-slate-700 flex items-center gap-1.5">
-                                        <i class="fas fa-crosshairs text-blue-600"></i> Koordinat Lokasi GPS Riil:
-                                    </span>
-                                    <span id="dinas-gps-badge" class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">
-                                        Memverifikasi...
-                                    </span>
-                                </div>
-                                <div id="dinas-gps-text" class="text-[11px] font-mono text-slate-600">
-                                    Mencari sinyal GPS perangkat...
-                                </div>
-                                <p class="text-[10px] text-blue-600 font-medium mt-1 flex items-center gap-1">
-                                    <i class="fas fa-info-circle"></i> Pengecekan radius kampus dibebaskan khusus untuk penugasan luar.
-                                </p>
-                            </div>
-                        </form>
+                            <div class="overflow-x-auto">
+                                <table class="min-w-full divide-y divide-gray-150 text-xs">
+                                    <thead>
+                                        <tr class="bg-gray-50 text-gray-500">
+                                            <th class="px-3 py-2 text-left font-bold">Tanggal</th>
+                                            <th class="px-3 py-2 text-left font-bold">Kelas & Mapel</th>
+                                            <th class="px-3 py-2 text-left font-bold">Kategori</th>
+                                            <th class="px-3 py-2 text-left font-bold">Materi Pembelajaran</th>
+                                            <th class="px-3 py-2 text-left font-bold">Absensi/Kendala</th>
+                                            <th class="px-3 py-2 text-center font-bold">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-gray-100">
+                                        <?php
+                                        $res_jurnal = $conn->query("SELECT * FROM jurnal_mengajar WHERE ustadz_id = $ustadz_id ORDER BY tanggal DESC, id DESC LIMIT 50");
+                                        if ($res_jurnal && $res_jurnal->num_rows > 0):
+                                            while ($row = $res_jurnal->fetch_assoc()):
+                                                $mpl_name = $row['mata_pelajaran'];
+                                                $kat_jurnal = $mapel_kategori_lookup[$mpl_name] ?? 'Lainnya';
 
-                        <!-- Modal Footer -->
-                        <div class="bg-slate-50 px-6 py-4 border-t border-slate-200 flex items-center justify-end gap-3">
-                            <button type="button" onclick="closeModalDinasLuar()" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-600 font-bold text-xs hover:bg-slate-100 transition">
-                                Batal
-                            </button>
-                            <button type="button" id="btn-submit-dinas" onclick="submitPresensiDinasLuar()" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-black text-xs shadow-md transition active:scale-95 flex items-center gap-2 cursor-pointer">
-                                <i class="fas fa-paper-plane" id="btn-dinas-icon"></i>
-                                <span id="btn-dinas-text">Kirim Presensi Dinas Luar</span>
-                            </button>
+                                                $badge_class = "bg-gray-100 text-gray-700 border-gray-200";
+                                                if ($kat_jurnal === 'Diknas')
+                                                    $badge_class = "bg-blue-50 text-blue-700 border-blue-200";
+                                                elseif ($kat_jurnal === 'Diniyah')
+                                                    $badge_class = "bg-emerald-50 text-emerald-700 border-emerald-200";
+                                                elseif ($kat_jurnal === 'Solopreneur')
+                                                    $badge_class = "bg-amber-50 text-amber-700 border-amber-200";
+                                                ?>
+                                                <tr class="hover:bg-slate-50/55 transition">
+                                                    <td class="px-3 py-3 text-gray-700 font-medium whitespace-nowrap">
+                                                        <?= date('d M Y', strtotime($row['tanggal'])) ?>
+                                                    </td>
+                                                    <td class="px-3 py-3">
+                                                        <span
+                                                            class="font-bold text-cyan-700 block"><?= htmlspecialchars($row['kelas']) ?></span>
+                                                        <span
+                                                            class="text-gray-600 text-[11px] font-semibold"><?= htmlspecialchars($row['mata_pelajaran']) ?></span>
+                                                    </td>
+                                                    <td class="px-3 py-3 whitespace-nowrap">
+                                                        <span
+                                                            class="px-2 py-0.5 rounded-full text-[10px] font-bold border <?= $badge_class ?>">
+                                                            <?= htmlspecialchars($kat_jurnal) ?>
+                                                        </span>
+                                                    </td>
+                                                    <td class="px-3 py-3 text-gray-600 font-medium max-w-xs truncate"
+                                                        title="<?= htmlspecialchars($row['materi']) ?>">
+                                                        <?= htmlspecialchars($row['materi']) ?>
+                                                    </td>
+                                                    <td class="px-3 py-3 text-rose-500 font-medium max-w-xs truncate"
+                                                        title="<?= htmlspecialchars($row['absensi'] ?? '') ?>">
+                                                        <?= empty($row['absensi']) ? '<span class="text-gray-400 italic">Nihil</span>' : htmlspecialchars($row['absensi']) ?>
+                                                    </td>
+                                                    <td class="px-3 py-3 text-center whitespace-nowrap">
+                                                        <a href="admin-absensi-pegawai.php?view=absensi&edit_jurnal_id=<?= $row['id'] ?>"
+                                                            class="text-blue-500 hover:text-blue-700 mr-2.5" title="Edit"><i
+                                                                class="fas fa-edit"></i></a>
+                                                        <a href="admin-absensi-pegawai.php?view=absensi&hapus_jurnal_id=<?= $row['id'] ?>"
+                                                            onclick="return confirm('Hapus jurnal ini?')"
+                                                            class="text-red-500 hover:text-red-700" title="Hapus"><i
+                                                                class="fas fa-trash"></i></a>
+                                                    </td>
+                                                </tr>
+                                                <?php
+                                            endwhile;
+                                        else:
+                                            ?>
+                                            <tr>
+                                                <td colspan="6" class="px-3 py-4 text-center text-gray-400 italic">Belum ada
+                                                    riwayat jurnal mengajar.</td>
+                                            </tr>
+                                        <?php endif; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- 3. DAFTAR SANTRI TIDAK MASUK HARI INI -->
+                        <div class="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-6 text-left">
+                            <h3
+                                class="font-bold text-slate-800 text-xs uppercase tracking-wider mb-4 flex items-center gap-1.5 border-b pb-2">
+                                <i class="fas fa-user-slash text-rose-600"></i> Daftar Santri Tidak Masuk Sekolah Hari Ini
+                            </h3>
+
+                            <div class="overflow-x-auto">
+                                <table class="min-w-full divide-y divide-gray-150 text-xs">
+                                    <thead>
+                                        <tr class="bg-gray-50 text-gray-500">
+                                            <th class="px-3 py-2 text-center font-bold w-10">No</th>
+                                            <th class="px-3 py-2 text-left font-bold">Nama Santri</th>
+                                            <th class="px-3 py-2 text-left font-bold">Kelas & Kamar</th>
+                                            <th class="px-3 py-2 text-left font-bold">Keluhan Sakit</th>
+                                            <th class="px-3 py-2 text-left font-bold">Musyrif PJ</th>
+                                            <th class="px-3 py-2 text-center font-bold">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-gray-100">
+                                        <?php if (!empty($daftar_santri_tidak_masuk_hari_ini)): ?>
+                                            <?php $no = 1;
+                                            foreach ($daftar_santri_tidak_masuk_hari_ini as $st): ?>
+                                                <tr class="hover:bg-slate-50/55 transition">
+                                                    <td class="px-3 py-3 text-center font-bold text-slate-500"><?= $no++ ?></td>
+                                                    <td class="px-3 py-3">
+                                                        <span
+                                                            class="font-bold text-slate-800 block"><?= htmlspecialchars($st['nama_lengkap']) ?></span>
+                                                        <span
+                                                            class="text-gray-500 text-[10px]"><?= htmlspecialchars($st['jenis_kelamin'] === 'Laki-laki' ? 'Laki-laki' : 'Perempuan') ?></span>
+                                                    </td>
+                                                    <td class="px-3 py-3 font-semibold text-slate-800">
+                                                        <div>Kelas: <span
+                                                                class="text-rose-800 font-bold"><?= htmlspecialchars($st['kelas_sekarang']) ?></span>
+                                                        </div>
+                                                        <div class="text-[10px] text-gray-500">Kamar:
+                                                            <?= htmlspecialchars($st['kamar_asrama'] ?? 'Asrama') ?></div>
+                                                    </td>
+                                                    <td class="px-3 py-3">
+                                                        <div class="font-bold text-rose-800">
+                                                            <?= htmlspecialchars($st['gejala_keluhan']) ?></div>
+                                                        <div class="text-[10px] text-amber-700 font-medium">
+                                                            <?= htmlspecialchars($st['status_kesehatan']) ?></div>
+                                                    </td>
+                                                    <td class="px-3 py-3 font-semibold text-slate-700">
+                                                        <div><?= htmlspecialchars($st['nama_musyrif'] ?? 'Musyrif') ?></div>
+                                                        <?php if (!empty($st['no_whatsapp'])): ?>
+                                                            <a href="https://wa.me/<?= preg_replace('/[^0-9]/', '', $st['no_whatsapp']) ?>"
+                                                                target="_blank"
+                                                                class="text-[10px] text-emerald-600 font-bold hover:underline flex items-center gap-0.5 mt-0.5">
+                                                                <i class="fab fa-whatsapp"></i> WA Musyrif
+                                                            </a>
+                                                        <?php endif; ?>
+                                                    </td>
+                                                    <td class="px-3 py-3 text-center whitespace-nowrap">
+                                                        <a href="admin-cek-kesehatan-santri.php?print_surat_id=<?= $st['id'] ?>"
+                                                            target="_blank"
+                                                            class="bg-rose-600 hover:bg-rose-700 text-white font-bold px-2.5 py-1.5 rounded-lg text-[10px] transition inline-flex items-center gap-1 shadow-sm">
+                                                            <i class="fas fa-file-invoice text-[10px]"></i>
+                                                            <span>Surat Sakit</span>
+                                                        </a>
+                                                    </td>
+                                                </tr>
+                                            <?php endforeach; ?>
+                                        <?php else: ?>
+                                            <tr>
+                                                <td colspan="6" class="px-3 py-4 text-center text-gray-400 italic">
+                                                    Alhamdulillah, tidak ada catatan santri sakit/izin tidak masuk hari ini.
+                                                </td>
+                                            </tr>
+                                        <?php endif; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                <?php endif; ?>
+
+                <!-- MODAL SCANNER QR RUANG KELAS -->
+                <div id="qr-modal-jurnal"
+                    class="fixed inset-0 bg-black bg-opacity-75 z-50 hidden flex items-center justify-center p-4">
+                    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden border border-gray-100">
+                        <div class="px-6 py-4 border-b flex justify-between items-center bg-gray-50">
+                            <h3
+                                class="font-bold text-gray-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                                <i class="fas fa-qrcode text-emerald-600"></i> Scan QR Ruang Kelas</h3>
+                            <button type="button" onclick="tutupScannerKelas()"
+                                class="text-gray-400 hover:text-red-500 text-lg">&times;</button>
+                        </div>
+                        <div class="p-6 text-center">
+                            <p class="text-xs text-gray-500 mb-4">Arahkan kamera ke stiker QR Code yang tertempel di
+                                dinding kelas.</p>
+                            <div id="reader-jurnal"
+                                class="w-full bg-black rounded-xl overflow-hidden min-h-[300px] shadow-inner"></div>
                         </div>
                     </div>
                 </div>
-            </div>
 
-            <!-- Custom Alert Modal -->
-            <div id="alert-modal" class="fixed inset-0 z-50 overflow-y-auto hidden" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-                <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
-                    <div id="modal-overlay" class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" aria-hidden="true"></div>
-                    <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
-                    
-                    <div id="modal-card" class="inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full p-6">
-                        <div class="sm:flex sm:items-start">
-                            <div id="modal-icon-bg" class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full sm:mx-0 sm:h-10 sm:w-10">
-                                <i id="modal-icon" class="fas text-lg"></i>
-                            </div>
-                            <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left">
-                                <h3 class="text-lg leading-6 font-bold text-gray-900" id="modal-title">Judul Notifikasi</h3>
-                                <div class="mt-2">
-                                    <p class="text-sm text-gray-500 leading-relaxed" id="modal-message">Isi pesan peringatan.</p>
+                <!-- MODAL FORMULIR PRESENSI TUGAS LUAR (DINAS / SPPD) -->
+                <div id="modal-dinas-luar" class="fixed inset-0 z-50 overflow-y-auto hidden"
+                    aria-labelledby="modal-dinas-title" role="dialog" aria-modal="true">
+                    <div
+                        class="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+                        <div class="fixed inset-0 bg-slate-900/75 backdrop-blur-xs transition-opacity"
+                            onclick="closeModalDinasLuar()"></div>
+                        <span class="hidden sm:inline-block sm:align-middle sm:h-screen">&#8203;</span>
+
+                        <div
+                            class="inline-block align-bottom bg-white rounded-3xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full border border-slate-200">
+                            <!-- Header Modal -->
+                            <div
+                                class="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 px-6 py-4 text-white flex items-center justify-between border-b border-blue-700/50">
+                                <div class="flex items-center gap-3">
+                                    <div
+                                        class="w-10 h-10 rounded-xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center text-blue-300 text-lg">
+                                        <i class="fas fa-car-side"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="text-base font-black text-white" id="modal-dinas-title">
+                                            Formulir Presensi Tugas Luar (SPPD)
+                                        </h3>
+                                        <p class="text-[11px] text-blue-200">
+                                            Villa Quran Baron • Verifikasi Koordinat & Foto Dokumentasi
+                                        </p>
+                                    </div>
                                 </div>
+                                <button type="button" onclick="closeModalDinasLuar()"
+                                    class="text-blue-200 hover:text-white p-1 rounded-lg hover:bg-white/10 transition">
+                                    <i class="fas fa-times text-lg"></i>
+                                </button>
                             </div>
-                        </div>
-                        <div class="mt-6 sm:flex sm:flex-row-reverse">
-                            <button type="button" id="btn-close-modal" class="w-full inline-flex justify-center rounded-xl border border-transparent shadow-md px-4 py-2.5 text-base font-semibold text-white focus:outline-none focus:ring-2 focus:ring-offset-2 sm:ml-3 sm:w-auto sm:text-sm transition duration-200">
-                                Tutup
-                            </button>
+
+                            <!-- Form Body -->
+                            <form id="form-dinas-luar" class="p-6 space-y-4">
+                                <!-- Status Kehadiran (Masuk / Pulang) -->
+                                <div
+                                    class="bg-blue-50/70 border border-blue-200 rounded-2xl p-3.5 text-xs text-blue-900 flex items-center justify-between">
+                                    <div>
+                                        <span
+                                            class="text-[10px] uppercase font-black tracking-wider text-blue-600 block">Jenis
+                                            Check Log:</span>
+                                        <strong class="text-sm font-black text-blue-950" id="dinas-status-label">
+                                            <?= $dinas_today_masuk && !$dinas_today_pulang ? 'Check-Out (Selesai Tugas Luar)' : 'Check-In (Mulai Tugas Luar)' ?>
+                                        </strong>
+                                    </div>
+                                    <span
+                                        class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold bg-blue-600 text-white shadow-xs"
+                                        id="dinas-shift-badge">
+                                        <?= $default_active_shift ?>
+                                    </span>
+                                </div>
+
+                                <!-- Input Instansi / Tempat Tujuan -->
+                                <div>
+                                    <label
+                                        class="block text-xs font-black text-slate-700 mb-1 flex items-center justify-between">
+                                        <span><i class="fas fa-building text-blue-600 mr-1"></i> Nama Instansi / Lokasi
+                                            Tujuan <span class="text-rose-500">*</span></span>
+                                        <span class="text-[10px] font-semibold text-slate-400">Contoh: Dinas Pendidikan,
+                                            Kemenag</span>
+                                    </label>
+                                    <input type="text" id="dinas-lokasi-input"
+                                        value="<?= htmlspecialchars($dinas_today_masuk['lokasi_tugas'] ?? '') ?>"
+                                        placeholder="Contoh: Kantor Dinas Pendidikan Kab. Malang" required
+                                        class="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition font-medium">
+                                </div>
+
+                                <!-- Input Agenda / Keterangan Penugasan -->
+                                <div>
+                                    <label
+                                        class="block text-xs font-black text-slate-700 mb-1 flex items-center justify-between">
+                                        <span><i class="fas fa-file-signature text-blue-600 mr-1"></i> Agenda /
+                                            Keterangan Penugasan <span class="text-rose-500">*</span></span>
+                                        <span class="text-[10px] font-semibold text-slate-400">Maks. 250 karakter</span>
+                                    </label>
+                                    <textarea id="dinas-agenda-input" rows="2"
+                                        placeholder="Contoh: Rapat Koordinasi Kurikulum Merdeka bersama Pengawas Sekolah dan Tim MGMP..."
+                                        required
+                                        class="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition font-medium leading-relaxed"></textarea>
+                                </div>
+
+                                <!-- Upload Foto Kamera / Berkas Dokumen -->
+                                <div>
+                                    <label
+                                        class="block text-xs font-black text-slate-700 mb-1 flex items-center justify-between">
+                                        <span><i class="fas fa-camera text-blue-600 mr-1"></i> Foto Bukti Kegiatan /
+                                            Surat Tugas <span class="text-rose-500">*</span></span>
+                                        <span class="text-[10px] font-semibold text-emerald-600 font-bold"><i
+                                                class="fas fa-shield-halved"></i> Validasi Dokumen</span>
+                                    </label>
+
+                                    <input type="file" id="dinas-foto-file" accept="image/*" capture="environment"
+                                        class="hidden">
+
+                                    <div id="dinas-upload-placeholder"
+                                        onclick="document.getElementById('dinas-foto-file').click()"
+                                        class="border-2 border-dashed border-blue-300 hover:border-blue-500 bg-blue-50/40 hover:bg-blue-50 rounded-2xl p-4 text-center cursor-pointer transition select-none">
+                                        <div
+                                            class="w-12 h-12 mx-auto rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-xl mb-1.5 shadow-xs">
+                                            <i class="fas fa-camera-retro"></i>
+                                        </div>
+                                        <p class="text-xs font-bold text-slate-700">Ambil Foto Kamera / Pilih Gambar</p>
+                                        <p class="text-[10px] text-slate-400 mt-0.5">Selfie di lokasi tugas atau foto
+                                            surat tugas resmi (JPG, PNG)</p>
+                                    </div>
+
+                                    <!-- Box Preview Foto -->
+                                    <div id="dinas-preview-box"
+                                        class="hidden mt-2 p-2.5 bg-slate-50 border border-slate-200 rounded-2xl relative">
+                                        <img id="dinas-preview-img" src="" alt="Preview Bukti"
+                                            class="w-full max-h-48 object-cover rounded-xl shadow-xs">
+                                        <div class="mt-2 flex items-center justify-between px-1">
+                                            <span id="dinas-file-name"
+                                                class="text-[10px] font-mono text-slate-500 truncate max-w-[200px]">foto.jpg</span>
+                                            <button type="button"
+                                                onclick="document.getElementById('dinas-foto-file').click()"
+                                                class="text-[11px] font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1">
+                                                <i class="fas fa-sync-alt"></i> Ganti Foto
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Indikator Geolocation Riil Klien -->
+                                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs">
+                                    <div class="flex items-center justify-between mb-1">
+                                        <span class="font-bold text-slate-700 flex items-center gap-1.5">
+                                            <i class="fas fa-crosshairs text-blue-600"></i> Koordinat Lokasi GPS Riil:
+                                        </span>
+                                        <span id="dinas-gps-badge"
+                                            class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">
+                                            Memverifikasi...
+                                        </span>
+                                    </div>
+                                    <div id="dinas-gps-text" class="text-[11px] font-mono text-slate-600">
+                                        Mencari sinyal GPS perangkat...
+                                    </div>
+                                    <p class="text-[10px] text-blue-600 font-medium mt-1 flex items-center gap-1">
+                                        <i class="fas fa-info-circle"></i> Pengecekan radius kampus dibebaskan khusus
+                                        untuk penugasan luar.
+                                    </p>
+                                </div>
+                            </form>
+
+                            <!-- Modal Footer -->
+                            <div
+                                class="bg-slate-50 px-6 py-4 border-t border-slate-200 flex items-center justify-end gap-3">
+                                <button type="button" onclick="closeModalDinasLuar()"
+                                    class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-600 font-bold text-xs hover:bg-slate-100 transition">
+                                    Batal
+                                </button>
+                                <button type="button" id="btn-submit-dinas" onclick="submitPresensiDinasLuar()"
+                                    class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-black text-xs shadow-md transition active:scale-95 flex items-center gap-2 cursor-pointer">
+                                    <i class="fas fa-paper-plane" id="btn-dinas-icon"></i>
+                                    <span id="btn-dinas-text">Kirim Presensi Dinas Luar</span>
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
+
+                <!-- Custom Alert Modal -->
+                <div id="alert-modal" class="fixed inset-0 z-50 overflow-y-auto hidden" aria-labelledby="modal-title"
+                    role="dialog" aria-modal="true">
+                    <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+                        <div id="modal-overlay" class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity"
+                            aria-hidden="true"></div>
+                        <span class="hidden sm:inline-block sm:align-middle sm:h-screen"
+                            aria-hidden="true">&#8203;</span>
+
+                        <div id="modal-card"
+                            class="inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full p-6">
+                            <div class="sm:flex sm:items-start">
+                                <div id="modal-icon-bg"
+                                    class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full sm:mx-0 sm:h-10 sm:w-10">
+                                    <i id="modal-icon" class="fas text-lg"></i>
+                                </div>
+                                <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left">
+                                    <h3 class="text-lg leading-6 font-bold text-gray-900" id="modal-title">Judul
+                                        Notifikasi</h3>
+                                    <div class="mt-2">
+                                        <p class="text-sm text-gray-500 leading-relaxed" id="modal-message">Isi pesan
+                                            peringatan.</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="mt-6 sm:flex sm:flex-row-reverse">
+                                <button type="button" id="btn-close-modal"
+                                    class="w-full inline-flex justify-center rounded-xl border border-transparent shadow-md px-4 py-2.5 text-base font-semibold text-white focus:outline-none focus:ring-2 focus:ring-offset-2 sm:ml-3 sm:w-auto sm:text-sm transition duration-200">
+                                    Tutup
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
         </main>
     </div>
     <script>
@@ -1969,8 +2306,8 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
             const dLat = (lat2 - lat1) * Math.PI / 180;
             const dLon = (lon2 - lon1) * Math.PI / 180;
             const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-                      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-                      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
             const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
             return R * c;
         }
@@ -2034,7 +2371,7 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
 
         let currentShift = '<?= $default_active_shift ?>';
         const userSchedules = <?= json_encode($jadwal_hari_ini) ?>;
-        const initialActiveIndex = <?= (int)$first_active_index ?>;
+        const initialActiveIndex = <?= (int) $first_active_index ?>;
 
         function formatJamWib(datetimeStr) {
             if (!datetimeStr) return '';
@@ -2151,9 +2488,9 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
                 if (boxInval) boxInval.classList.remove('hidden');
                 if (detailMapel) detailMapel.innerText = 'Sesi Khusus / Inval / Jam Tambahan';
                 if (detailKelas) detailKelas.innerText = 'Bebas / Pengganti';
-                if (detailJam) detailJam.innerHTML = '<i class="far fa-clock mr-1 text-slate-400"></i> Jam Sekarang: ' + (new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})) + ' WIB';
+                if (detailJam) detailJam.innerHTML = '<i class="far fa-clock mr-1 text-slate-400"></i> Jam Sekarang: ' + (new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) + ' WIB';
                 if (detailStatus) detailStatus.innerHTML = '<span class="text-emerald-600 font-bold"><i class="fas fa-circle text-[8px] mr-1"></i>Siap Check-In</span>';
-                
+
                 btn.disabled = false;
                 btn.className = 'w-full py-3.5 px-6 font-bold rounded-xl shadow-md transition-all duration-300 flex items-center justify-center gap-2.5 bg-emerald-600 hover:bg-emerald-700 text-white hover:shadow-lg active:scale-95 cursor-pointer';
                 btnIcon.className = 'fas fa-door-open text-lg';
@@ -2288,7 +2625,7 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
                     loadingIcon.classList.add('hidden');
                     errorIcon.classList.remove('hidden');
                     title.innerText = "Gagal Mendeteksi Lokasi";
-                    
+
                     let errMsg = "Pastikan GPS aktif dan izin lokasi diberikan.";
                     if (error.code === error.PERMISSION_DENIED) {
                         errMsg = "Izin lokasi ditolak browser. Harap izinkan akses lokasi.";
@@ -2319,8 +2656,8 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
             if (jenisAbsen === 'Pegawai' || jenisAbsen === 'Mengajar') {
                 if (!isLocationValid) {
                     showAlertModal(
-                        'Syarat Lokasi Belum Terpenuhi', 
-                        'Tombol absensi hanya dapat digunakan jika Anda berada di dalam lokasi resmi yang telah ditentukan: Gedung A, Gedung B, Gedung C, atau Masjid At Taqwa. Silakan aktifkan GPS dan mendekat ke lokasi gedung untuk melakukan absensi.', 
+                        'Syarat Lokasi Belum Terpenuhi',
+                        'Tombol absensi hanya dapat digunakan jika Anda berada di dalam lokasi resmi yang telah ditentukan: Gedung A, Gedung B, Gedung C, atau Masjid At Taqwa. Silakan aktifkan GPS dan mendekat ke lokasi gedung untuk melakukan absensi.',
                         'rejected'
                     );
                     return;
@@ -2406,43 +2743,43 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
                 method: 'POST',
                 body: formData
             })
-            .then(response => response.json())
-            .then(data => {
-                if (data.status === 'success') {
-                    if (data.warning_msg) {
-                        showAlertModal('Absensi Berhasil (Catatan)', data.warning_msg, 'warning');
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        if (data.warning_msg) {
+                            showAlertModal('Absensi Berhasil (Catatan)', data.warning_msg, 'warning');
+                        } else {
+                            showAlertModal('Absensi Berhasil', data.message, 'success');
+                        }
+                        setTimeout(() => window.location.reload(), 4000);
+                    } else if (data.status === 'rejected') {
+                        if (data.account_disabled) {
+                            showAlertModal('🚨 AKUN DINONAKTIFKAN', data.message, 'rejected');
+                            setTimeout(() => {
+                                window.location.href = 'login.php?blocked=1';
+                            }, 7000);
+                        } else {
+                            showAlertModal('Absensi Ditolak', data.message, 'rejected');
+                            btnElement.disabled = false;
+                            btnElement.innerHTML = originalHTML;
+                        }
                     } else {
-                        showAlertModal('Absensi Berhasil', data.message, 'success');
-                    }
-                    setTimeout(() => window.location.reload(), 4000);
-                } else if (data.status === 'rejected') {
-                    if (data.account_disabled) {
-                        showAlertModal('🚨 AKUN DINONAKTIFKAN', data.message, 'rejected');
-                        setTimeout(() => {
-                            window.location.href = 'login.php?blocked=1';
-                        }, 7000);
-                    } else {
-                        showAlertModal('Absensi Ditolak', data.message, 'rejected');
+                        showAlertModal('Gagal Absensi', data.message, 'error');
                         btnElement.disabled = false;
                         btnElement.innerHTML = originalHTML;
                     }
-                } else {
-                    showAlertModal('Gagal Absensi', data.message, 'error');
+                })
+                .catch(error => {
+                    showAlertModal('Kesalahan Koneksi', 'Terjadi kesalahan saat menghubungi server.', 'error');
+                    console.error('Error:', error);
                     btnElement.disabled = false;
                     btnElement.innerHTML = originalHTML;
-                }
-            })
-            .catch(error => {
-                showAlertModal('Kesalahan Koneksi', 'Terjadi kesalahan saat menghubungi server.', 'error');
-                console.error('Error:', error);
-                btnElement.disabled = false;
-                btnElement.innerHTML = originalHTML;
-            });
+                });
         }
 
         // Listener Pilihan Shift
         document.querySelectorAll('input[name="pilihan_shift"]').forEach(radio => {
-            radio.addEventListener('change', function() {
+            radio.addEventListener('change', function () {
                 renderShiftUI(this.value);
             });
         });
@@ -2452,7 +2789,7 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
         // =========================================================================
         let selectedDinasFile = null;
 
-        window.openModalDinasLuar = function(targetStatus) {
+        window.openModalDinasLuar = function (targetStatus) {
             const modal = document.getElementById('modal-dinas-luar');
             if (!modal) return;
             modal.classList.remove('hidden');
@@ -2465,7 +2802,7 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
             if (shiftBadge) shiftBadge.innerText = currentShift;
         };
 
-        window.closeModalDinasLuar = function() {
+        window.closeModalDinasLuar = function () {
             const modal = document.getElementById('modal-dinas-luar');
             if (modal) modal.classList.add('hidden');
         };
@@ -2504,13 +2841,13 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
         // Preview file gambar
         const fileDinasInput = document.getElementById('dinas-foto-file');
         if (fileDinasInput) {
-            fileDinasInput.addEventListener('change', function() {
+            fileDinasInput.addEventListener('change', function () {
                 if (this.files && this.files[0]) {
                     const file = this.files[0];
                     selectedDinasFile = file;
 
                     const reader = new FileReader();
-                    reader.onload = function(e) {
+                    reader.onload = function (e) {
                         const img = document.getElementById('dinas-preview-img');
                         const box = document.getElementById('dinas-preview-box');
                         const placeholder = document.getElementById('dinas-upload-placeholder');
@@ -2526,7 +2863,7 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
             });
         }
 
-        window.submitPresensiDinasLuar = function() {
+        window.submitPresensiDinasLuar = function () {
             const lokasi = document.getElementById('dinas-lokasi-input') ? document.getElementById('dinas-lokasi-input').value.trim() : '';
             const agenda = document.getElementById('dinas-agenda-input') ? document.getElementById('dinas-agenda-input').value.trim() : '';
             const btn = document.getElementById('btn-submit-dinas');
@@ -2570,35 +2907,35 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
                 method: 'POST',
                 body: formData
             })
-            .then(res => res.json())
-            .then(data => {
-                closeModalDinasLuar();
-                if (data.status === 'success') {
-                    showAlertModal('Presensi Tugas Luar Berhasil', data.message, 'success');
-                    setTimeout(() => window.location.reload(), 3500);
-                } else if (data.status === 'rejected') {
-                    if (data.account_disabled) {
-                        showAlertModal('🚨 AKUN DINONAKTIFKAN', data.message, 'rejected');
-                        setTimeout(() => {
-                            window.location.href = 'login.php?blocked=1';
-                        }, 7000);
+                .then(res => res.json())
+                .then(data => {
+                    closeModalDinasLuar();
+                    if (data.status === 'success') {
+                        showAlertModal('Presensi Tugas Luar Berhasil', data.message, 'success');
+                        setTimeout(() => window.location.reload(), 3500);
+                    } else if (data.status === 'rejected') {
+                        if (data.account_disabled) {
+                            showAlertModal('🚨 AKUN DINONAKTIFKAN', data.message, 'rejected');
+                            setTimeout(() => {
+                                window.location.href = 'login.php?blocked=1';
+                            }, 7000);
+                        } else {
+                            showAlertModal('Presensi Ditolak', data.message, 'rejected');
+                            btn.disabled = false;
+                            btn.innerHTML = originalText;
+                        }
                     } else {
-                        showAlertModal('Presensi Ditolak', data.message, 'rejected');
+                        showAlertModal('Gagal Presensi', data.message, 'error');
                         btn.disabled = false;
                         btn.innerHTML = originalText;
                     }
-                } else {
-                    showAlertModal('Gagal Presensi', data.message, 'error');
+                })
+                .catch(err => {
+                    showAlertModal('Kesalahan Server', 'Terjadi kendala saat menghubungi server.', 'error');
+                    console.error(err);
                     btn.disabled = false;
                     btn.innerHTML = originalText;
-                }
-            })
-            .catch(err => {
-                showAlertModal('Kesalahan Server', 'Terjadi kendala saat menghubungi server.', 'error');
-                console.error(err);
-                btn.disabled = false;
-                btn.innerHTML = originalText;
-            });
+                });
         };
 
         // Inisialisasi UI Shift saat halaman pertama kali dibuka
@@ -2643,15 +2980,15 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
         // ==========================================
         let html5QrcodeScannerJurnal = null;
 
-        window.bukaScannerKelas = function() {
+        window.bukaScannerKelas = function () {
             document.getElementById('qr-modal-jurnal').classList.remove('hidden');
             html5QrcodeScannerJurnal = new Html5QrcodeScanner(
-                "reader-jurnal", { fps: 10, qrbox: {width: 250, height: 250} }, false
+                "reader-jurnal", { fps: 10, qrbox: { width: 250, height: 250 } }, false
             );
             html5QrcodeScannerJurnal.render(onScanSuccessJurnal);
         }
 
-        window.tutupScannerKelas = function() {
+        window.tutupScannerKelas = function () {
             document.getElementById('qr-modal-jurnal').classList.add('hidden');
             if (html5QrcodeScannerJurnal) {
                 html5QrcodeScannerJurnal.clear().catch(error => console.error("Gagal mematikan scanner.", error));
@@ -2661,7 +2998,7 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
         function onScanSuccessJurnal(decodedText, decodedResult) {
             const selectKelas = document.getElementById('input-kelas-jurnal');
             let found = false;
-            
+
             for (let i = 0; i < selectKelas.options.length; i++) {
                 if (selectKelas.options[i].value === decodedText) {
                     selectKelas.selectedIndex = i;
@@ -2683,14 +3020,18 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
     </script>
 
     <!-- Modal Alarm Absen Mengajar & Selesai Mengajar -->
-    <div id="alarm-mengajar-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm hidden">
-        <div class="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-md w-full p-6 text-center transform transition-all scale-100 relative overflow-hidden mx-4">
-            <div id="alarm-header-bar" class="absolute top-0 left-0 right-0 h-3 bg-gradient-to-r from-emerald-500 to-teal-600"></div>
-            
-            <div id="alarm-icon-box" class="mx-auto w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-3xl mb-4 shadow-inner">
+    <div id="alarm-mengajar-modal"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm hidden">
+        <div
+            class="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-md w-full p-6 text-center transform transition-all scale-100 relative overflow-hidden mx-4">
+            <div id="alarm-header-bar"
+                class="absolute top-0 left-0 right-0 h-3 bg-gradient-to-r from-emerald-500 to-teal-600"></div>
+
+            <div id="alarm-icon-box"
+                class="mx-auto w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-3xl mb-4 shadow-inner">
                 <i id="alarm-icon" class="fas fa-bell"></i>
             </div>
-            
+
             <h3 id="alarm-title" class="text-xl font-black text-gray-900 mb-1">⏰ Waktunya Absen Mengajar!</h3>
             <p id="alarm-subtitle" class="text-xs text-gray-500 mb-4">Anda memiliki jadwal mengajar hari ini:</p>
 
@@ -2710,10 +3051,13 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
             </div>
 
             <div class="flex gap-2 justify-center">
-                <button id="alarm-btn-action" onclick="handleAlarmClick()" class="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-lg transition-all flex items-center justify-center gap-2">
-                    <i id="alarm-btn-icon" class="fas fa-qrcode text-sm"></i> <span id="alarm-btn-text">Absen Mengajar Sekarang</span>
+                <button id="alarm-btn-action" onclick="handleAlarmClick()"
+                    class="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-lg transition-all flex items-center justify-center gap-2">
+                    <i id="alarm-btn-icon" class="fas fa-qrcode text-sm"></i> <span id="alarm-btn-text">Absen Mengajar
+                        Sekarang</span>
                 </button>
-                <button onclick="closeAlarmModal()" class="py-3 px-4 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold rounded-xl text-xs transition">
+                <button onclick="closeAlarmModal()"
+                    class="py-3 px-4 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold rounded-xl text-xs transition">
                     Tutup
                 </button>
             </div>
@@ -2750,7 +3094,7 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
                 if (!AudioCtx) return;
                 const ctx = new AudioCtx();
                 const frequencies = type === 'start' ? [523.25, 659.25, 783.99, 1046.50] : [1046.50, 783.99, 659.25, 523.25];
-                
+
                 frequencies.forEach((freq, i) => {
                     const osc = ctx.createOscillator();
                     const gain = ctx.createGain();
@@ -2763,7 +3107,7 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
                     osc.start(ctx.currentTime + i * 0.22);
                     osc.stop(ctx.currentTime + i * 0.22 + 0.5);
                 });
-            } catch(e) { console.error("Web Audio alarm fail", e); }
+            } catch (e) { console.error("Web Audio alarm fail", e); }
         }
 
         // Web Notification API
@@ -2823,11 +3167,11 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
             modal.classList.remove('hidden');
         }
 
-        window.closeAlarmModal = function() {
+        window.closeAlarmModal = function () {
             document.getElementById('alarm-mengajar-modal').classList.add('hidden');
         }
 
-        window.handleAlarmClick = function() {
+        window.handleAlarmClick = function () {
             closeAlarmModal();
             if (currentAlarmType === 'start') {
                 const qrBox = document.getElementById('qr-scanner-section') || document.querySelector('form');
@@ -2864,7 +3208,7 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
         }, 10000);
 
         // Auto focus / highlight based on ?tipe= query parameter
-        document.addEventListener("DOMContentLoaded", function() {
+        document.addEventListener("DOMContentLoaded", function () {
             const params = new URLSearchParams(window.location.search);
             const tipe = params.get('tipe');
             if (tipe === 'pegawai') {
@@ -2885,4 +3229,5 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
         });
     </script>
 </body>
+
 </html>

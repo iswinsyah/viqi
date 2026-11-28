@@ -271,6 +271,8 @@ if ($view === 'ibadah_harian') {
 
     <div class="flex-1 flex flex-col h-screen overflow-hidden relative">
         
+        <?php include_once __DIR__ . '/includes/component-password-alarm.php'; ?>
+        
         <?php if ($view === 'ibadah_harian'): ?>
         <!-- ================================================== -->
         <!-- HEADER FORM IBADAH HARIAN                          -->
