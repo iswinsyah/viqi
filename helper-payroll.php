@@ -338,6 +338,7 @@ if (!function_exists('hitung_payroll_pegawai_kalkulasi')) {
 
         $hadir_tepat = 0;
         $hadir_terlambat = 0;
+        $dinas_count = 0;
         $izin_count = 0;
         $sakit_count = 0;
         $alpa_count = 0;
@@ -405,6 +406,9 @@ if (!function_exists('hitung_payroll_pegawai_kalkulasi')) {
                 } elseif (strpos($ket, 'Terlambat') !== false) {
                     $hadir_terlambat++;
                 } else {
+                    if (($primary['jenis_absen'] ?? '') === 'Dinas Luar' || strpos($ket, 'Dinas Luar') !== false) {
+                        $dinas_count++;
+                    }
                     $hadir_tepat++;
                 }
             }

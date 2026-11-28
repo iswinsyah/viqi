@@ -68,6 +68,8 @@ $conn->query("CREATE TABLE IF NOT EXISTS absensi_pegawai (
 @$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN jam_ke INT NULL AFTER kelas_id");
 @$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN nama_mapel VARCHAR(150) NULL AFTER jam_ke");
 @$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN nama_kelas VARCHAR(100) NULL AFTER nama_mapel");
+@$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN lokasi_tugas VARCHAR(255) DEFAULT NULL AFTER koordinat_pegawai");
+@$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN foto VARCHAR(255) DEFAULT NULL AFTER keterangan");
 
 function json_response($status, $message, $data = [])
 {
@@ -140,6 +142,9 @@ $gps_accuracy = isset($_POST['gps_accuracy']) ? (float) $_POST['gps_accuracy'] :
 $is_mock_client = (int) ($_POST['is_mock'] ?? 0);
 $mock_reason = trim($_POST['mock_reason'] ?? '');
 $req_jenis_absen = $_POST['jenis_absen'] ?? 'Harian';
+$lokasi_tugas = trim($_POST['lokasi_tugas'] ?? '');
+$agenda_tugas = trim($_POST['agenda_tugas'] ?? ($_POST['keterangan'] ?? ''));
+$foto_filename = null;
 
 // Parameter Jadwal Pelajaran (Sinkronisasi KBM Ustadz, Tutor, Trainer)
 $req_jadwal_id = (int) ($_POST['jadwal_id'] ?? 0);
@@ -169,9 +174,69 @@ if (isset($_SESSION['ustadz_id']) && $_SESSION['ustadz_id'] == 9999) {
         $user_roles[] = 'super_admin';
     }
 }
-if ($req_jenis_absen === 'Harian' || $req_jenis_absen === 'Pegawai') {
-    // Semua ustadz / pegawai / staf yang terdaftar & login berhak melakukan Absensi Pegawai
+if ($req_jenis_absen === 'Harian' || $req_jenis_absen === 'Pegawai' || $req_jenis_absen === 'Dinas Luar') {
+    // Semua ustadz / pegawai / staf yang terdaftar & login berhak melakukan Absensi Pegawai & Dinas Luar
     $is_eligible = true;
+}
+
+if ($req_jenis_absen === 'Dinas Luar') {
+    if (empty($lokasi_tugas)) {
+        json_response('error', 'Harap isi nama instansi / lokasi tujuan tugas dinas luar.');
+    }
+    if (empty($agenda_tugas)) {
+        json_response('error', 'Harap isi agenda / keterangan kegiatan tugas dinas luar.');
+    }
+
+    // Pemrosesan Unggah Foto Bukti Kegiatan / Surat Tugas
+    $upload_dir = __DIR__ . '/upload/dinas/';
+    if (!is_dir($upload_dir)) {
+        @mkdir($upload_dir, 0755, true);
+    }
+
+    if (isset($_FILES['foto_dinas']) && $_FILES['foto_dinas']['error'] === UPLOAD_ERR_OK) {
+        $file_tmp = $_FILES['foto_dinas']['tmp_name'];
+        $file_name = $_FILES['foto_dinas']['name'];
+        $file_size = $_FILES['foto_dinas']['size'];
+        $ext = strtolower(pathinfo($file_name, PATHINFO_EXTENSION));
+        $allowed_exts = ['jpg', 'jpeg', 'png', 'webp'];
+
+        if (!in_array($ext, $allowed_exts)) {
+            json_response('error', 'Format foto bukti tidak valid. Harap gunakan format JPG, JPEG, PNG, atau WEBP.');
+        }
+        if ($file_size > 10 * 1024 * 1024) {
+            json_response('error', 'Ukuran file foto terlalu besar (maksimal 10 MB).');
+        }
+
+        $new_filename = 'dinas_' . $ustadz_id . '_' . date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+        $dest_path = $upload_dir . $new_filename;
+        if (move_uploaded_file($file_tmp, $dest_path)) {
+            $foto_filename = 'upload/dinas/' . $new_filename;
+        } else {
+            json_response('error', 'Gagal menyimpan file foto bukti kegiatan ke server.');
+        }
+    } elseif (!empty($_POST['foto_dinas_base64'])) {
+        $data_b64 = $_POST['foto_dinas_base64'];
+        $type = 'jpg';
+        if (preg_match('/^data:image\/(\w+);base64,/', $data_b64, $m_type)) {
+            $data_b64 = substr($data_b64, strpos($data_b64, ',') + 1);
+            $type = strtolower($m_type[1]);
+            if (!in_array($type, ['jpg', 'jpeg', 'png', 'webp'])) {
+                $type = 'jpg';
+            }
+        }
+        $decoded_data = base64_decode($data_b64);
+        if ($decoded_data !== false) {
+            $new_filename = 'dinas_' . $ustadz_id . '_' . date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.' . $type;
+            $dest_path = $upload_dir . $new_filename;
+            if (file_put_contents($dest_path, $decoded_data)) {
+                $foto_filename = 'upload/dinas/' . $new_filename;
+            }
+        }
+    }
+
+    if (empty($foto_filename)) {
+        json_response('error', 'Harap ambil foto kamera atau unggah foto bukti kegiatan / surat tugas.');
+    }
 }
 
 if ($req_jenis_absen === 'Mengajar') {
@@ -379,8 +444,8 @@ if ($is_fake_gps) {
 
     // 1. Catat rekor pelanggaran ke absensi_pegawai sebagai bukti forensik
     $durasi_null = null;
-    $stmt_fake = $conn->prepare("INSERT INTO absensi_pegawai (ustadz_id, waktu_absen, jenis_absen, shift, status_kehadiran, koordinat_pegawai, keterangan, durasi_kerja, rapat_id, jadwal_id, mapel_id, kelas_id, jam_ke, nama_mapel, nama_kelas) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-    $stmt_fake->bind_param("isssssssiiiiiss", $ustadz_id, $waktu_sekarang, $req_jenis_absen, $shift, $status_pelanggaran, $koordinat_pegawai, $ket_pelanggaran, $durasi_null, $rapat_id, $req_jadwal_id, $req_mapel_id, $req_kelas_id, $req_jam_ke, $req_nama_mapel, $req_nama_kelas);
+    $stmt_fake = $conn->prepare("INSERT INTO absensi_pegawai (ustadz_id, waktu_absen, jenis_absen, shift, status_kehadiran, koordinat_pegawai, lokasi_tugas, keterangan, foto, durasi_kerja, rapat_id, jadwal_id, mapel_id, kelas_id, jam_ke, nama_mapel, nama_kelas) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    $stmt_fake->bind_param("isssssssssiiiiiss", $ustadz_id, $waktu_sekarang, $req_jenis_absen, $shift, $status_pelanggaran, $koordinat_pegawai, $lokasi_tugas, $ket_pelanggaran, $foto_filename, $durasi_null, $rapat_id, $req_jadwal_id, $req_mapel_id, $req_kelas_id, $req_jam_ke, $req_nama_mapel, $req_nama_kelas);
     $stmt_fake->execute();
     $stmt_fake->close();
 
@@ -431,7 +496,14 @@ $target_location_name = '';
 $today = date('Y-m-d');
 $last_row = null;
 
-if ($qr_jenis_absen === 'Rapat') {
+if ($qr_jenis_absen === 'Dinas Luar') {
+    // Tugas Luar Kampus: Bebas batas radius kampus, koordinat riil GPS tetap dicatat sebagai bukti forensik
+    $target_location_name = !empty($lokasi_tugas) ? $lokasi_tugas : 'Lokasi Tugas Luar (SPPD)';
+    $distance = 0;
+    $max_distance_allowed = 999999999;
+    $is_izin_approved = true;
+    $qr_location_key = 'dinas_luar';
+} elseif ($qr_jenis_absen === 'Rapat') {
     $res_check = $conn->query("SELECT id, waktu_absen, status_kehadiran FROM absensi_pegawai WHERE ustadz_id = $ustadz_id AND jenis_absen = 'Rapat' AND rapat_id = $rapat_id AND status_kehadiran IN ('Masuk', 'Pulang') ORDER BY waktu_absen ASC");
     $status_kehadiran = 'Masuk';
     if ($res_check) {
@@ -447,6 +519,35 @@ if ($qr_jenis_absen === 'Rapat') {
             $status_kehadiran = 'Pulang';
             $last_row = $row;
         }
+    }
+} elseif ($qr_jenis_absen === 'Dinas Luar') {
+    // Absensi Tugas Luar (Dinas / SPPD): 2 kali check log (Masuk: Mulai Tugas, Pulang: Selesai Tugas)
+    $res_check = $conn->query("SELECT id, waktu_absen, status_kehadiran, shift, lokasi_tugas FROM absensi_pegawai 
+        WHERE ustadz_id = $ustadz_id 
+        AND DATE(waktu_absen) = '$today' 
+        AND jenis_absen = 'Dinas Luar' 
+        AND status_kehadiran IN ('Masuk', 'Pulang') 
+        ORDER BY waktu_absen ASC");
+
+    $status_kehadiran = 'Masuk';
+    $num_logs_dinas = $res_check ? $res_check->num_rows : 0;
+
+    if ($num_logs_dinas == 0) {
+        $status_kehadiran = 'Masuk';
+    } elseif ($num_logs_dinas == 1) {
+        $first_log = $res_check->fetch_assoc();
+        if ($first_log['status_kehadiran'] === 'Masuk') {
+            $waktu_terakhir = strtotime($first_log['waktu_absen']);
+            if (time() - $waktu_terakhir < 180) { // 3 menit jeda
+                json_response('error', 'Anda baru saja absen Masuk Dinas Luar. Harap tunggu minimal 3 menit sebelum absen Pulang.');
+            }
+            $status_kehadiran = 'Pulang';
+            $last_row = $first_log;
+        } else {
+            $status_kehadiran = 'Masuk';
+        }
+    } else {
+        json_response('error', "Anda sudah menyelesaikan 2 kali check log (Masuk dan Pulang) untuk Dinas Luar hari ini.");
     }
 } elseif ($qr_jenis_absen === 'Pegawai' || $qr_jenis_absen === 'Harian') {
     // Absensi Harian Pegawai Tetap: Dibuat 2 kali check log (Awal: Masuk, Akhir: Pulang) per Shift
@@ -586,7 +687,25 @@ if (empty($no_wa_pegawai)) {
     }
 }
 
-if ($qr_jenis_absen === 'Harian' || $qr_jenis_absen === 'Pegawai') {
+if ($qr_jenis_absen === 'Dinas Luar') {
+    // Evaluasi Tugas Luar (Dinas / SPPD)
+    if ($status_kehadiran === 'Masuk') {
+        $keterangan = "Mulai Dinas Luar: $agenda_tugas (Lokasi: $lokasi_tugas)";
+        $pesan_evaluasi = "Selamat bertugas di luar kampus untuk $panggilan_pegawai $nama_pegawai, semoga lancar, sukses, dan barokah.";
+    } elseif ($status_kehadiran === 'Pulang') {
+        if ($last_row && !empty($last_row['waktu_absen'])) {
+            $waktu_masuk_dinas = strtotime($last_row['waktu_absen']);
+            $durasi_menit_dinas = max(1, round((time() - $waktu_masuk_dinas) / 60));
+            $durasi_str = ($durasi_menit_dinas >= 60)
+                ? floor($durasi_menit_dinas / 60) . ' jam ' . ($durasi_menit_dinas % 60) . ' menit'
+                : "$durasi_menit_dinas menit";
+        } else {
+            $durasi_str = "Selesai";
+        }
+        $keterangan = "Selesai Dinas Luar: $agenda_tugas (Durasi: $durasi_str)";
+        $pesan_evaluasi = "Alhamdulillah tugas luar kampus di $lokasi_tugas telah diselesaikan dengan baik oleh $panggilan_pegawai $nama_pegawai.";
+    }
+} elseif ($qr_jenis_absen === 'Harian' || $qr_jenis_absen === 'Pegawai') {
     $current_time = date('H:i');
 
     // Ketentuan Jam Kerja:
@@ -868,8 +987,8 @@ if ($distance > $max_distance_allowed && !$is_izin_approved) {
     $koordinat_pegawai = "$user_lat, $user_lon";
     $keterangan_ditolak = 'Ditolak (Di luar radius ' . $target_location_name . ': ' . round($distance) . 'm)';
 
-    $stmt = $conn->prepare("INSERT INTO absensi_pegawai (ustadz_id, waktu_absen, jenis_absen, shift, status_kehadiran, koordinat_pegawai, keterangan, durasi_kerja, rapat_id, jadwal_id, mapel_id, kelas_id, jam_ke, nama_mapel, nama_kelas) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-    $stmt->bind_param("isssssssiiiiiss", $ustadz_id, $waktu_sekarang, $qr_jenis_absen, $shift, $status_ditolak, $koordinat_pegawai, $keterangan_ditolak, $durasi_null, $rapat_id, $req_jadwal_id, $req_mapel_id, $req_kelas_id, $req_jam_ke, $req_nama_mapel, $req_nama_kelas);
+    $stmt = $conn->prepare("INSERT INTO absensi_pegawai (ustadz_id, waktu_absen, jenis_absen, shift, status_kehadiran, koordinat_pegawai, lokasi_tugas, keterangan, foto, durasi_kerja, rapat_id, jadwal_id, mapel_id, kelas_id, jam_ke, nama_mapel, nama_kelas) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    $stmt->bind_param("isssssssssiiiiiss", $ustadz_id, $waktu_sekarang, $qr_jenis_absen, $shift, $status_ditolak, $koordinat_pegawai, $lokasi_tugas, $keterangan_ditolak, $foto_filename, $durasi_null, $rapat_id, $req_jadwal_id, $req_mapel_id, $req_kelas_id, $req_jam_ke, $req_nama_mapel, $req_nama_kelas);
     $stmt->execute();
     $stmt->close();
 
@@ -905,8 +1024,8 @@ if ($distance > $max_distance_allowed && !$is_izin_approved) {
 $waktu_sekarang = date('Y-m-d H:i:s');
 $koordinat_pegawai = "$user_lat, $user_lon";
 
-$stmt = $conn->prepare("INSERT INTO absensi_pegawai (ustadz_id, waktu_absen, jenis_absen, shift, status_kehadiran, koordinat_pegawai, keterangan, durasi_kerja, rapat_id, jadwal_id, mapel_id, kelas_id, jam_ke, nama_mapel, nama_kelas) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-$stmt->bind_param("isssssssiiiiiss", $ustadz_id, $waktu_sekarang, $qr_jenis_absen, $shift, $status_kehadiran, $koordinat_pegawai, $keterangan, $durasi_str_final, $rapat_id, $req_jadwal_id, $req_mapel_id, $req_kelas_id, $req_jam_ke, $req_nama_mapel, $req_nama_kelas);
+$stmt = $conn->prepare("INSERT INTO absensi_pegawai (ustadz_id, waktu_absen, jenis_absen, shift, status_kehadiran, koordinat_pegawai, lokasi_tugas, keterangan, foto, durasi_kerja, rapat_id, jadwal_id, mapel_id, kelas_id, jam_ke, nama_mapel, nama_kelas) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+$stmt->bind_param("isssssssssiiiiiss", $ustadz_id, $waktu_sekarang, $qr_jenis_absen, $shift, $status_kehadiran, $koordinat_pegawai, $lokasi_tugas, $keterangan, $foto_filename, $durasi_str_final, $rapat_id, $req_jadwal_id, $req_mapel_id, $req_kelas_id, $req_jam_ke, $req_nama_mapel, $req_nama_kelas);
 
 if ($stmt->execute()) {
     $res_data = [
@@ -924,7 +1043,28 @@ if ($stmt->execute()) {
     }
 
     // Susun Format Pesan WhatsApp Sesuai Ketentuan Yayasan
-    if ($qr_jenis_absen === 'Pegawai' || $qr_jenis_absen === 'Harian') {
+    if ($qr_jenis_absen === 'Dinas Luar') {
+        $protocol = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? "https" : "http";
+        $host = $_SERVER['HTTP_HOST'] ?? 'villaquranbaronmalang.com';
+        $url_foto_bukti = !empty($foto_filename) ? "$protocol://$host/$foto_filename" : "-";
+
+        $pesan_wa = "🚗 *LAPORAN PRESENSI TUGAS LUAR (DINAS / SPPD)*\n"
+            . "🕌 *Villa Quran Baron Malang*\n"
+            . "━━━━━━━━━━━━━━━━━━━━\n\n"
+            . "👤 *Pegawai:* $panggilan_pegawai $nama_pegawai\n"
+            . "📅 *Hari / Tanggal:* $tgl_indo\n"
+            . "📋 *Log Status:* Check-$status_kehadiran Tugas Luar ($shift)\n"
+            . "⏰ *Waktu Log:* " . date('H:i:s') . " WIB\n"
+            . "🏢 *Instansi / Lokasi:* *$lokasi_tugas*\n"
+            . "📝 *Agenda Tugas:* *$agenda_tugas*\n"
+            . ($status_kehadiran === 'Pulang' && !empty($durasi_str_final) ? "⏱ *Durasi Tugas:* *$durasi_str_final*\n" : "")
+            . "📍 *Koordinat GPS:* `$user_lat, $user_lon`\n"
+            . "📸 *Foto Bukti Kegiatan:*\n$url_foto_bukti\n\n"
+            . "💬 *Catatan / Evaluasi:*\n"
+            . "$pesan_evaluasi\n\n"
+            . "━━━━━━━━━━━━━━━━━━━━\n"
+            . "📌 _Presensi tugas luar telah terverifikasi resmi oleh sistem SADIGS 4.0 dan dicatat sebagai Kehadiran Sah (Hadir)._";
+    } elseif ($qr_jenis_absen === 'Pegawai' || $qr_jenis_absen === 'Harian') {
         $shift_jam_label = ($shift === 'Shift 2') ? '15.00 - 21.00 WIB' : '07.00 - 13.00 WIB';
 
         $pesan_wa = "📢 *SADIGS - ABSENSI PEGAWAI*\n"
@@ -995,9 +1135,17 @@ if ($stmt->execute()) {
         WaNotificationService::send($target_yayasan, $pesan_yayasan, $conn);
     }
 
-    $sukses_text = ($qr_jenis_absen === 'Mengajar')
-        ? ($status_kehadiran === 'Masuk' ? "Absensi Mulai Mengajar ($label_mapel_kelas) berhasil dicatat!" : "Absensi Selesai Mengajar ($label_mapel_kelas - $durasi_str_final) berhasil dicatat!")
-        : "Absensi $status_kehadiran ($shift) berhasil dicatat!";
+    if ($qr_jenis_absen === 'Dinas Luar') {
+        $sukses_text = ($status_kehadiran === 'Masuk')
+            ? "Presensi Masuk Tugas Luar ($lokasi_tugas) berhasil dicatat dan foto telah tersimpan!"
+            : "Presensi Selesai Tugas Luar ($lokasi_tugas - $durasi_str_final) berhasil dicatat dan disahkan!";
+    } elseif ($qr_jenis_absen === 'Mengajar') {
+        $sukses_text = ($status_kehadiran === 'Masuk')
+            ? "Absensi Mulai Mengajar ($label_mapel_kelas) berhasil dicatat!"
+            : "Absensi Selesai Mengajar ($label_mapel_kelas - $durasi_str_final) berhasil dicatat!";
+    } else {
+        $sukses_text = "Absensi $status_kehadiran ($shift) berhasil dicatat!";
+    }
     json_response('success', $sukses_text, $res_data);
 } else {
     json_response('error', 'Gagal menyimpan data ke database: ' . $conn->error);

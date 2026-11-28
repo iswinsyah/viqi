@@ -166,6 +166,26 @@ if ($q_peg_today) {
     }
 }
 
+// Self-healing: Tambah kolom lokasi_tugas & foto untuk Tugas Luar (Dinas / SPPD)
+@$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN lokasi_tugas VARCHAR(255) DEFAULT NULL AFTER koordinat_pegawai");
+@$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN foto VARCHAR(255) DEFAULT NULL AFTER keterangan");
+
+// Cek absensi tugas luar (Dinas / SPPD) hari ini
+$dinas_today_masuk = null;
+$dinas_today_pulang = null;
+$q_dinas_today = $conn->query("SELECT id, status_kehadiran, waktu_absen, shift, keterangan, lokasi_tugas, foto FROM absensi_pegawai 
+    WHERE ustadz_id = $ustadz_id 
+    AND DATE(waktu_absen) = '$today' 
+    AND jenis_absen = 'Dinas Luar' 
+    AND status_kehadiran IN ('Masuk', 'Pulang') 
+    ORDER BY waktu_absen ASC");
+if ($q_dinas_today) {
+    while ($drow = $q_dinas_today->fetch_assoc()) {
+        if ($drow['status_kehadiran'] === 'Masuk') $dinas_today_masuk = $drow;
+        elseif ($drow['status_kehadiran'] === 'Pulang') $dinas_today_pulang = $drow;
+    }
+}
+
 // Penentuan Shift Default Cerdas Berdasarkan Waktu Sekarang & Status Aktif
 $current_h = (int)date('H');
 $current_m = (int)date('i');
@@ -1071,6 +1091,83 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
                 </div>
             </div>
 
+            <!-- KARTU / BANNER PRESENSI TUGAS LUAR (DINAS / SPPD) -->
+            <div class="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 rounded-2xl shadow-lg p-5 md:p-6 mb-8 max-w-4xl mx-auto text-white relative overflow-hidden border border-blue-700/50">
+                <div class="absolute -right-8 -top-8 w-40 h-40 bg-blue-500/10 rounded-full blur-2xl pointer-events-none"></div>
+                <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2 mb-2">
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-500/20 text-blue-200 border border-blue-400/30 flex items-center gap-1.5">
+                                <i class="fas fa-car-side text-blue-300"></i> Penugasan Luar Kampus (SPPD)
+                            </span>
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
+                                <i class="fas fa-satellite-dish text-emerald-400"></i> Bebas Radius Kampus (GPS Riil)
+                            </span>
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-200 border border-amber-500/30 flex items-center gap-1">
+                                <i class="fas fa-camera text-amber-300"></i> Wajib Foto Bukti
+                            </span>
+                        </div>
+                        <h3 class="text-base md:text-lg font-black text-white flex items-center gap-2">
+                            Presensi Tugas Luar (Dinas Pendidikan, Kemenag, Lomba, dll)
+                        </h3>
+                        <p class="text-xs text-blue-100/80 mt-1 max-w-2xl leading-relaxed">
+                            Khusus guru / pegawai yang bertugas di luar kampus. Dilengkapi foto dokumentasi / surat tugas serta lokasi agenda. Tercatat sah sebagai kehadiran kerja di rekap presensi dan payroll.
+                        </p>
+
+                        <!-- Status Tugas Luar Hari Ini -->
+                        <div class="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                            <?php if ($dinas_today_masuk && $dinas_today_pulang): ?>
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">
+                                    <i class="fas fa-check-double text-emerald-400"></i> Tugas Selesai (Masuk: <?= date('H:i', strtotime($dinas_today_masuk['waktu_absen'])) ?> • Pulang: <?= date('H:i', strtotime($dinas_today_pulang['waktu_absen'])) ?> WIB)
+                                </span>
+                                <span class="text-[11px] text-blue-200 font-medium">
+                                    Lokasi: <strong><?= htmlspecialchars($dinas_today_masuk['lokasi_tugas'] ?? 'Luar Kampus') ?></strong>
+                                </span>
+                            <?php elseif ($dinas_today_masuk): ?>
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 font-bold border border-amber-500/40 animate-pulse">
+                                    <i class="fas fa-clock text-amber-400"></i> Sedang Bertugas Dinas (Check-In: <?= date('H:i', strtotime($dinas_today_masuk['waktu_absen'])) ?> WIB)
+                                </span>
+                                <span class="text-[11px] text-blue-200 font-medium">
+                                    Lokasi: <strong><?= htmlspecialchars($dinas_today_masuk['lokasi_tugas'] ?? 'Luar Kampus') ?></strong>
+                                </span>
+                            <?php else: ?>
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white/10 text-blue-200 text-xs font-semibold border border-white/10">
+                                    <i class="fas fa-info-circle text-blue-300"></i> Belum ada presensi tugas luar hari ini
+                                </span>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+
+                    <!-- Tombol Aksi Tugas Luar -->
+                    <div class="flex items-center flex-shrink-0 gap-2">
+                        <?php if ($dinas_today_masuk && $dinas_today_pulang): ?>
+                            <?php if (!empty($dinas_today_masuk['foto'])): ?>
+                                <a href="<?= htmlspecialchars($dinas_today_masuk['foto']) ?>" target="_blank" class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs shadow transition flex items-center gap-2 border border-white/20">
+                                    <i class="fas fa-image text-sm text-cyan-300"></i>
+                                    <span>Bukti Masuk</span>
+                                </a>
+                            <?php endif; ?>
+                            <?php if (!empty($dinas_today_pulang['foto'])): ?>
+                                <a href="<?= htmlspecialchars($dinas_today_pulang['foto']) ?>" target="_blank" class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs shadow transition flex items-center gap-2 border border-white/20">
+                                    <i class="fas fa-image text-sm text-emerald-300"></i>
+                                    <span>Bukti Pulang</span>
+                                </a>
+                            <?php endif; ?>
+                        <?php elseif ($dinas_today_masuk): ?>
+                            <button type="button" onclick="openModalDinasLuar('Pulang')" class="px-6 py-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs shadow-lg shadow-rose-900/40 transition active:scale-95 flex items-center gap-2 cursor-pointer border border-rose-400/40">
+                                <i class="fas fa-sign-out-alt text-base"></i>
+                                <span>Check-Out (Selesai Tugas Luar)</span>
+                            </button>
+                        <?php else: ?>
+                            <button type="button" onclick="openModalDinasLuar('Masuk')" class="px-6 py-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black text-xs shadow-lg shadow-emerald-900/40 transition active:scale-95 flex items-center gap-2 cursor-pointer border border-emerald-400/40">
+                                <i class="fas fa-camera text-base"></i>
+                                <span>Presensi Tugas Luar (Check-In)</span>
+                            </button>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            </div>
+
             <!-- GRID KARTU ABSENSI -->
             <div class="<?= $grid_cols_class ?> gap-6 max-w-4xl mx-auto mb-8">
                 
@@ -1670,6 +1767,135 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
                 </div>
             </div>
 
+            <!-- MODAL FORMULIR PRESENSI TUGAS LUAR (DINAS / SPPD) -->
+            <div id="modal-dinas-luar" class="fixed inset-0 z-50 overflow-y-auto hidden" aria-labelledby="modal-dinas-title" role="dialog" aria-modal="true">
+                <div class="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+                    <div class="fixed inset-0 bg-slate-900/75 backdrop-blur-xs transition-opacity" onclick="closeModalDinasLuar()"></div>
+                    <span class="hidden sm:inline-block sm:align-middle sm:h-screen">&#8203;</span>
+                    
+                    <div class="inline-block align-bottom bg-white rounded-3xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full border border-slate-200">
+                        <!-- Header Modal -->
+                        <div class="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 px-6 py-4 text-white flex items-center justify-between border-b border-blue-700/50">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center text-blue-300 text-lg">
+                                    <i class="fas fa-car-side"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-base font-black text-white" id="modal-dinas-title">
+                                        Formulir Presensi Tugas Luar (SPPD)
+                                    </h3>
+                                    <p class="text-[11px] text-blue-200">
+                                        Villa Quran Baron • Verifikasi Koordinat & Foto Dokumentasi
+                                    </p>
+                                </div>
+                            </div>
+                            <button type="button" onclick="closeModalDinasLuar()" class="text-blue-200 hover:text-white p-1 rounded-lg hover:bg-white/10 transition">
+                                <i class="fas fa-times text-lg"></i>
+                            </button>
+                        </div>
+
+                        <!-- Form Body -->
+                        <form id="form-dinas-luar" class="p-6 space-y-4">
+                            <!-- Status Kehadiran (Masuk / Pulang) -->
+                            <div class="bg-blue-50/70 border border-blue-200 rounded-2xl p-3.5 text-xs text-blue-900 flex items-center justify-between">
+                                <div>
+                                    <span class="text-[10px] uppercase font-black tracking-wider text-blue-600 block">Jenis Check Log:</span>
+                                    <strong class="text-sm font-black text-blue-950" id="dinas-status-label">
+                                        <?= $dinas_today_masuk && !$dinas_today_pulang ? 'Check-Out (Selesai Tugas Luar)' : 'Check-In (Mulai Tugas Luar)' ?>
+                                    </strong>
+                                </div>
+                                <span class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold bg-blue-600 text-white shadow-xs" id="dinas-shift-badge">
+                                    <?= $default_active_shift ?>
+                                </span>
+                            </div>
+
+                            <!-- Input Instansi / Tempat Tujuan -->
+                            <div>
+                                <label class="block text-xs font-black text-slate-700 mb-1 flex items-center justify-between">
+                                    <span><i class="fas fa-building text-blue-600 mr-1"></i> Nama Instansi / Lokasi Tujuan <span class="text-rose-500">*</span></span>
+                                    <span class="text-[10px] font-semibold text-slate-400">Contoh: Dinas Pendidikan, Kemenag</span>
+                                </label>
+                                <input type="text" id="dinas-lokasi-input" 
+                                       value="<?= htmlspecialchars($dinas_today_masuk['lokasi_tugas'] ?? '') ?>"
+                                       placeholder="Contoh: Kantor Dinas Pendidikan Kab. Malang" 
+                                       required
+                                       class="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition font-medium">
+                            </div>
+
+                            <!-- Input Agenda / Keterangan Penugasan -->
+                            <div>
+                                <label class="block text-xs font-black text-slate-700 mb-1 flex items-center justify-between">
+                                    <span><i class="fas fa-file-signature text-blue-600 mr-1"></i> Agenda / Keterangan Penugasan <span class="text-rose-500">*</span></span>
+                                    <span class="text-[10px] font-semibold text-slate-400">Maks. 250 karakter</span>
+                                </label>
+                                <textarea id="dinas-agenda-input" rows="2" 
+                                          placeholder="Contoh: Rapat Koordinasi Kurikulum Merdeka bersama Pengawas Sekolah dan Tim MGMP..." 
+                                          required
+                                          class="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition font-medium leading-relaxed"></textarea>
+                            </div>
+
+                            <!-- Upload Foto Kamera / Berkas Dokumen -->
+                            <div>
+                                <label class="block text-xs font-black text-slate-700 mb-1 flex items-center justify-between">
+                                    <span><i class="fas fa-camera text-blue-600 mr-1"></i> Foto Bukti Kegiatan / Surat Tugas <span class="text-rose-500">*</span></span>
+                                    <span class="text-[10px] font-semibold text-emerald-600 font-bold"><i class="fas fa-shield-halved"></i> Validasi Dokumen</span>
+                                </label>
+                                
+                                <input type="file" id="dinas-foto-file" accept="image/*" capture="environment" class="hidden">
+                                
+                                <div id="dinas-upload-placeholder" onclick="document.getElementById('dinas-foto-file').click()" class="border-2 border-dashed border-blue-300 hover:border-blue-500 bg-blue-50/40 hover:bg-blue-50 rounded-2xl p-4 text-center cursor-pointer transition select-none">
+                                    <div class="w-12 h-12 mx-auto rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-xl mb-1.5 shadow-xs">
+                                        <i class="fas fa-camera-retro"></i>
+                                    </div>
+                                    <p class="text-xs font-bold text-slate-700">Ambil Foto Kamera / Pilih Gambar</p>
+                                    <p class="text-[10px] text-slate-400 mt-0.5">Selfie di lokasi tugas atau foto surat tugas resmi (JPG, PNG)</p>
+                                </div>
+
+                                <!-- Box Preview Foto -->
+                                <div id="dinas-preview-box" class="hidden mt-2 p-2.5 bg-slate-50 border border-slate-200 rounded-2xl relative">
+                                    <img id="dinas-preview-img" src="" alt="Preview Bukti" class="w-full max-h-48 object-cover rounded-xl shadow-xs">
+                                    <div class="mt-2 flex items-center justify-between px-1">
+                                        <span id="dinas-file-name" class="text-[10px] font-mono text-slate-500 truncate max-w-[200px]">foto.jpg</span>
+                                        <button type="button" onclick="document.getElementById('dinas-foto-file').click()" class="text-[11px] font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1">
+                                            <i class="fas fa-sync-alt"></i> Ganti Foto
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Indikator Geolocation Riil Klien -->
+                            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="font-bold text-slate-700 flex items-center gap-1.5">
+                                        <i class="fas fa-crosshairs text-blue-600"></i> Koordinat Lokasi GPS Riil:
+                                    </span>
+                                    <span id="dinas-gps-badge" class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">
+                                        Memverifikasi...
+                                    </span>
+                                </div>
+                                <div id="dinas-gps-text" class="text-[11px] font-mono text-slate-600">
+                                    Mencari sinyal GPS perangkat...
+                                </div>
+                                <p class="text-[10px] text-blue-600 font-medium mt-1 flex items-center gap-1">
+                                    <i class="fas fa-info-circle"></i> Pengecekan radius kampus dibebaskan khusus untuk penugasan luar.
+                                </p>
+                            </div>
+                        </form>
+
+                        <!-- Modal Footer -->
+                        <div class="bg-slate-50 px-6 py-4 border-t border-slate-200 flex items-center justify-end gap-3">
+                            <button type="button" onclick="closeModalDinasLuar()" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-600 font-bold text-xs hover:bg-slate-100 transition">
+                                Batal
+                            </button>
+                            <button type="button" id="btn-submit-dinas" onclick="submitPresensiDinasLuar()" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-black text-xs shadow-md transition active:scale-95 flex items-center gap-2 cursor-pointer">
+                                <i class="fas fa-paper-plane" id="btn-dinas-icon"></i>
+                                <span id="btn-dinas-text">Kirim Presensi Dinas Luar</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Custom Alert Modal -->
             <div id="alert-modal" class="fixed inset-0 z-50 overflow-y-auto hidden" aria-labelledby="modal-title" role="dialog" aria-modal="true">
                 <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
@@ -2220,6 +2446,160 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
                 renderShiftUI(this.value);
             });
         });
+
+        // =========================================================================
+        // LOGIKA PRESENSI TUGAS LUAR (DINAS / SPPD)
+        // =========================================================================
+        let selectedDinasFile = null;
+
+        window.openModalDinasLuar = function(targetStatus) {
+            const modal = document.getElementById('modal-dinas-luar');
+            if (!modal) return;
+            modal.classList.remove('hidden');
+
+            // Segarkan GPS perangkat
+            refreshDinasGPS();
+
+            // Set shift label
+            const shiftBadge = document.getElementById('dinas-shift-badge');
+            if (shiftBadge) shiftBadge.innerText = currentShift;
+        };
+
+        window.closeModalDinasLuar = function() {
+            const modal = document.getElementById('modal-dinas-luar');
+            if (modal) modal.classList.add('hidden');
+        };
+
+        function refreshDinasGPS() {
+            const badge = document.getElementById('dinas-gps-badge');
+            const text = document.getElementById('dinas-gps-text');
+            if (!badge || !text) return;
+
+            if (userLatitude && userLongitude) {
+                badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800';
+                badge.innerText = 'GPS Siap';
+                text.innerText = `Lat: ${userLatitude.toFixed(6)}, Lon: ${userLongitude.toFixed(6)} (Akurasi: ±${Math.round(window.userAccuracy || 0)}m)`;
+            } else if (navigator.geolocation) {
+                badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 animate-pulse';
+                badge.innerText = 'Mendeteksi...';
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                        userLatitude = pos.coords.latitude;
+                        userLongitude = pos.coords.longitude;
+                        window.userAccuracy = pos.coords.accuracy;
+                        badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800';
+                        badge.innerText = 'GPS Siap';
+                        text.innerText = `Lat: ${userLatitude.toFixed(6)}, Lon: ${userLongitude.toFixed(6)} (Akurasi: ±${Math.round(pos.coords.accuracy)}m)`;
+                    },
+                    (err) => {
+                        badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800';
+                        badge.innerText = 'GPS Terkunci';
+                        text.innerText = 'Pastikan GPS dan izin lokasi aktif di browser Anda.';
+                    },
+                    { enableHighAccuracy: true, timeout: 6000 }
+                );
+            }
+        }
+
+        // Preview file gambar
+        const fileDinasInput = document.getElementById('dinas-foto-file');
+        if (fileDinasInput) {
+            fileDinasInput.addEventListener('change', function() {
+                if (this.files && this.files[0]) {
+                    const file = this.files[0];
+                    selectedDinasFile = file;
+
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        const img = document.getElementById('dinas-preview-img');
+                        const box = document.getElementById('dinas-preview-box');
+                        const placeholder = document.getElementById('dinas-upload-placeholder');
+                        const fname = document.getElementById('dinas-file-name');
+
+                        if (img) img.src = e.target.result;
+                        if (box) box.classList.remove('hidden');
+                        if (placeholder) placeholder.classList.add('hidden');
+                        if (fname) fname.innerText = file.name;
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+        }
+
+        window.submitPresensiDinasLuar = function() {
+            const lokasi = document.getElementById('dinas-lokasi-input') ? document.getElementById('dinas-lokasi-input').value.trim() : '';
+            const agenda = document.getElementById('dinas-agenda-input') ? document.getElementById('dinas-agenda-input').value.trim() : '';
+            const btn = document.getElementById('btn-submit-dinas');
+
+            if (!lokasi) {
+                showAlertModal('Lokasi Wajib Diisi', 'Harap isi nama instansi / lokasi tujuan penugasan dinas luar.', 'error');
+                return;
+            }
+            if (!agenda) {
+                showAlertModal('Agenda Wajib Diisi', 'Harap isi agenda kegiatan / keterangan penugasan dinas luar.', 'error');
+                return;
+            }
+            if (!selectedDinasFile) {
+                showAlertModal('Foto Bukti Wajib', 'Harap ambil foto kamera selfie di lokasi atau unggah foto bukti kegiatan / surat tugas.', 'error');
+                return;
+            }
+            if (!userLatitude || !userLongitude) {
+                showAlertModal('Menunggu GPS', 'Sistem belum mendapatkan titik koordinat GPS Anda. Pastikan lokasi perangkat diizinkan.', 'error');
+                refreshDinasGPS();
+                return;
+            }
+
+            // Disable submit button & spinner
+            btn.disabled = true;
+            const originalText = btn.innerHTML;
+            btn.innerHTML = `<i class="fas fa-spinner fa-spin text-sm"></i> <span>Mengirim...</span>`;
+
+            const formData = new FormData();
+            formData.append('jenis_absen', 'Dinas Luar');
+            formData.append('shift', currentShift);
+            formData.append('lokasi_tugas', lokasi);
+            formData.append('agenda_tugas', agenda);
+            formData.append('user_lat', userLatitude);
+            formData.append('user_lon', userLongitude);
+            formData.append('gps_accuracy', window.userAccuracy || 0);
+            formData.append('is_mock', window.isMocked || 0);
+            formData.append('mock_reason', window.mockReason || '');
+            formData.append('foto_dinas', selectedDinasFile);
+
+            fetch('proses-absen.php', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => {
+                closeModalDinasLuar();
+                if (data.status === 'success') {
+                    showAlertModal('Presensi Tugas Luar Berhasil', data.message, 'success');
+                    setTimeout(() => window.location.reload(), 3500);
+                } else if (data.status === 'rejected') {
+                    if (data.account_disabled) {
+                        showAlertModal('🚨 AKUN DINONAKTIFKAN', data.message, 'rejected');
+                        setTimeout(() => {
+                            window.location.href = 'login.php?blocked=1';
+                        }, 7000);
+                    } else {
+                        showAlertModal('Presensi Ditolak', data.message, 'rejected');
+                        btn.disabled = false;
+                        btn.innerHTML = originalText;
+                    }
+                } else {
+                    showAlertModal('Gagal Presensi', data.message, 'error');
+                    btn.disabled = false;
+                    btn.innerHTML = originalText;
+                }
+            })
+            .catch(err => {
+                showAlertModal('Kesalahan Server', 'Terjadi kendala saat menghubungi server.', 'error');
+                console.error(err);
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+            });
+        };
 
         // Inisialisasi UI Shift saat halaman pertama kali dibuka
         renderShiftUI(currentShift);

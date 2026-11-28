@@ -1815,7 +1815,7 @@ if ((($current_time_hm >= '06:45' && $current_time_hm <= '07:05') || $force_hrd_
                 $no_wa = preg_replace('/[^0-9]/', '', $row['whatsapp']);
                 
                 // Cek apakah sudah absen masuk/izin hari ini
-                $res_chk = $conn->query("SELECT id FROM absensi_pegawai WHERE ustadz_id = $ust_id AND DATE(waktu_absen) = '$today' AND jenis_absen = 'Pegawai' AND status_kehadiran IN ('Masuk', 'Izin') LIMIT 1");
+                $res_chk = $conn->query("SELECT id FROM absensi_pegawai WHERE ustadz_id = $ust_id AND DATE(waktu_absen) = '$today' AND jenis_absen IN ('Pegawai', 'Dinas Luar') AND status_kehadiran IN ('Masuk', 'Izin') LIMIT 1");
                 
                 if ($res_chk && $res_chk->num_rows == 0) {
                     $pesan = str_replace('{{NAMA}}', $ust_nama, $template_pesan);
@@ -1874,11 +1874,11 @@ if ((($current_time_hm >= '12:50' && $current_time_hm <= '13:10') || $force_hrd_
                 $no_wa = preg_replace('/[^0-9]/', '', $row['whatsapp']);
                 
                 // Cek apakah sudah absen datang
-                $res_in = $conn->query("SELECT id FROM absensi_pegawai WHERE ustadz_id = $ust_id AND DATE(waktu_absen) = '$today' AND jenis_absen = 'Pegawai' AND status_kehadiran = 'Masuk' LIMIT 1");
+                $res_in = $conn->query("SELECT id FROM absensi_pegawai WHERE ustadz_id = $ust_id AND DATE(waktu_absen) = '$today' AND jenis_absen IN ('Pegawai', 'Dinas Luar') AND status_kehadiran = 'Masuk' LIMIT 1");
                 
                 if ($res_in && $res_in->num_rows > 0) {
                     // Sudah absen datang, cek apakah sudah absen pulang
-                    $res_out = $conn->query("SELECT id FROM absensi_pegawai WHERE ustadz_id = $ust_id AND DATE(waktu_absen) = '$today' AND jenis_absen = 'Pegawai' AND status_kehadiran = 'Pulang' LIMIT 1");
+                    $res_out = $conn->query("SELECT id FROM absensi_pegawai WHERE ustadz_id = $ust_id AND DATE(waktu_absen) = '$today' AND jenis_absen IN ('Pegawai', 'Dinas Luar') AND status_kehadiran = 'Pulang' LIMIT 1");
                     
                     if ($res_out && $res_out->num_rows == 0) {
                         $pesan = str_replace('{{NAMA}}', $ust_nama, $template_pesan);
@@ -2478,7 +2478,7 @@ if (($current_hour >= '21' || $force_hrd_laporan) && (!$hrd_laporan_done || $for
             $roles_str = implode(', ', $roles_labeled);
             
             // 1. Absensi (jenis_absen = 'Pegawai')
-            $res_abs = $conn->query("SELECT waktu_absen, status_kehadiran, keterangan FROM absensi_pegawai WHERE ustadz_id = $peg_id AND DATE(waktu_absen) = '$today' AND jenis_absen = 'Pegawai' ORDER BY waktu_absen ASC");
+            $res_abs = $conn->query("SELECT waktu_absen, status_kehadiran, keterangan FROM absensi_pegawai WHERE ustadz_id = $peg_id AND DATE(waktu_absen) = '$today' AND jenis_absen IN ('Pegawai', 'Dinas Luar') ORDER BY waktu_absen ASC");
             
             $check_in = '';
             $check_out = '';
