@@ -42,6 +42,13 @@ $selected_santri_id = $active_santri ? (int)$active_santri['id'] : 0;
 
 $pesan_sukses = "";
 $pesan_error = "";
+$last_wa_url = "";
+
+if (isset($_SESSION['flash_perizinan_sukses'])) {
+    $pesan_sukses = $_SESSION['flash_perizinan_sukses'];
+    $last_wa_url = $_SESSION['flash_wa_url'] ?? '';
+    unset($_SESSION['flash_perizinan_sukses'], $_SESSION['flash_wa_url']);
+}
 
 // 3. Ambil data orang tua login untuk prefill form
 $ortu_profil = null;
@@ -81,28 +88,50 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['action']) && $_POST['
         )";
 
         if ($conn->query($sql_insert)) {
-            $pesan_sukses = "Pengajuan izin berhasil dikirimkan! Pengasuhan/Musyrif akan segera meninjau perizinan ananda.";
+            $inserted_id = $conn->insert_id;
 
-            // Kirim Notifikasi WhatsApp ke Pengasuhan / Admin
-            $nama_santri_text = $active_santri ? $active_santri['nama_lengkap'] : "Santri (ID: $santri_id_post)";
-            $kelas_santri_text = $active_santri ? ($active_santri['kelas_sekarang'] ?? 'Santri') : '';
+            // Ambil detail santri lengkap dari database
+            $res_s_info = $conn->query("SELECT nama_lengkap, kelas_sekarang, kamar_asrama FROM buku_induk_santri WHERE id = $santri_id_post LIMIT 1");
+            $d_santri = $res_s_info ? $res_s_info->fetch_assoc() : null;
+            $nama_santri_text = $d_santri ? $d_santri['nama_lengkap'] : ($active_santri ? $active_santri['nama_lengkap'] : "Santri (ID: $santri_id_post)");
+            $kelas_kamar_text = $d_santri ? ($d_santri['kelas_sekarang'] ?? 'Santri') . ' • Kamar ' . ($d_santri['kamar_asrama'] ?? '-') : '';
+
             $tgl_fmt_mulai = date('d/m/Y', strtotime($tanggal_mulai));
             $tgl_fmt_selesai = date('d/m/Y', strtotime($tanggal_selesai));
 
-            $wa_msg = "🕌 *PENGAJUAN PERIZINAN SANTRI BARU*\n"
-                    . "Villa Quran Baron Malang\n\n"
-                    . "👤 *Ananda*: {$nama_santri_text} ({$kelas_santri_text})\n"
-                    . "📋 *Jenis Izin*: {$jenis_izin}\n"
-                    . "👨‍👩‍👧 *Pemohon*: {$nama_pemohon} ({$hubungan_pemohon})\n"
-                    . "📞 *No. WA*: {$no_whatsapp_pemohon}\n"
-                    . "📅 *Waktu*: {$tgl_fmt_mulai} {$jam_mulai} s/d {$tgl_fmt_selesai} {$jam_selesai}\n"
-                    . "🚗 *Penjemput*: {$penjemput_nama}\n"
-                    . "📝 *Keperluan*: {$alasan_keperluan}\n\n"
-                    . "Mohon Ustadz/Musyrif pengasuhan meninjau dan memberikan persetujuan melalui dashboard admin perizinan:\n"
-                    . "https://villaquranbaronmalang.com/admin-perizinan-santri.php";
+            // Format Pesan WhatsApp Resmi ke Nomor Ketua Yayasan / Bos (0895808626677)
+            $wa_msg = "Assalamualaikum Warahmatullahi Wabarakatuh, Ustadz.\n\n"
+                    . "Mohon izin menyampaikan permohonan perizinan santri melalui sistem SADIGS Villa Quran Baron Malang:\n\n"
+                    . "👤 *Nama Santri*: " . $nama_santri_text . "\n"
+                    . "🏫 *Kelas / Kamar*: " . $kelas_kamar_text . "\n"
+                    . "📋 *Jenis Izin*: *" . $jenis_izin . "*\n"
+                    . "👨‍👩‍👧 *Pemohon*: " . $nama_pemohon . " (" . $hubungan_pemohon . ")\n"
+                    . "📞 *No. WhatsApp Pemohon*: " . $no_whatsapp_pemohon . "\n"
+                    . "📅 *Waktu Izin*: " . $tgl_fmt_mulai . " pkl " . $jam_mulai . " s/d " . $tgl_fmt_selesai . " pkl " . $jam_selesai . " WIB\n"
+                    . "🚗 *Penjemput / Pendamping*: " . $penjemput_nama . (!empty($penjemput_kontak) && $penjemput_kontak !== $no_whatsapp_pemohon ? " (" . $penjemput_kontak . ")" : "") . "\n"
+                    . "📝 *Alasan / Keperluan*:\n" . $alasan_keperluan . "\n\n"
+                    . "━━━━━━━━━━━━━━━━━━━━\n"
+                    . "📌 _Data permohonan telah resmi tersimpan di database sistem perizinan pesantren (ID Izin: #" . $inserted_id . ")._\n"
+                    . "Mohon berkenan memberikan arahan / persetujuannya, Ustadz. Jazakumullahu khairan katsiran.";
 
-            // Kirim via WaNotificationService
-            WaNotificationService::sendMessage(WaNotificationService::DEFAULT_ADMIN_WA, $wa_msg, $conn);
+            // Target Nomor WhatsApp Bos / Ketua Yayasan (0895808626677)
+            $target_bos_wa = '62895808626677';
+
+            // Kirim notifikasi otomatis latar belakang via Gateway jika aktif
+            if (class_exists('WaNotificationService')) {
+                @WaNotificationService::sendMessage($target_bos_wa, $wa_msg, $conn);
+            }
+
+            // URL WhatsApp Direct
+            $url_whatsapp_direct = "https://api.whatsapp.com/send?phone=" . $target_bos_wa . "&text=" . rawurlencode($wa_msg);
+
+            // Simpan flash session untuk status
+            $_SESSION['flash_perizinan_sukses'] = "Alhamdulillah! Data permohonan izin ananda telah tersimpan di database dan diteruskan ke WhatsApp Pengasuhan (0895808626677).";
+            $_SESSION['flash_wa_url'] = $url_whatsapp_direct;
+
+            // Redirect langsung ke WhatsApp
+            header("Location: " . $url_whatsapp_direct);
+            exit;
         } else {
             $pesan_error = "Gagal mengirim pengajuan izin: " . $conn->error;
         }
@@ -175,12 +204,27 @@ if ($selected_santri_id > 0) {
 
                 <!-- NOTIFIKASI SUKSES / ERROR -->
                 <?php if (!empty($pesan_sukses)): ?>
-                    <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center justify-between shadow-xs animate-in fade-in">
-                        <div class="flex items-center gap-2.5">
-                            <i class="fas fa-check-circle text-emerald-600 text-base"></i>
-                            <span><?= htmlspecialchars($pesan_sukses) ?></span>
+                    <div class="bg-emerald-50 border-2 border-emerald-300 text-emerald-950 p-4 sm:p-5 rounded-3xl mb-5 shadow-sm space-y-3 animate-in fade-in">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-2xl bg-emerald-500 text-white flex items-center justify-center flex-shrink-0 text-xl shadow-md shadow-emerald-500/20">
+                                    <i class="fab fa-whatsapp"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-black text-sm text-emerald-950">Permohonan Izin Berhasil Tersimpan di Database!</h4>
+                                    <p class="text-xs text-emerald-800 font-medium mt-0.5"><?= htmlspecialchars($pesan_sukses) ?></p>
+                                </div>
+                            </div>
+                            <button onclick="this.closest('.bg-emerald-50').remove()" class="text-emerald-500 hover:text-emerald-700 p-1"><i class="fas fa-times"></i></button>
                         </div>
-                        <button onclick="this.parentElement.remove()" class="text-emerald-500 hover:text-emerald-700"><i class="fas fa-times"></i></button>
+                        <?php if (!empty($last_wa_url)): ?>
+                            <div class="pt-2.5 border-t border-emerald-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                                <span class="text-[11px] text-emerald-700 font-medium">Jika WhatsApp tidak otomatis terbuka pada perangkat Anda, klik tombol di samping:</span>
+                                <a href="<?= htmlspecialchars($last_wa_url) ?>" target="_blank" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-xl text-xs flex items-center justify-center gap-2 shadow-md transition self-start sm:self-auto">
+                                    <i class="fab fa-whatsapp text-sm"></i> Buka WhatsApp (0895808626677)
+                                </a>
+                            </div>
+                        <?php endif; ?>
                     </div>
                 <?php endif; ?>
 
@@ -320,10 +364,13 @@ if ($selected_santri_id > 0) {
                                     <textarea name="alasan_keperluan" rows="3" required class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-[#0b8478] focus:outline-none transition" placeholder="Tuliskan tujuan menjenguk / keperluan mengajak ananda keluar asrama..."></textarea>
                                 </div>
 
-                                <button type="submit" class="w-full py-3 bg-[#0b8478] hover:bg-teal-700 text-white rounded-xl text-xs font-black shadow-md shadow-teal-900/10 flex items-center justify-center gap-2 transition">
+                                <button type="submit" class="w-full py-3.5 bg-gradient-to-r from-[#0b8478] to-teal-700 hover:from-teal-700 hover:to-teal-800 text-white rounded-xl text-xs font-black shadow-md shadow-teal-900/15 flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer">
                                     <i class="fas fa-paper-plane"></i>
-                                    <span>Kirim Pengajuan Izin</span>
+                                    <span>Kirim Pengajuan Izin & Buka WhatsApp</span>
                                 </button>
+                                <p class="text-[10px] text-slate-500 mt-2 text-center flex items-center justify-center gap-1.5 font-medium">
+                                    <i class="fab fa-whatsapp text-emerald-600 text-sm"></i> Data otomatis masuk database & Anda langsung diarahkan ke WhatsApp <strong>0895808626677</strong>
+                                </p>
                             </form>
                         </div>
                     </div>
@@ -388,6 +435,16 @@ if ($selected_santri_id > 0) {
                                                 </p>
                                             </div>
 
+                                            <div class="flex items-center gap-2 flex-wrap">
+                                                <?php if ($st === 'Menunggu Persetujuan'): 
+                                                    $nama_s_txt = $active_santri ? $active_santri['nama_lengkap'] : 'Santri';
+                                                    $follow_wa_text = "Assalamualaikum Ustadz, mohon izin konfirmasi permohonan izin ananda {$nama_s_txt} (" . $iz['jenis_izin'] . ", Jadwal: " . date('d/m/Y', strtotime($iz['tanggal_mulai'])) . ") dengan ID Izin #{$iz['id']}. Mohon persetujuan/arahannya, jazakallahu khairan.";
+                                                    $follow_wa_url = "https://api.whatsapp.com/send?phone=62895808626677&text=" . rawurlencode($follow_wa_text);
+                                                ?>
+                                                    <a href="<?= $follow_wa_url ?>" target="_blank" class="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 rounded-xl text-[11px] font-bold transition flex items-center gap-1">
+                                                        <i class="fab fa-whatsapp text-emerald-600"></i> Hubungi WA
+                                                    </a>
+                                                <?php endif; ?>
                                             <?php if ($st === 'Disetujui' || $st === 'Sedang Berjalan'): ?>
                                                 <button type="button" 
                                                         onclick="openModalEPass(<?= htmlspecialchars(json_encode($iz)) ?>, '<?= addslashes(htmlspecialchars($active_santri['nama_lengkap'] ?? 'Santri')) ?>', '<?= addslashes(htmlspecialchars($active_santri['kelas_sekarang'] ?? '')) ?>', '<?= addslashes(htmlspecialchars($active_santri['kamar_asrama'] ?? '')) ?>')"
@@ -395,6 +452,7 @@ if ($selected_santri_id > 0) {
                                                     <i class="fas fa-qrcode text-[10px]"></i> E-Pass Izin
                                                 </button>
                                             <?php endif; ?>
+                                            </div>
                                         </div>
 
                                         <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-xs">
