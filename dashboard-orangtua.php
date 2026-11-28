@@ -102,15 +102,21 @@ $ortu_nama = $_SESSION['orangtua_nama'] ?? 'Orang Tua / Wali';
                         </span>
                         <div>
                             <div class="flex items-center gap-2">
-                                <h3 class="font-extrabold text-slate-800 text-sm">Pratinjau Ruang Orang Tua</h3>
-                                <span class="px-2 py-0.5 bg-amber-100 text-amber-900 border border-amber-300 rounded-full text-[10px] font-bold">Mode Super Admin</span>
+                                <h3 class="font-extrabold text-slate-800 text-sm">Mode Pratinjau & Wali Santri (Super Admin)</h3>
+                                <span class="px-2 py-0.5 bg-amber-100 text-amber-900 border border-amber-300 rounded-full text-[10px] font-bold">Super Admin</span>
                             </div>
-                            <p class="text-[11px] text-slate-600 mt-0.5">Wali santri asli hanya melihat data putra/putrinya sendiri. Anda dapat mengganti ananda yang ditinjau di samping.</p>
+                            <p class="text-[11px] text-slate-600 mt-0.5">Sebagai Super Admin & Wali Santri, Anda dapat mengunci ananda kandung Anda sendiri atau meninjau data santri lain di pesantren.</p>
                         </div>
                     </div>
                     <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+                        <?php if (isset($_GET['santri_id']) || !empty($_SESSION['orangtua_admin_preview_id'])): ?>
+                            <a href="dashboard-orangtua.php?action=clear_preview" class="px-3 py-2 bg-white hover:bg-slate-50 text-[#0b8478] border border-teal-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-2xs whitespace-nowrap">
+                                <i class="fas fa-arrow-left"></i> Ananda Saya
+                            </a>
+                        <?php endif; ?>
                         <label for="adminSantriSwitcher" class="text-xs font-bold text-slate-700 whitespace-nowrap">Tinjau Santri:</label>
                         <select id="adminSantriSwitcher" onchange="if(this.value) window.location.href='dashboard-orangtua.php?santri_id=' + this.value;" class="bg-white border-2 border-teal-600/40 hover:border-[#0b8478] text-slate-800 text-xs font-bold rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#0b8478] shadow-xs cursor-pointer transition">
+                            <option value="">-- Pilih Santri untuk Ditinjau --</option>
                             <?php foreach ($all_santri_opt as $aso): ?>
                                 <option value="<?= $aso['id'] ?>" <?= ($aso['id'] == $curr_selected_id) ? 'selected' : '' ?>>
                                     <?= htmlspecialchars($aso['nama_lengkap']) ?> (<?= htmlspecialchars($aso['kelas_sekarang'] ?? 'Santri') ?>)
@@ -223,8 +229,7 @@ $ortu_nama = $_SESSION['orangtua_nama'] ?? 'Orang Tua / Wali';
                                         ['title' => 'Rapor PKBM', 'href' => 'orangtua-rapot-pkbm.php?santri_id=' . $s['id'], 'icon' => 'fas fa-file-invoice', 'bg' => 'from-blue-600 to-cyan-700'],
                                         ['title' => 'Karir AI', 'href' => 'orangtua-karir.php?id=' . $s['id'], 'icon' => 'fas fa-route', 'bg' => 'from-violet-600 to-purple-800'],
                                         ['title' => 'Bayar SPP', 'href' => 'pembayaran-spp.php?santri_id=' . $s['id'], 'icon' => 'fas fa-file-invoice-dollar', 'bg' => 'from-amber-500 to-orange-600'],
-                                        ['title' => 'Uang Saku', 'href' => 'kirim-uang-saku.php?santri_id=' . $s['id'], 'icon' => 'fas fa-wallet', 'bg' => 'from-cyan-600 to-teal-700'],
-                                        ['title' => 'Mutaba\'ah', 'href' => 'orangtua-mutabaah.php?santri_id=' . $s['id'], 'icon' => 'fas fa-clipboard-list', 'bg' => 'from-indigo-600 to-slate-700']
+                                        ['title' => 'Uang Saku', 'href' => 'kirim-uang-saku.php?santri_id=' . $s['id'], 'icon' => 'fas fa-wallet', 'bg' => 'from-cyan-600 to-teal-700']
                                     ];
                                     ?>
 

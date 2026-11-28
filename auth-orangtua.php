@@ -3,6 +3,9 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+// Pastikan koneksi database selalu siap sebelum proses apapun
+require_once __DIR__ . '/koneksi.php';
+
 // Cek autentikasi orang tua
 if (!isset($_SESSION['orangtua_logged_in']) || $_SESSION['orangtua_logged_in'] !== true) {
     // Cek jika Super Admin sedang aktif via unified session
@@ -25,7 +28,8 @@ if (!isset($_SESSION['orangtua_logged_in']) || $_SESSION['orangtua_logged_in'] !
 function initOrangtuaLockTable($conn) {
     static $done = false;
     if ($done) return;
-    $conn->query("CREATE TABLE IF NOT EXISTS orangtua_locked_santri (
+    if (!$conn || !($conn instanceof mysqli)) return;
+    @$conn->query("CREATE TABLE IF NOT EXISTS orangtua_locked_santri (
         id INT AUTO_INCREMENT PRIMARY KEY,
         user_key VARCHAR(100) NOT NULL,
         santri_id INT NOT NULL,
@@ -61,6 +65,13 @@ function getOrangtuaUserKey($orangtua_id) {
  * @return int[] Array ID santri terkunci
  */
 function getLockedSantriIds($conn, $orangtua_id) {
+    if (!$conn || !($conn instanceof mysqli)) {
+        if (!empty($_SESSION['orangtua_locked_santri_ids']) && is_array($_SESSION['orangtua_locked_santri_ids'])) {
+            return array_map('intval', $_SESSION['orangtua_locked_santri_ids']);
+        }
+        return [];
+    }
+
     initOrangtuaLockTable($conn);
 
     // 1. Cek Session
@@ -88,7 +99,7 @@ function getLockedSantriIds($conn, $orangtua_id) {
         $ids = array_filter(array_map('intval', explode(',', $_COOKIE['_vqi_locked_santri_ids'])));
         if (!empty($ids)) {
             foreach ($ids as $id) {
-                $conn->query("INSERT IGNORE INTO orangtua_locked_santri (user_key, santri_id) VALUES ('$user_key', $id)");
+                @$conn->query("INSERT IGNORE INTO orangtua_locked_santri (user_key, santri_id) VALUES ('$user_key', $id)");
             }
             $_SESSION['orangtua_locked_santri_ids'] = $ids;
             return $ids;
@@ -98,7 +109,7 @@ function getLockedSantriIds($conn, $orangtua_id) {
     // 4. Fallback legacy single-cookie
     if (!empty($_COOKIE['_vqi_locked_santri_id']) && (int)$_COOKIE['_vqi_locked_santri_id'] > 0) {
         $sid = (int)$_COOKIE['_vqi_locked_santri_id'];
-        $conn->query("INSERT IGNORE INTO orangtua_locked_santri (user_key, santri_id) VALUES ('$user_key', $sid)");
+        @$conn->query("INSERT IGNORE INTO orangtua_locked_santri (user_key, santri_id) VALUES ('$user_key', $sid)");
         $_SESSION['orangtua_locked_santri_ids'] = [$sid];
         return [$sid];
     }
@@ -119,23 +130,26 @@ function lockSantriForOrangtua($conn, $orangtua_id, $santri_ids) {
     $santri_ids = array_unique(array_filter(array_map('intval', $santri_ids)));
     if (empty($santri_ids)) return false;
 
-    initOrangtuaLockTable($conn);
-    $user_key = $conn->real_escape_string(getOrangtuaUserKey($orangtua_id));
+    if ($conn && ($conn instanceof mysqli)) {
+        initOrangtuaLockTable($conn);
+        $user_key = $conn->real_escape_string(getOrangtuaUserKey($orangtua_id));
 
-    // Reset dan simpan daftar ananda yang dikunci untuk akun ini
-    $conn->query("DELETE FROM orangtua_locked_santri WHERE user_key = '$user_key'");
-    foreach ($santri_ids as $sid) {
-        $conn->query("INSERT IGNORE INTO orangtua_locked_santri (user_key, santri_id) VALUES ('$user_key', $sid)");
-        
-        // Simpan relasi resmi jika akun orang tua biasa
-        if ((int)$orangtua_id > 0 && (int)$orangtua_id !== 9999) {
-            @$conn->query("INSERT IGNORE INTO santri_orangtua_link (santri_id, orangtua_id) VALUES ($sid, ".(int)$orangtua_id.")");
+        // Reset dan simpan daftar ananda yang dikunci untuk akun ini
+        $conn->query("DELETE FROM orangtua_locked_santri WHERE user_key = '$user_key'");
+        foreach ($santri_ids as $sid) {
+            $conn->query("INSERT IGNORE INTO orangtua_locked_santri (user_key, santri_id) VALUES ('$user_key', $sid)");
+            
+            // Simpan relasi resmi jika akun orang tua biasa
+            if ((int)$orangtua_id > 0 && (int)$orangtua_id !== 9999) {
+                @$conn->query("INSERT IGNORE INTO santri_orangtua_link (santri_id, orangtua_id) VALUES ($sid, ".(int)$orangtua_id.")");
+            }
         }
     }
 
     // Simpan ke Session & Cookie 10 Tahun
     $_SESSION['orangtua_locked_santri_ids'] = $santri_ids;
     $_SESSION['orangtua_active_santri_id'] = $santri_ids[0];
+    unset($_SESSION['orangtua_admin_preview_id']); // Selalu prioritaskan ananda yang baru dikunci
     if (!headers_sent()) {
         setcookie('_vqi_locked_santri_ids', implode(',', $santri_ids), time() + (86400 * 365 * 10), "/");
         setcookie('orangtua_active_santri_id', $santri_ids[0], time() + (86400 * 365 * 10), "/");
@@ -148,12 +162,15 @@ function lockSantriForOrangtua($conn, $orangtua_id, $santri_ids) {
  * Membuka / Reset kunci ananda
  */
 function unlockSantriForOrangtua($conn, $orangtua_id) {
-    initOrangtuaLockTable($conn);
-    $user_key = $conn->real_escape_string(getOrangtuaUserKey($orangtua_id));
-    $conn->query("DELETE FROM orangtua_locked_santri WHERE user_key = '$user_key'");
+    if ($conn && ($conn instanceof mysqli)) {
+        initOrangtuaLockTable($conn);
+        $user_key = $conn->real_escape_string(getOrangtuaUserKey($orangtua_id));
+        $conn->query("DELETE FROM orangtua_locked_santri WHERE user_key = '$user_key'");
+    }
     unset($_SESSION['orangtua_locked_santri_ids']);
     unset($_SESSION['orangtua_locked_santri_id']);
     unset($_SESSION['orangtua_active_santri_id']);
+    unset($_SESSION['orangtua_admin_preview_id']);
     if (!headers_sent()) {
         setcookie('_vqi_locked_santri_ids', '', time() - 3600, "/");
         setcookie('_vqi_locked_santri_id', '', time() - 3600, "/");
@@ -172,15 +189,24 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST' &
     // Jika BUKAN Super Admin dan SUDAH pernah mengunci ananda: Tolak perubahan mandiri! (Harus lapor ke Super Admin)
     if (!empty($existing_locked) && !$is_admin) {
         $redirect = strtok($_SERVER["REQUEST_URI"], '?');
-        header("Location: " . $redirect);
+        if (!headers_sent()) {
+            header("Location: " . $redirect);
+        } else {
+            echo "<script>window.location.href=" . json_encode($redirect) . ";</script>";
+        }
         exit;
     }
 
     $p_ids = array_filter(array_map('intval', $_POST['santri_ids'] ?? []));
     if (!empty($p_ids)) {
         lockSantriForOrangtua($conn, $_SESSION['orangtua_id'] ?? 0, $p_ids);
+        unset($_SESSION['orangtua_admin_preview_id']); // Reset preview, langsung tampilkan ananda yang dikunci
         $redirect = strtok($_SERVER["REQUEST_URI"], '?');
-        header("Location: " . $redirect);
+        if (!headers_sent()) {
+            header("Location: " . $redirect);
+        } else {
+            echo "<script>window.location.href=" . json_encode($redirect) . ";</script>";
+        }
         exit;
     }
 }
@@ -193,19 +219,36 @@ if (isset($_GET['action']) && $_GET['action'] === 'unlock_ananda') {
     );
     if ($is_admin) {
         unlockSantriForOrangtua($conn, $_SESSION['orangtua_id'] ?? 9999);
-        unset($_SESSION['orangtua_admin_preview_id']);
-        unset($_SESSION['orangtua_active_santri_id']);
         $redirect = strtok($_SERVER["REQUEST_URI"], '?');
-        header("Location: " . $redirect);
+        if (!headers_sent()) {
+            header("Location: " . $redirect);
+        } else {
+            echo "<script>window.location.href=" . json_encode($redirect) . ";</script>";
+        }
         exit;
     }
+}
+
+// 3. Handler Bersihkan Pratinjau (Kembali ke Ananda Kandung Super Admin)
+if (isset($_GET['action']) && $_GET['action'] === 'clear_preview') {
+    unset($_SESSION['orangtua_admin_preview_id']);
+    unset($_SESSION['orangtua_active_santri_id']);
+    $redirect = strtok($_SERVER["REQUEST_URI"], '?');
+    if (!headers_sent()) {
+        header("Location: " . $redirect);
+    } else {
+        echo "<script>window.location.href=" . json_encode($redirect) . ";</script>";
+    }
+    exit;
 }
 
 /**
  * Mengambil daftar santri yang SAH milik orang tua yang sedang login.
  * JIKA SUDAH DIKUNCI: HANYA mengembalikan anak-anak yang dikunci tersebut (1 atau Banyak Bersaudara).
- * JIKA SUPER ADMIN: Mengembalikan HANYA 1 santri yang sedang ditinjau (bisa diganti via switcher), BUKAN seluruh sekolah!
- * JIKA BELUM DIKUNCI: Mengembalikan ananda yang terhubung resmi, atau [] jika belum ada.
+ * JIKA SUPER ADMIN:
+ *   - Jika sedang memilih/meninjau santri spesifik via ?santri_id=..., tampilkan santri tersebut.
+ *   - Jika Super Admin sudah mengunci ananda kandungnya, tampilkan seluruh ananda kandung tersebut (1 atau Banyak).
+ *   - Jika belum mengunci anak sendiri dan belum memilih, fallback ke santri aktif pertama.
  */
 function getOrangtuaSantriList($conn, $orangtua_id) {
     if (!isset($conn) || !($conn instanceof mysqli)) {
@@ -226,16 +269,36 @@ function getOrangtuaSantriList($conn, $orangtua_id) {
     // KHUSUS SUPER ADMIN / MODE PRATINJAU WALI
     // ==========================================
     if ($is_super_admin) {
-        // Jika Super Admin memilih santri lewat URL, simpan ke session
+        // 1. Jika Super Admin memilih santri spesifik untuk ditinjau via URL
         if ($req_id > 0) {
             $_SESSION['orangtua_admin_preview_id'] = $req_id;
             $_SESSION['orangtua_active_santri_id'] = $req_id;
-            $_SESSION['orangtua_locked_santri_ids'] = [$req_id];
+
+            $stmt = $conn->prepare("SELECT id, nama_lengkap, nis, nisn, kelas_sekarang, kamar_asrama, foto_santri, status_santri FROM buku_induk_santri WHERE id = ?");
+            if ($stmt) {
+                $stmt->bind_param("i", $req_id);
+                $stmt->execute();
+                $res = $stmt->get_result();
+                if ($res && $res->num_rows > 0) {
+                    return [$res->fetch_assoc()];
+                }
+            }
         }
 
-        $admin_selected_id = $req_id > 0 ? $req_id : (int)($_SESSION['orangtua_admin_preview_id'] ?? ($_SESSION['orangtua_active_santri_id'] ?? 0));
+        // 2. Cek apakah Super Admin memiliki ananda kandung yang sudah dikunci (Bisa 1 atau Banyak Bersaudara)
+        $locked_ids = getLockedSantriIds($conn, $orangtua_id);
+        if (!empty($locked_ids)) {
+            $in = implode(',', array_map('intval', $locked_ids));
+            $res = $conn->query("SELECT id, nama_lengkap, nis, nisn, kelas_sekarang, kamar_asrama, foto_santri, status_santri FROM buku_induk_santri WHERE id IN ($in) ORDER BY nama_lengkap ASC");
+            if ($res && $res->num_rows > 0) {
+                $list = [];
+                while ($r = $res->fetch_assoc()) $list[] = $r;
+                return $list;
+            }
+        }
 
-        // Jika sudah ada santri yang dipilih oleh Super Admin
+        // 3. Fallback jika belum mengunci ananda kandung tapi ada preview aktif di session
+        $admin_selected_id = (int)($_SESSION['orangtua_admin_preview_id'] ?? 0);
         if ($admin_selected_id > 0) {
             $stmt = $conn->prepare("SELECT id, nama_lengkap, nis, nisn, kelas_sekarang, kamar_asrama, foto_santri, status_santri FROM buku_induk_santri WHERE id = ?");
             if ($stmt) {
@@ -248,20 +311,7 @@ function getOrangtuaSantriList($conn, $orangtua_id) {
             }
         }
 
-        // Cek jika ada yang terkunci di database untuk Super Admin
-        $locked_ids = getLockedSantriIds($conn, $orangtua_id);
-        if (!empty($locked_ids)) {
-            $in = implode(',', array_map('intval', $locked_ids));
-            $res = $conn->query("SELECT id, nama_lengkap, nis, nisn, kelas_sekarang, kamar_asrama, foto_santri, status_santri FROM buku_induk_santri WHERE id IN ($in) ORDER BY nama_lengkap ASC");
-            if ($res && $res->num_rows > 0) {
-                $list = [];
-                while ($r = $res->fetch_assoc()) $list[] = $r;
-                return $list;
-            }
-        }
-
-        // Jika belum ada santri terpilih sama sekali:
-        // Ambil 1 SANTRI AKTIF PERTAMA sebagai pratinjau tunggal (JANGAN dump 50 santri!)
+        // 4. Fallback santri aktif pertama jika belum ada ananda kandung yang dikunci & tidak ada preview
         $res = $conn->query("SELECT id, nama_lengkap, nis, nisn, kelas_sekarang, kamar_asrama, foto_santri, status_santri FROM buku_induk_santri WHERE status_santri = 'Aktif' ORDER BY nama_lengkap ASC LIMIT 1");
         if ($res && $res->num_rows > 0) {
             $first = $res->fetch_assoc();
@@ -352,7 +402,6 @@ function getOrangtuaSantriList($conn, $orangtua_id) {
     }
 
     // PENTING: JIKA TIDAK ADA ANAK TERHUBUNG, KEMBALIKAN KOSONG []!
-    // JANGAN PERNAH MENAMPILKAN SELURUH DATA SANTRI KEPADA ORANG TUA LAIN!
     return [];
 }
 
@@ -380,12 +429,24 @@ function getOrangtuaActiveSantri($conn, $orangtua_id, $santri_list) {
         $req_id = (int)$_GET['id'];
     }
 
-    // Khusus Super Admin
+    // Khusus Super Admin jika memilih santri spesifik via URL
     if ($is_super_admin && $req_id > 0) {
         $_SESSION['orangtua_admin_preview_id'] = $req_id;
         $_SESSION['orangtua_active_santri_id'] = $req_id;
         foreach ($santri_list as $s) {
             if ((int)$s['id'] === $req_id) return $s;
+        }
+        // Jika req_id di luar santri_list (karena santri_list menampilkan ananda kandung), ambil data dari DB
+        if ($conn && ($conn instanceof mysqli)) {
+            $stmt = $conn->prepare("SELECT id, nama_lengkap, nis, nisn, kelas_sekarang, kamar_asrama, foto_santri, status_santri FROM buku_induk_santri WHERE id = ?");
+            if ($stmt) {
+                $stmt->bind_param("i", $req_id);
+                $stmt->execute();
+                $res = $stmt->get_result();
+                if ($res && $res->num_rows > 0) {
+                    return $res->fetch_assoc();
+                }
+            }
         }
     }
 
@@ -393,7 +454,11 @@ function getOrangtuaActiveSantri($conn, $orangtua_id, $santri_list) {
     if (empty($locked_ids) && $req_id > 0 && in_array($req_id, $valid_ids) && !$is_super_admin) {
         lockSantriForOrangtua($conn, $orangtua_id, [$req_id]);
         $redirect = strtok($_SERVER["REQUEST_URI"], '?');
-        header("Location: " . $redirect);
+        if (!headers_sent()) {
+            header("Location: " . $redirect);
+        } else {
+            echo "<script>window.location.href=" . json_encode($redirect) . ";</script>";
+        }
         exit;
     }
 
