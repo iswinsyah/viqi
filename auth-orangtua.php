@@ -297,28 +297,8 @@ function getOrangtuaSantriList($conn, $orangtua_id) {
             }
         }
 
-        // 3. Fallback jika belum mengunci ananda kandung tapi ada preview aktif di session
-        $admin_selected_id = (int)($_SESSION['orangtua_admin_preview_id'] ?? 0);
-        if ($admin_selected_id > 0) {
-            $stmt = $conn->prepare("SELECT id, nama_lengkap, nis, nisn, kelas_sekarang, kamar_asrama, foto_santri, status_santri FROM buku_induk_santri WHERE id = ?");
-            if ($stmt) {
-                $stmt->bind_param("i", $admin_selected_id);
-                $stmt->execute();
-                $res = $stmt->get_result();
-                if ($res && $res->num_rows > 0) {
-                    return [$res->fetch_assoc()];
-                }
-            }
-        }
-
-        // 4. Fallback santri aktif pertama jika belum ada ananda kandung yang dikunci & tidak ada preview
-        $res = $conn->query("SELECT id, nama_lengkap, nis, nisn, kelas_sekarang, kamar_asrama, foto_santri, status_santri FROM buku_induk_santri WHERE status_santri = 'Aktif' ORDER BY nama_lengkap ASC LIMIT 1");
-        if ($res && $res->num_rows > 0) {
-            $first = $res->fetch_assoc();
-            $_SESSION['orangtua_admin_preview_id'] = (int)$first['id'];
-            $_SESSION['orangtua_active_santri_id'] = (int)$first['id'];
-            return [$first];
-        }
+        // 3. Jika belum memilih / mengunci ananda kandung:
+        // SECARA DEFAULT JANGAN TAMPILKAN SANTRI APAPUN! (Kembalikan kosong agar tampil tombol "Silahkan Pilih nama Ananda")
         return [];
     }
 

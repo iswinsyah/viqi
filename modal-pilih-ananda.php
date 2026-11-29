@@ -21,7 +21,7 @@ $locked_ids_modal = function_exists('getLockedSantriIds') ? getLockedSantriIds($
                     <i class="fas fa-users-viewfinder text-base"></i>
                 </div>
                 <div>
-                    <h3 class="font-black text-slate-900 text-base leading-tight">Pilih Ananda Tercinta</h3>
+                    <h3 class="font-black text-slate-900 text-base leading-tight">Silahkan Pilih nama Ananda</h3>
                     <p class="text-[11px] text-slate-500 mt-0.5">Bisa pilih 1 anak atau lebih jika bersaudara kandung</p>
                 </div>
             </div>

@@ -154,28 +154,31 @@ $ortu_nama = $_SESSION['orangtua_nama'] ?? 'Orang Tua / Wali';
 
                     <div class="flex items-center gap-2 flex-wrap">
                         <?php if (empty($santri_list)): ?>
-                            <button type="button" onclick="openPilihAnandaModal()" class="px-3.5 py-2 bg-[#0b8478] hover:bg-teal-700 text-white rounded-xl text-xs font-bold shadow-xs flex items-center gap-1.5 transition">
-                                <i class="fas fa-user-plus"></i> Pilih Ananda Sekarang
+                            <button type="button" onclick="openPilihAnandaModal()" class="px-4 py-2.5 bg-[#0b8478] hover:bg-teal-700 text-white rounded-xl text-xs font-black shadow-md shadow-teal-900/10 flex items-center gap-2 transition">
+                                <i class="fas fa-user-plus"></i> Silahkan Pilih nama Ananda
                             </button>
-                        <?php elseif ($is_super_admin): ?>
-                            <button type="button" onclick="openPilihAnandaModal()" class="px-3.5 py-2 bg-[#0b8478] hover:bg-teal-700 text-white rounded-xl text-xs font-bold shadow-xs flex items-center gap-1.5 transition">
-                                <i class="fas fa-user-plus"></i> Kelola / Pilih Ananda (Super Admin)
-                            </button>
-                            <?php if (!empty($locked_ids)): ?>
-                                <a href="?action=unlock_ananda" onclick="return confirm('Reset kunci ananda? Anda akan bisa memilih santri lain kembali (Khusus Super Admin).')" class="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold transition flex items-center gap-1">
-                                    <i class="fas fa-key text-[10px]"></i> Reset Kunci
-                                </a>
-                            <?php endif; ?>
                         <?php else: ?>
-                            <!-- STATUS TERKUNCI RESMI UNTUK ORANG TUA BIASA (HANYA BISA DIUBAH LAPOR KE SUPER ADMIN) -->
-                            <div class="flex items-center gap-2 flex-wrap">
-                                <span class="px-3 py-1.5 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold flex items-center gap-1.5">
-                                    <i class="fas fa-shield-halved text-emerald-600"></i> Terkunci Permanen
-                                </span>
-                                <a href="https://wa.me/6285189918115?text=Assalamu%27alaikum%20Admin%20Villa%20Quran,%20mohon%20bantuan%20untuk%20perubahan%20data%20keterhubungan%20ananda%20di%20Ruang%20Orang%20Tua" target="_blank" class="px-3 py-1.5 bg-slate-50 hover:bg-teal-50 text-slate-600 hover:text-teal-900 border border-slate-200 hover:border-teal-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5" title="Hubungi Super Admin / Pengasuhan jika ingin mengubah data ananda">
-                                    <i class="fab fa-whatsapp text-emerald-500"></i> Bantuan Ubah Data (Lapor Admin)
-                                </a>
-                            </div>
+                            <!-- KETIKA SUDAH DIPILIH: TOMBOL PILIH ANANDA DISEMBUNYIKAN -->
+                            <?php if ($is_super_admin): ?>
+                                <div class="flex items-center gap-2">
+                                    <span class="px-3 py-1.5 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold flex items-center gap-1.5">
+                                        <i class="fas fa-circle-check text-emerald-600"></i> Ananda Terhubung
+                                    </span>
+                                    <a href="?action=unlock_ananda" onclick="return confirm('Ganti ananda terpilih? Anda akan dapat memilih kembali nama ananda.')" class="px-3 py-1.5 bg-slate-50 hover:bg-rose-50 text-slate-500 hover:text-rose-700 border border-slate-200 hover:border-rose-200 rounded-xl text-xs font-semibold transition flex items-center gap-1" title="Ganti pilihan ananda">
+                                        <i class="fas fa-arrows-rotate text-[10px]"></i> Ganti Ananda
+                                    </a>
+                                </div>
+                            <?php else: ?>
+                                <!-- STATUS TERKUNCI RESMI UNTUK ORANG TUA BIASA (HANYA BISA DIUBAH LAPOR KE SUPER ADMIN) -->
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="px-3 py-1.5 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold flex items-center gap-1.5">
+                                        <i class="fas fa-shield-halved text-emerald-600"></i> Terkunci Permanen
+                                    </span>
+                                    <a href="https://wa.me/6285189918115?text=Assalamu%27alaikum%20Admin%20Villa%20Quran,%20mohon%20bantuan%20untuk%20perubahan%20data%20keterhubungan%20ananda%20di%20Ruang%20Orang%20Tua" target="_blank" class="px-3 py-1.5 bg-slate-50 hover:bg-teal-50 text-slate-600 hover:text-teal-900 border border-slate-200 hover:border-teal-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5" title="Hubungi Super Admin / Pengasuhan jika ingin mengubah data ananda">
+                                        <i class="fab fa-whatsapp text-emerald-500"></i> Bantuan Ubah Data (Lapor Admin)
+                                    </a>
+                                </div>
+                            <?php endif; ?>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -185,10 +188,10 @@ $ortu_nama = $_SESSION['orangtua_nama'] ?? 'Orang Tua / Wali';
                         <div class="w-20 h-20 bg-teal-50 text-[#0b8478] rounded-3xl flex items-center justify-center mx-auto mb-4 text-3xl shadow-inner">
                             <i class="fas fa-user-graduate"></i>
                         </div>
-                        <h3 class="text-lg font-bold text-gray-800 mb-1">Belum Ada Data Ananda Terhubung</h3>
-                        <p class="text-xs text-gray-500 leading-relaxed mb-5">Akun Anda belum terhubung dengan data santri di buku induk. Silakan klik tombol di bawah untuk memilih ananda atau hubungi pihak pengasuhan pesantren.</p>
-                        <button type="button" onclick="openPilihAnandaModal()" class="px-5 py-2.5 bg-[#0b8478] hover:bg-teal-700 text-white rounded-xl text-xs font-bold shadow-sm transition inline-flex items-center gap-2">
-                            <i class="fas fa-child"></i> Pilih Ananda Sekarang
+                        <h3 class="text-lg font-bold text-gray-800 mb-1">Silahkan Pilih Data Ananda</h3>
+                        <p class="text-xs text-gray-500 leading-relaxed mb-6">Akun Anda belum terhubung dengan data ananda. Silakan klik tombol di bawah ini untuk memilih nama ananda tercinta.</p>
+                        <button type="button" onclick="openPilihAnandaModal()" class="px-6 py-3 bg-[#0b8478] hover:bg-teal-700 text-white rounded-xl text-xs font-black shadow-md shadow-teal-900/10 transition inline-flex items-center gap-2">
+                            <i class="fas fa-user-plus"></i> Silahkan Pilih nama Ananda
                         </button>
                     </div>
                 <?php else: ?>
