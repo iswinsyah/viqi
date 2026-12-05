@@ -1,6 +1,7 @@
 <?php
 require_once 'auth-ustadz.php';
 require_once 'koneksi.php';
+require_once __DIR__ . '/includes/services/WaNotificationService.php';
 if (file_exists(__DIR__ . '/config-key.php')) {
     require_once __DIR__ . '/config-key.php';
 }
