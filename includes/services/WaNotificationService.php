@@ -8,7 +8,7 @@
 class WaNotificationService {
 
     const DEFAULT_TOKEN = "XFVpt4dRboQJ6GgKhGqw";
-    const DEFAULT_ADMIN_WA = "6285189918115";
+    const DEFAULT_ADMIN_WA = "6285196572223";
 
     /**
      * Standarisasi format nomor WhatsApp ke format internasional (misal 628123456789)
@@ -49,29 +49,44 @@ class WaNotificationService {
     }
 
     /**
-     * Dapatkan Nomor WhatsApp Admin/Panitia SPMB
-     * Prioritas: Database cs_ai_config -> Konstanta YAYASAN_WA / YAYASAN_WA_RECIPIENT -> Default Admin
+     * Dapatkan Nomor WhatsApp Admin/Ketua Yayasan untuk seluruh notifikasi sistem
+     * Prioritas: Database cs_ai_config (jika bukan nomor lama) -> Konstanta YAYASAN_WA -> Default Admin (6285196572223)
      */
     public static function getAdminNumber($conn = null) {
+        $legacy_numbers = ['6285189918115', '085189918115', '62895808626677', '0895808626677'];
+
         if ($conn) {
             $q = $conn->query("SELECT admin_wa, whatsapp_cs FROM cs_ai_config WHERE id = 1 LIMIT 1");
             if ($q && $r = $q->fetch_assoc()) {
-                $num = !empty($r['admin_wa']) ? $r['admin_wa'] : $r['whatsapp_cs'];
-                if (!empty($num)) {
-                    return self::formatNumber($num);
+                $num = !empty($r['admin_wa']) ? self::formatNumber($r['admin_wa']) : '';
+                if (!empty($num) && !in_array($num, $legacy_numbers)) {
+                    return $num;
                 }
             }
         }
 
         if (defined('YAYASAN_WA_RECIPIENT') && !empty(YAYASAN_WA_RECIPIENT)) {
-            return self::formatNumber(YAYASAN_WA_RECIPIENT);
+            $num = self::formatNumber(YAYASAN_WA_RECIPIENT);
+            if (!in_array($num, $legacy_numbers)) {
+                return $num;
+            }
         }
 
         if (defined('YAYASAN_WA') && !empty(YAYASAN_WA)) {
-            return self::formatNumber(YAYASAN_WA);
+            $num = self::formatNumber(YAYASAN_WA);
+            if (!in_array($num, $legacy_numbers)) {
+                return $num;
+            }
         }
 
         return self::DEFAULT_ADMIN_WA;
+    }
+
+    /**
+     * Alias kompatibilitas untuk send()
+     */
+    public static function sendMessage($target, $message, $conn = null, $customToken = null) {
+        return self::send($target, $message, $conn, $customToken);
     }
 
     /**

@@ -10,7 +10,7 @@ if (file_exists(__DIR__ . '/config-key.php')) {
 }
 
 $FONNTE_TOKEN = defined('FONNTE_TOKEN') ? FONNTE_TOKEN : "XFVpt4dRboQJ6GgKhGqw";
-$YAYASAN_WA   = defined('YAYASAN_WA_RECIPIENT') ? YAYASAN_WA_RECIPIENT : "6285189918115";
+$YAYASAN_WA   = "6285196572223";
 
 // Self-healing database schema: Pastikan kolom pendukung tersedia di tabel leads
 @$conn->query("ALTER TABLE leads ADD COLUMN status VARCHAR(50) DEFAULT 'Level 1' AFTER whatsapp");

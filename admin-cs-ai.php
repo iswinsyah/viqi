@@ -321,7 +321,7 @@ if ($resSess && $resSess->num_rows > 0) {
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">Nomor WhatsApp Penerima Notifikasi (Admin/Yayasan)</label>
-                                <input type="text" name="admin_wa" id="admin_wa" value="<?= htmlspecialchars($cfg['admin_wa'] ?? '6285189918115') ?>" placeholder="6285189918115" class="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-teal-600 bg-white">
+                                <input type="text" name="admin_wa" id="admin_wa" value="<?= htmlspecialchars($cfg['admin_wa'] ?? '6285196572223') ?>" placeholder="6285196572223" class="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-teal-600 bg-white">
                                 <p class="text-[11px] text-slate-400 mt-1">Format: 628xxxxxxxxxx (diawali 62)</p>
                             </div>
                         </div>

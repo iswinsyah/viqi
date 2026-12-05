@@ -47,7 +47,7 @@ $conn->query("CREATE TABLE IF NOT EXISTS cs_ai_config (
     api_key_3 VARCHAR(255) NULL,
     api_key_4 VARCHAR(255) NULL,
     fonnte_token VARCHAR(255) NULL,
-    admin_wa VARCHAR(50) DEFAULT '6285189918115',
+    admin_wa VARCHAR(50) DEFAULT '6285196572223',
     notify_admin TINYINT(1) DEFAULT 1,
     system_prompt_spmb LONGTEXT NULL,
     temperature DECIMAL(2,1) DEFAULT 0.5,
@@ -96,7 +96,7 @@ $checkCfg = $conn->query("SELECT * FROM cs_ai_config WHERE id = 1 LIMIT 1");
 if (!$checkCfg || $checkCfg->num_rows === 0) {
     $defKey1 = defined('GEMINI_API_KEY') ? GEMINI_API_KEY : '';
     $defFonnte = defined('FONNTE_TOKEN') ? FONNTE_TOKEN : '';
-    $defAdminWa = defined('YAYASAN_WA_RECIPIENT') ? YAYASAN_WA_RECIPIENT : '6285189918115';
+    $defAdminWa = (defined('YAYASAN_WA_RECIPIENT') && YAYASAN_WA_RECIPIENT !== '6285189918115') ? YAYASAN_WA_RECIPIENT : '6285196572223';
 
     $defPrompt = "Anda adalah 'Hasna', Customer Service Virtual resmi dari Pesantren Villa Quran Baron Malang (SMP & SMA Tahfidz Qur'an Berasrama).
 
@@ -150,7 +150,7 @@ function getCsConfig($conn) {
         'api_key_3' => '',
         'api_key_4' => '',
         'fonnte_token' => '',
-        'admin_wa' => '6285189918115',
+        'admin_wa' => '6285196572223',
         'notify_admin' => 1,
         'system_prompt_spmb' => '',
         'temperature' => 0.5
@@ -632,7 +632,7 @@ if ($action === 'get_widget_config') {
         'bot_name' => $cfg['bot_name'] ?? 'Hasna',
         'whatsapp_cs' => !empty($cfg['whatsapp_cs']) ? $cfg['whatsapp_cs'] : '6285189918115',
         'greeting_text' => $cfg['greeting_text'] ?? "Assalamu'alaikum Ayah/Bunda! Ada yang bisa kami bantu?",
-        'admin_wa' => $cfg['admin_wa'] ?? '6285189918115'
+        'admin_wa' => $cfg['admin_wa'] ?? '6285196572223'
     ]);
     exit;
 }
@@ -657,7 +657,7 @@ if ($action === 'save_config') {
     $apiKey3 = trim($_POST['api_key_3'] ?? '');
     $apiKey4 = trim($_POST['api_key_4'] ?? '');
     $fonnteToken = trim($_POST['fonnte_token'] ?? '');
-    $adminWa = trim($_POST['admin_wa'] ?? '6285189918115');
+    $adminWa = trim($_POST['admin_wa'] ?? '6285196572223');
     $notifyAdmin = isset($_POST['notify_admin']) ? 1 : 0;
     $systemPrompt = trim($_POST['system_prompt_spmb'] ?? '');
 

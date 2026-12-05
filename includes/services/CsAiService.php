@@ -22,7 +22,7 @@ if (!function_exists('initCsAiDatabase')) {
             api_key_3 VARCHAR(255) NULL,
             api_key_4 VARCHAR(255) NULL,
             fonnte_token VARCHAR(255) NULL,
-            admin_wa VARCHAR(50) DEFAULT '6285189918115',
+            admin_wa VARCHAR(50) DEFAULT '6285196572223',
             notify_admin TINYINT(1) DEFAULT 1,
             system_prompt_spmb LONGTEXT NULL,
             temperature DECIMAL(2,1) DEFAULT 0.5,
@@ -71,7 +71,7 @@ if (!function_exists('initCsAiDatabase')) {
         if (!$checkCfg || $checkCfg->num_rows === 0) {
             $defKey1 = defined('GEMINI_API_KEY') ? GEMINI_API_KEY : '';
             $defFonnte = defined('FONNTE_TOKEN') ? FONNTE_TOKEN : '';
-            $defAdminWa = defined('YAYASAN_WA_RECIPIENT') ? YAYASAN_WA_RECIPIENT : '6285189918115';
+            $defAdminWa = (defined('YAYASAN_WA_RECIPIENT') && YAYASAN_WA_RECIPIENT !== '6285189918115') ? YAYASAN_WA_RECIPIENT : '6285196572223';
 
             $defPrompt = "Anda adalah 'Hasna', Customer Service Virtual resmi dari Pesantren Villa Quran Baron Malang (SMP & SMA Tahfidz Qur'an Berasrama).
 
@@ -128,7 +128,7 @@ if (!function_exists('getCsConfig')) {
             'api_key_3' => '',
             'api_key_4' => '',
             'fonnte_token' => '',
-            'admin_wa' => '6285189918115',
+            'admin_wa' => '6285196572223',
             'notify_admin' => 1,
             'system_prompt_spmb' => '',
             'temperature' => 0.5

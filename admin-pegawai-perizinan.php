@@ -69,29 +69,11 @@ if ($res_app_m && $res_app_m->num_rows == 0) {
     @$conn->query("ALTER TABLE kepegawaian_perizinan MODIFY COLUMN tanggal_disetujui_selesai DATETIME NULL");
 }
 
-// Helper untuk mengirim WhatsApp Fonnte
+// Helper untuk mengirim WhatsApp Fonnte via WaNotificationService
 function kirim_notifikasi_wa($target, $pesan) {
-    if (empty($target)) return;
-    $target = preg_replace('/[^0-9]/', '', $target);
-    if (strpos($target, '0') === 0) {
-        $target = '62' . substr($target, 1);
-    }
-    
-    $FONNTE_TOKEN = defined('FONNTE_TOKEN') ? FONNTE_TOKEN : "Dtw72oRiQr8FympzpMHL";
-    $waFd = ['target' => $target, 'message' => $pesan];
-    $ch = curl_init();
-    curl_setopt_array($ch, [
-        CURLOPT_URL => "https://api.fonnte.com/send",
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_POST => true,
-        CURLOPT_POSTFIELDS => http_build_query($waFd),
-        CURLOPT_HTTPHEADER => ["Authorization: $FONNTE_TOKEN"],
-        CURLOPT_SSL_VERIFYPEER => false,
-        CURLOPT_SSL_VERIFYHOST => false,
-        CURLOPT_TIMEOUT => 15
-    ]);
-    curl_exec($ch);
-    curl_close($ch);
+    global $conn;
+    require_once __DIR__ . '/includes/services/WaNotificationService.php';
+    return WaNotificationService::send($target, $pesan, $conn);
 }
 
 $pesan_sukses = "";
@@ -131,10 +113,11 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['action']) && $_POST['a
         if ($stmt->execute()) {
             $pesan_sukses = "Pengajuan izin berhasil diajukan untuk $target_ustadz_nama (sebagai $peran_pengaju) dan sedang menunggu persetujuan!";
             
-            // 1. Kirim Notifikasi Utama Permohonan Izin ke Ketua Yayasan (6285189918115)
-            $no_yayasan = defined('YAYASAN_WA_RECIPIENT') ? YAYASAN_WA_RECIPIENT : '6285189918115';
+            // 1. Kirim Notifikasi Utama Permohonan Izin ke Ketua Yayasan (6285196572223)
+            require_once __DIR__ . '/includes/services/WaNotificationService.php';
+            $no_yayasan = WaNotificationService::getAdminNumber($conn);
             if (empty($no_yayasan) || strlen($no_yayasan) < 10) {
-                $no_yayasan = '6285189918115';
+                $no_yayasan = '6285196572223';
             }
 
             $pesan_yayasan = "🔔 *PENGAJUAN IZIN PEGAWAI BARU (KEPADA YAYASAN)*\n\n"

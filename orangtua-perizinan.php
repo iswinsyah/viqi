@@ -99,7 +99,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['action']) && $_POST['
             $tgl_fmt_mulai = date('d/m/Y', strtotime($tanggal_mulai));
             $tgl_fmt_selesai = date('d/m/Y', strtotime($tanggal_selesai));
 
-            // Format Pesan WhatsApp Resmi ke Nomor Ketua Yayasan / Bos (0895808626677)
+            // Format Pesan WhatsApp Resmi ke Nomor Ketua Yayasan / Bos (085196572223)
             $wa_msg = "Assalamualaikum Warahmatullahi Wabarakatuh, Ustadz.\n\n"
                     . "Mohon izin menyampaikan permohonan perizinan santri melalui sistem SADIGS Villa Quran Baron Malang:\n\n"
                     . "👤 *Nama Santri*: " . $nama_santri_text . "\n"
@@ -114,19 +114,19 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['action']) && $_POST['
                     . "📌 _Data permohonan telah resmi tersimpan di database sistem perizinan pesantren (ID Izin: #" . $inserted_id . ")._\n"
                     . "Mohon berkenan memberikan arahan / persetujuannya, Ustadz. Jazakumullahu khairan katsiran.";
 
-            // Target Nomor WhatsApp Bos / Ketua Yayasan (0895808626677)
-            $target_bos_wa = '62895808626677';
+            // Target Nomor WhatsApp Bos / Ketua Yayasan (085196572223)
+            $target_bos_wa = '6285196572223';
 
             // Kirim notifikasi otomatis latar belakang via Gateway jika aktif
             if (class_exists('WaNotificationService')) {
-                @WaNotificationService::sendMessage($target_bos_wa, $wa_msg, $conn);
+                @WaNotificationService::send($target_bos_wa, $wa_msg, $conn);
             }
 
             // URL WhatsApp Direct
             $url_whatsapp_direct = "https://api.whatsapp.com/send?phone=" . $target_bos_wa . "&text=" . rawurlencode($wa_msg);
 
             // Simpan flash session untuk status
-            $_SESSION['flash_perizinan_sukses'] = "Alhamdulillah! Data permohonan izin ananda telah tersimpan di database dan diteruskan ke WhatsApp Pengasuhan (0895808626677).";
+            $_SESSION['flash_perizinan_sukses'] = "Alhamdulillah! Data permohonan izin ananda telah tersimpan di database dan diteruskan ke WhatsApp Pengasuhan (085196572223).";
             $_SESSION['flash_wa_url'] = $url_whatsapp_direct;
 
             // Redirect langsung ke WhatsApp
@@ -221,7 +221,7 @@ if ($selected_santri_id > 0) {
                             <div class="pt-2.5 border-t border-emerald-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                                 <span class="text-[11px] text-emerald-700 font-medium">Jika WhatsApp tidak otomatis terbuka pada perangkat Anda, klik tombol di samping:</span>
                                 <a href="<?= htmlspecialchars($last_wa_url) ?>" target="_blank" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-xl text-xs flex items-center justify-center gap-2 shadow-md transition self-start sm:self-auto">
-                                    <i class="fab fa-whatsapp text-sm"></i> Buka WhatsApp (0895808626677)
+                                    <i class="fab fa-whatsapp text-sm"></i> Buka WhatsApp (085196572223)
                                 </a>
                             </div>
                         <?php endif; ?>
@@ -369,7 +369,7 @@ if ($selected_santri_id > 0) {
                                     <span>Kirim Pengajuan Izin & Buka WhatsApp</span>
                                 </button>
                                 <p class="text-[10px] text-slate-500 mt-2 text-center flex items-center justify-center gap-1.5 font-medium">
-                                    <i class="fab fa-whatsapp text-emerald-600 text-sm"></i> Data otomatis masuk database & Anda langsung diarahkan ke WhatsApp <strong>0895808626677</strong>
+                                    <i class="fab fa-whatsapp text-emerald-600 text-sm"></i> Data otomatis masuk database & Anda langsung diarahkan ke WhatsApp <strong>085196572223</strong>
                                 </p>
                             </form>
                         </div>
@@ -439,7 +439,7 @@ if ($selected_santri_id > 0) {
                                                 <?php if ($st === 'Menunggu Persetujuan'): 
                                                     $nama_s_txt = $active_santri ? $active_santri['nama_lengkap'] : 'Santri';
                                                     $follow_wa_text = "Assalamualaikum Ustadz, mohon izin konfirmasi permohonan izin ananda {$nama_s_txt} (" . $iz['jenis_izin'] . ", Jadwal: " . date('d/m/Y', strtotime($iz['tanggal_mulai'])) . ") dengan ID Izin #{$iz['id']}. Mohon persetujuan/arahannya, jazakallahu khairan.";
-                                                    $follow_wa_url = "https://api.whatsapp.com/send?phone=62895808626677&text=" . rawurlencode($follow_wa_text);
+                                                    $follow_wa_url = "https://api.whatsapp.com/send?phone=6285196572223&text=" . rawurlencode($follow_wa_text);
                                                 ?>
                                                     <a href="<?= $follow_wa_url ?>" target="_blank" class="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 rounded-xl text-[11px] font-bold transition flex items-center gap-1">
                                                         <i class="fab fa-whatsapp text-emerald-600"></i> Hubungi WA

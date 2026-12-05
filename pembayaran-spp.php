@@ -93,7 +93,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                   . "Mohon Bendahara Yayasan untuk segera melakukan pengecekan rekening dan verifikasi di menu *Pembukuan Yayasan*.\n\n"
                   . "Terima kasih.";
         
-        $target_numbers = "62895808626677,6281235449303,6282299626697";
+        $target_numbers = "6285196572223,6281235449303,6282299626697";
         
         if (file_exists('config-key.php')) require_once 'config-key.php';
         $FONNTE_TOKEN = defined('FONNTE_TOKEN') ? FONNTE_TOKEN : "Dtw72oRiQr8FympzpMHL";
