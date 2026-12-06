@@ -90,96 +90,126 @@ if (isset($_GET['ajax_action']) && $_GET['ajax_action'] === 'get_rapat_presensi'
     exit;
 }
 
-// Fungsi Broadcast WA Undangan Rapat Resmi
+// Fungsi Broadcast WA Undangan Rapat Resmi via WaNotificationService
 function broadcast_undangan_rapat_wa($conn, $agenda, $tempat_rapat, $pengundang_label, $waktu_rapat, $target_roles, $target_ids, $jenis_rutin = 'tidak_rutin', $hari_rutin = '', $tanggal_rutin = null, $tgl_penyesuaian_libur = null, $target_ortu_ids = []) {
-    $FONNTE_TOKEN = defined('FONNTE_TOKEN') ? FONNTE_TOKEN : "Dtw72oRiQr8FympzpMHL";
+    require_once __DIR__ . '/includes/services/WaNotificationService.php';
     if (file_exists(__DIR__ . '/config-key.php')) {
         require_once __DIR__ . '/config-key.php';
-        if (defined('FONNTE_TOKEN')) {
-            $FONNTE_TOKEN = FONNTE_TOKEN;
-        }
     }
-    
-    $res_pegawai = $conn->query("SELECT id, nama, role, whatsapp FROM akun_ustadz WHERE whatsapp IS NOT NULL AND whatsapp != ''");
-    if (!$res_pegawai || $res_pegawai->num_rows == 0) return;
-    
+
     $days = ['Sunday'=>'Ahad', 'Monday'=>'Senin', 'Tuesday'=>'Selasa', 'Wednesday'=>'Rabu', 'Thursday'=>'Kamis', 'Friday'=>'Jumat', 'Saturday'=>'Sabtu'];
     $day_name = $days[date('l', strtotime($waktu_rapat))] ?? date('l', strtotime($waktu_rapat));
     $waktu_formatted = $day_name . ', ' . date('d M Y - H:i', strtotime($waktu_rapat)) . ' WIB';
-    
-    while ($p = $res_pegawai->fetch_assoc()) {
-        $p_id = (int)$p['id'];
-        $p_roles = array_map('trim', explode(',', $p['role'] ?? ''));
-        $no_wa = preg_replace('/[^0-9]/', '', $p['whatsapp']);
-        if (empty($no_wa)) continue;
-        if (substr($no_wa, 0, 1) === '0') {
-            $no_wa = '62' . substr($no_wa, 1);
-        } elseif (substr($no_wa, 0, 2) !== '62') {
-            $no_wa = '62' . $no_wa;
-        }
-        
-        $is_target = false;
-        
-        if (in_array($p_id, array_map('intval', $target_ids))) {
-            $is_target = true;
-        }
-        
-        if (!$is_target && !empty($target_roles)) {
-            if (in_array('semua_pegawai', $target_roles)) {
-                $is_target = true;
-            } else {
-                foreach ($target_roles as $tr) {
-                    if ($tr === 'musyrif' && (in_array('musyrif', $p_roles) || in_array('kepala_asrama', $p_roles))) {
-                        $is_target = true; break;
-                    }
-                    if ($tr === 'admin_sekolah' && (in_array('admin_sekolah', $p_roles) || in_array('sekretaris_sekolah', $p_roles) || in_array('bendahara_sekolah', $p_roles))) {
-                        $is_target = true; break;
-                    }
-                    if ($tr === 'kepala_sekolah' && in_array('kepala_sekolah', $p_roles)) {
-                        $is_target = true; break;
-                    }
-                    if ($tr === 'kepala_mahad' && in_array('kepala_mahad', $p_roles)) {
-                        $is_target = true; break;
-                    }
-                    if ($tr === 'ustadz_diknas' && in_array('ustadz', $p_roles)) {
-                        $check_d = $conn->query("SELECT m.id FROM master_mapel m WHERE m.pengampu_id = $p_id AND m.kategori_mapel = 'Diknas' LIMIT 1");
-                        if ($check_d && $check_d->num_rows > 0) { $is_target = true; break; }
-                    }
-                    if ($tr === 'ustadz_diniyah' && in_array('ustadz', $p_roles)) {
-                        $check_dn = $conn->query("SELECT m.id FROM master_mapel m WHERE m.pengampu_id = $p_id AND m.kategori_mapel = 'Diniyah' LIMIT 1");
-                        if ($check_dn && $check_dn->num_rows > 0) { $is_target = true; break; }
+
+    $sent_count = 0;
+    $fail_count = 0;
+    $last_error = '';
+    $sent_numbers = [];
+
+    $res_pegawai = $conn->query("SELECT id, nama, role, whatsapp FROM akun_ustadz WHERE (status_pegawai IS NULL OR status_pegawai != 'Nonaktif') AND whatsapp IS NOT NULL AND whatsapp != ''");
+    if ($res_pegawai && $res_pegawai->num_rows > 0) {
+        $target_ids_int = array_map('intval', $target_ids);
+        $target_roles_lower = array_map(function($r) { return strtolower(trim($r)); }, $target_roles);
+
+        while ($p = $res_pegawai->fetch_assoc()) {
+            $p_id = (int)$p['id'];
+            $p_roles = array_map(function($r) { return strtolower(trim($r)); }, explode(',', $p['role'] ?? ''));
+            $no_wa = WaNotificationService::formatNumber($p['whatsapp']);
+            if (empty($no_wa) || strlen($no_wa) < 10) continue;
+
+            $is_target = in_array($p_id, $target_ids_int);
+
+            if (!$is_target && !empty($target_roles_lower)) {
+                if (in_array('semua_pegawai', $target_roles_lower)) {
+                    $is_target = true;
+                } else {
+                    foreach ($target_roles_lower as $tr) {
+                        if ($tr === 'orang_tua') continue;
+                        // Match langsung sesuai role di akun_ustadz (tutor, musyrif, musyrifah, ustadzah, kepala_asrama, kepala_ldu, staff_ldu, dll.)
+                        if (in_array($tr, $p_roles)) {
+                            $is_target = true; break;
+                        }
+                        if ($tr === 'musyrif' && (in_array('musyrif', $p_roles) || in_array('kepala_asrama', $p_roles))) {
+                            $is_target = true; break;
+                        }
+                        if ($tr === 'admin_sekolah' && (in_array('admin_sekolah', $p_roles) || in_array('sekretaris_sekolah', $p_roles) || in_array('bendahara_sekolah', $p_roles))) {
+                            $is_target = true; break;
+                        }
+                        if ($tr === 'ustadz_diknas' && (in_array('ustadz', $p_roles) || in_array('tutor', $p_roles))) {
+                            $check_d = $conn->query("SELECT m.id FROM master_mapel m WHERE m.pengampu_id = $p_id AND m.kategori_mapel = 'Diknas' LIMIT 1");
+                            if ($check_d && $check_d->num_rows > 0) { $is_target = true; break; }
+                        }
+                        if ($tr === 'ustadz_diniyah' && (in_array('ustadz', $p_roles) || in_array('ustadzah', $p_roles))) {
+                            $check_dn = $conn->query("SELECT m.id FROM master_mapel m WHERE m.pengampu_id = $p_id AND m.kategori_mapel = 'Diniyah' LIMIT 1");
+                            if ($check_dn && $check_dn->num_rows > 0) { $is_target = true; break; }
+                        }
                     }
                 }
             }
-        }
-        
-        if ($is_target) {
-            $pesan = "📢 *UNDANGAN RAPAT RESMI*\n"
-                   . "-- SIM Yayasan Villa Quran --\n\n"
-                   . "Kepada Yth. *" . $p['nama'] . "*\n\n"
-                   . "Anda diundang untuk menghadiri rapat berikut:\n"
-                   . "📌 *Agenda*: " . $agenda . "\n"
-                   . "📍 *Tempat*: " . $tempat_rapat . "\n"
-                   . "👤 *Penyelenggara*: " . $pengundang_label . "\n"
-                   . "🕒 *Waktu Mulai*: " . $waktu_formatted . "\n\n"
-                   . "Diharapkan hadir tepat waktu dan melakukan absensi rapat melalui sistem:\n"
-                   . "🔗 https://villaquranindonesia.com/admin-absensi-pegawai.php\n\n"
-                   . "-- SIM Yayasan Villa Quran --";
-                   
-            $waFd = ['target' => $no_wa, 'message' => $pesan];
-            $ch = curl_init();
-            curl_setopt_array($ch, [
-                CURLOPT_URL => "https://api.fonnte.com/send",
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_POST => true,
-                CURLOPT_POSTFIELDS => http_build_query($waFd),
-                CURLOPT_HTTPHEADER => ["Authorization: $FONNTE_TOKEN"],
-                CURLOPT_TIMEOUT => 10
-            ]);
-            curl_exec($ch);
-            curl_close($ch);
+
+            if ($is_target && !isset($sent_numbers[$no_wa])) {
+                $sent_numbers[$no_wa] = true;
+                $pesan = "📢 *UNDANGAN RAPAT RESMI*\n"
+                       . "-- SIM Yayasan Villa Quran --\n\n"
+                       . "Kepada Yth. *" . $p['nama'] . "*\n\n"
+                       . "Anda diundang untuk menghadiri rapat berikut:\n"
+                       . "📌 *Agenda*: " . $agenda . "\n"
+                       . "📍 *Tempat*: " . ($tempat_rapat ?: '-') . "\n"
+                       . "👤 *Penyelenggara*: " . $pengundang_label . "\n"
+                       . "🕒 *Waktu Mulai*: " . $waktu_formatted . "\n\n"
+                       . "Diharapkan hadir tepat waktu dan melakukan absensi rapat melalui sistem:\n"
+                       . "🔗 https://villaquranbaronmalang.com/admin-absensi-pegawai.php\n\n"
+                       . "-- SIM Yayasan Villa Quran --";
+
+                $res_wa = WaNotificationService::send($no_wa, $pesan, $conn);
+                if (!empty($res_wa['success'])) {
+                    $sent_count++;
+                } else {
+                    $fail_count++;
+                    $last_error = $res_wa['error'] ?? ($res_wa['response']['reason'] ?? 'Gateway WhatsApp gagal merespons');
+                }
+            }
         }
     }
+
+    // Kirim undangan ke Wali Santri jika dicentang atau dipilih secara khusus
+    $target_ortu_int = array_filter(array_map('intval', $target_ortu_ids));
+    $invite_all_ortu = in_array('orang_tua', array_map('strtolower', $target_roles));
+    if ($invite_all_ortu || !empty($target_ortu_int)) {
+        $sql_o = $invite_all_ortu
+            ? "SELECT id, nama_orangtua, no_whatsapp FROM akun_orangtua WHERE no_whatsapp IS NOT NULL AND no_whatsapp != ''"
+            : "SELECT id, nama_orangtua, no_whatsapp FROM akun_orangtua WHERE id IN (" . implode(',', $target_ortu_int) . ") AND no_whatsapp IS NOT NULL AND no_whatsapp != ''";
+        $res_o = $conn->query($sql_o);
+        if ($res_o && $res_o->num_rows > 0) {
+            while ($o = $res_o->fetch_assoc()) {
+                $no_wa_o = WaNotificationService::formatNumber($o['no_whatsapp']);
+                if (empty($no_wa_o) || strlen($no_wa_o) < 10 || isset($sent_numbers[$no_wa_o])) continue;
+                $sent_numbers[$no_wa_o] = true;
+                $pesan_o = "📢 *UNDANGAN PERTEMUAN WALI SANTRI*\n"
+                         . "-- Villa Quran Baron Malang --\n\n"
+                         . "Kepada Yth. Bapak/Ibu *" . $o['nama_orangtua'] . "*\n\n"
+                         . "Kami mengundang Bapak/Ibu untuk menghadiri agenda berikut:\n"
+                         . "📌 *Agenda*: " . $agenda . "\n"
+                         . "📍 *Tempat*: " . ($tempat_rapat ?: '-') . "\n"
+                         . "👤 *Penyelenggara*: " . $pengundang_label . "\n"
+                         . "🕒 *Waktu*: " . $waktu_formatted . "\n\n"
+                         . "Atas perhatian dan kehadirannya kami ucapkan jazakumullahu khairan katsiran.";
+                $res_wa = WaNotificationService::send($no_wa_o, $pesan_o, $conn);
+                if (!empty($res_wa['success'])) {
+                    $sent_count++;
+                } else {
+                    $fail_count++;
+                    $last_error = $res_wa['error'] ?? ($res_wa['response']['reason'] ?? 'Gateway WhatsApp gagal merespons');
+                }
+            }
+        }
+    }
+
+    return [
+        'sent' => $sent_count,
+        'failed' => $fail_count,
+        'error' => $last_error
+    ];
 }
 
 // Handler Pembuatan Rapat Baru
@@ -269,8 +299,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['action']) && $_POST['
             $lbl_peng = "Kepala LDU";
         }
         
-        broadcast_undangan_rapat_wa($conn, $_POST['agenda'], $tempat_rapat, $lbl_peng, $waktu_rapat, $target_roles, $target_ids, $jenis_rutin, $hari_rutin, $tanggal_rutin, $tgl_penyesuaian_libur_val, $target_ortu_ids);
-        
+        $bc_res = broadcast_undangan_rapat_wa($conn, $_POST['agenda'], $tempat_rapat, $lbl_peng, $waktu_rapat, $target_roles, $target_ids, $jenis_rutin, $hari_rutin, $tanggal_rutin, $tgl_penyesuaian_libur_val, $target_ortu_ids);
+        $_SESSION['flash_rapat_bc'] = $bc_res;
+
         header("Location: admin-jadwal-rapat.php?sukses_rapat=1");
         exit;
     } else {
@@ -489,10 +520,33 @@ if ($res_o) {
                     <i class="fas fa-exclamation-circle mr-2 text-sm text-rose-600"></i> Gagal menyimpan notulensi. Anda tidak memiliki akses wewenang.
                 </div>
             <?php endif; ?>
-            <?php if (isset($_GET['sukses_rapat']) && $_GET['sukses_rapat'] == 1): ?>
-                <div class="bg-emerald-50 border border-emerald-200 text-emerald-850 px-4 py-3 rounded-xl mb-6 shadow-sm flex items-center text-xs">
-                    <i class="fas fa-check-circle mr-2 text-sm text-emerald-600"></i> Jadwal rapat berhasil dibuat dan broadcast undangan WhatsApp telah dikirim!
+            <?php if (isset($_GET['sukses_rapat']) && $_GET['sukses_rapat'] == 1): 
+                $bc_info = $_SESSION['flash_rapat_bc'] ?? null;
+                unset($_SESSION['flash_rapat_bc']);
+            ?>
+                <div class="bg-emerald-50 border border-emerald-200 text-emerald-850 px-4 py-3 rounded-xl mb-4 shadow-sm flex items-center justify-between gap-2 text-xs">
+                    <div class="flex items-center">
+                        <i class="fas fa-check-circle mr-2 text-sm text-emerald-600"></i>
+                        <span>
+                            Jadwal rapat berhasil dibuat!
+                            <?php if (is_array($bc_info)): ?>
+                                (Terkirim WA: <strong><?= (int)$bc_info['sent'] ?></strong> peserta<?= (int)$bc_info['failed'] > 0 ? ', Gagal: <strong class="text-rose-600">' . (int)$bc_info['failed'] . '</strong>' : '' ?>)
+                            <?php endif; ?>
+                        </span>
+                    </div>
                 </div>
+                <?php if (is_array($bc_info) && ((int)$bc_info['failed'] > 0 || ((int)$bc_info['sent'] === 0 && (int)$bc_info['failed'] === 0))): ?>
+                    <div class="bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3 rounded-xl mb-6 shadow-sm flex items-center text-xs">
+                        <i class="fas fa-exclamation-triangle mr-2 text-sm text-amber-600"></i>
+                        <span>
+                            <?php if ((int)$bc_info['failed'] > 0): ?>
+                                Peringatan Gateway WhatsApp: <?= htmlspecialchars($bc_info['error'] ?: 'Device Fonnte terputus / gagal mengirim') ?>. Pastikan device Fonnte aktif (connect) dan token sesuai.
+                            <?php else: ?>
+                                Catatan: Tidak ada nomor WhatsApp peserta yang cocok dengan target yang dipilih (0 peserta terkirim). Pastikan peran/nama peserta sudah dicentang dan nomor WA terisi di data pegawai.
+                            <?php endif; ?>
+                        </span>
+                    </div>
+                <?php endif; ?>
             <?php endif; ?>
             <?php if (isset($_GET['sukses_rapat']) && $_GET['sukses_rapat'] == 2): ?>
                 <div class="bg-emerald-50 border border-emerald-200 text-emerald-850 px-4 py-3 rounded-xl mb-6 shadow-sm flex items-center text-xs">
