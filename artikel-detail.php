@@ -27,7 +27,7 @@ $tgl_rilis = !empty($art['published_at']) ? $art['published_at'] : $art['created
 // SETUP SEO METADATA
 $seo_title = !empty($art['meta_title']) ? $art['meta_title'] : $art['judul'] . " | Villa Quran";
 $seo_desc = !empty($art['meta_description']) ? $art['meta_description'] : mb_strimwidth(strip_tags($art['konten']), 0, 155, '...');
-$seo_keywords = !empty($art['meta_keywords']) ? $art['meta_keywords'] : "sekolah tahfidz, pesantren tahfidz, villa quran";
+$seo_keywords = !empty($art['meta_keywords']) ? $art['meta_keywords'] : "pondok pesantren tahfidz terbaik di malang, sekolah tahfidz malang, pesantren tahfidz bersanad, smp tahfidz malang, sma tahfidz malang, villa quran baron malang";
 ?>
 <!DOCTYPE html>
 <html lang="id" class="scroll-smooth">
