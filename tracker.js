@@ -1,13 +1,48 @@
 document.addEventListener('DOMContentLoaded', function() {
-    // Rekam jejak hanya 1x per sesi per halaman agar database tidak penuh (anti-spam)
-    const page = window.location.pathname.split("/").pop() || 'index.html';
+    // Sertakan parameter id / slug agar halaman artikel terdeteksi spesifik
+    const rawPage = window.location.pathname.split("/").pop() || 'index.html';
+    const urlParams = new URLSearchParams(window.location.search);
+    const idParam = urlParams.get('id') || urlParams.get('slug') || '';
+    const page = idParam ? (rawPage + '?' + (urlParams.get('id') ? 'id=' : 'slug=') + idParam) : rawPage;
     const sessionKey = 'tracked_' + page;
-    
+
     if (!sessionStorage.getItem(sessionKey)) {
-        // Ambil parameter URL (Misal ada pengunjung masuk dari link agen: ?ref=UstadzBudi)
-        const urlParams = new URLSearchParams(window.location.search);
         const refCode = urlParams.get('ref') || localStorage.getItem('agen_ref') || 'Organik';
-        const utmSource = urlParams.get('utm_source') || (document.referrer ? new URL(document.referrer).hostname : 'Direct');
+
+        // Deteksi SERP & Kata Kunci dari document.referrer maupun parameter URL
+        let refHost = '';
+        let serpName = 'Direct';
+        let searchKeyword = urlParams.get('utm_term') || urlParams.get('keyword') || '';
+
+        if (document.referrer) {
+            try {
+                const refUrl = new URL(document.referrer);
+                refHost = refUrl.hostname.toLowerCase();
+                const refParams = refUrl.searchParams;
+                const qParam = refParams.get('q') || refParams.get('p') || refParams.get('query') || refParams.get('text') || refParams.get('wd') || '';
+                if (!searchKeyword && qParam) {
+                    searchKeyword = qParam.trim();
+                }
+
+                if (refHost.includes('google.')) serpName = 'Google';
+                else if (refHost.includes('bing.')) serpName = 'Bing';
+                else if (refHost.includes('yahoo.')) serpName = 'Yahoo';
+                else if (refHost.includes('duckduckgo.')) serpName = 'DuckDuckGo';
+                else if (refHost.includes('yandex.')) serpName = 'Yandex';
+                else if (refHost.includes('baidu.')) serpName = 'Baidu';
+                else if (refHost.includes('instagram.')) serpName = 'Instagram';
+                else if (refHost.includes('facebook.') || refHost.includes('fb.')) serpName = 'Facebook';
+                else if (refHost.includes('tiktok.')) serpName = 'TikTok';
+                else if (refHost.includes('youtube.') || refHost.includes('youtu.be')) serpName = 'YouTube';
+                else if (refHost.includes('whatsapp.') || refHost.includes('wa.me')) serpName = 'WhatsApp';
+                else serpName = refHost;
+            } catch (e) {
+                refHost = 'Referral';
+                serpName = 'Referral';
+            }
+        }
+
+        const utmSource = urlParams.get('utm_source') || (refHost || 'Direct');
 
         // Susun Data Jejak Digital (Footprint)
         const data = {
@@ -18,7 +53,9 @@ document.addEventListener('DOMContentLoaded', function() {
             time: new Date().toISOString(),
             page_viewed: page,
             source: utmSource,
-            campaign: refCode, // Menyimpan kode referal agen sebagai campaign
+            search_engine: serpName,
+            keyword: searchKeyword,
+            campaign: refCode,
             traffic_type: document.referrer ? 'Referral/Search' : 'Direct',
             location: 'Memuat...',
             isp: 'Memuat...'
@@ -28,14 +65,14 @@ document.addEventListener('DOMContentLoaded', function() {
         fetch('https://ipapi.co/json/')
             .then(res => res.json())
             .then(geo => {
-                data.location = (geo.city ? geo.city + ', ' + geo.country_name : 'Unknown');
+                data.location = (geo.city ? geo.city + (geo.region ? ', ' + geo.region : '') + ', ' + geo.country_name : 'Unknown');
                 data.isp = geo.org || 'Unknown';
                 kirimDataTracker(data);
             })
-            .catch(err => {
+            .catch(() => {
                 data.location = 'Gagal dilacak';
                 data.isp = 'Gagal dilacak';
-                kirimDataTracker(data); // Tetap kirim meski gagal melacak lokasi
+                kirimDataTracker(data);
             });
 
         function kirimDataTracker(trackerData) {
@@ -45,7 +82,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 body: JSON.stringify(trackerData)
             })
             .then(res => res.json())
-            .then(res => { if(res.status === 'success') sessionStorage.setItem(sessionKey, 'true'); })
+            .then(res => { if (res.status === 'success') sessionStorage.setItem(sessionKey, 'true'); })
             .catch(e => console.error('Mata AI Error:', e));
         }
     }

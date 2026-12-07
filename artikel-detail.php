@@ -8,6 +8,13 @@ if (!$result || $result->num_rows == 0) {
     die("<h2 style='text-align:center; padding: 50px; font-family:sans-serif;'>Artikel tidak ditemukan atau telah dihapus. <br><a href='artikel.php'>Kembali ke Blog</a></h2>");
 }
 $art = $result->fetch_assoc();
+
+// Self-healing kolom views & tambah jumlah pembaca artikel
+$chk_v = $conn->query("SHOW COLUMNS FROM artikel LIKE 'views'");
+if ($chk_v && $chk_v->num_rows == 0) {
+    @$conn->query("ALTER TABLE artikel ADD COLUMN views INT DEFAULT 0 AFTER status");
+}
+@$conn->query("UPDATE artikel SET views = COALESCE(views, 0) + 1 WHERE id = $id");
 $imgUrl = !empty($art['gambar_cover']) ? $art['gambar_cover'] : 'https://images.unsplash.com/photo-1585036156171-384164a8c675?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80';
 // Pastikan og:image menggunakan URL absolut agar thumbnail muncul di Facebook & WhatsApp
 if (!empty($imgUrl) && strpos($imgUrl, 'http') !== 0) {
