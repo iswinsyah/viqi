@@ -355,6 +355,9 @@ $tot_sp1_aktif = count($sp1_list_all);
                 </h2>
             </div>
             <div class="flex items-center gap-3">
+                <a href="monitoring-harian.php" class="text-xs font-bold px-3 py-1.5 bg-[#0b8478] hover:bg-teal-700 text-white rounded-xl shadow-xs transition inline-flex items-center gap-1.5">
+                    <i class="fas fa-desktop"></i> Monitoring Hari Ini
+                </a>
                 <span
                     class="text-xs font-semibold px-3 py-1 bg-amber-50 text-amber-800 rounded-full border border-amber-200/60 hidden sm:inline-flex items-center gap-1.5">
                     <i class="fas fa-robot text-amber-600"></i> Auto-Pilot HRD & Monitoring SP-1

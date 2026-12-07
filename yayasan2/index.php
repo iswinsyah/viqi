@@ -60,6 +60,7 @@ $app_sections = [
         'icon' => 'fas fa-users-gear',
         'color' => 'text-blue-700',
         'items' => [
+            ['title' => get_menu_label('monitoring_harian', 'Monitoring Harian (Live)'), 'href' => 'monitoring-harian.php', 'icon' => 'fas fa-desktop', 'bg' => 'from-teal-500 to-emerald-700'],
             ['title' => get_menu_label('data_guru_yayasan', 'Data Guru & Asatidz'), 'href' => 'asatidz.php', 'icon' => 'fas fa-users-gear', 'bg' => 'from-blue-600 to-indigo-700'],
             ['title' => get_menu_label('ai_hrd_yayasan', 'AI Agent HRD'), 'href' => 'ai-agent-hrd.php', 'icon' => 'fas fa-robot', 'bg' => 'from-purple-600 to-indigo-700'],
             ['title' => get_menu_label('kpi_ustadz', 'KPI Pegawai'), 'href' => 'kpi.php', 'icon' => 'fas fa-chart-bar', 'bg' => 'from-indigo-600 to-blue-700'],
