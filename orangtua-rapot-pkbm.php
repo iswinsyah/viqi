@@ -111,7 +111,7 @@ $active_menu = 'orangtua_rapot_pkbm';
         <?php include 'sidebar-orangtua.php'; ?>
     </div>
 
-    <div class="flex-1 flex flex-col h-screen overflow-hidden relative">
+    <div class="flex-1 flex flex-col h-screen overflow-hidden relative min-w-0">
         
         <header class="h-16 bg-white border-b border-purple-100 shadow-sm flex items-center justify-between px-6 z-10 flex-shrink-0 no-print">
             <div class="flex items-center">
@@ -132,9 +132,10 @@ $active_menu = 'orangtua_rapot_pkbm';
             </div>
         </header>
 
-        <main class="flex-1 overflow-x-hidden overflow-y-auto bg-purple-50/20 p-4 sm:p-6 lg:p-8">
-            
+        <main class="flex-1 overflow-x-hidden overflow-y-auto bg-purple-50/20 p-4 sm:p-6 lg:p-8 pb-24 md:pb-8">
+            <div class="max-w-4xl mx-auto">
             <!-- FILTER BAR -->
+                <div class="bg-white p-4 sm:p-5 rounded-2xl border border-purple-100 shadow-xs mb-6 no-print">
                 <div class="mb-4">
                     <?php 
                     $is_locked = !empty(getLockedSantriIds($conn, $orangtua_id));
@@ -149,7 +150,7 @@ $active_menu = 'orangtua_rapot_pkbm';
                                 <input type="hidden" name="semester" value="<?= htmlspecialchars($filters['semester']) ?>">
                                 <select name="santri_id" onchange="this.form.submit()" class="px-3 py-1.5 border border-slate-200 rounded-xl text-xs bg-slate-50/50 focus:ring-2 focus:ring-[#0b8478] focus:border-[#0b8478] font-bold text-slate-800 transition">
                                     <?php foreach ($santri_anak as $sa): ?>
-                                        <option value="<?= $sa['id'] ?>" <?= ($sa['id'] == $santri_id) ? 'selected' : '' ?>>
+                                        <option value="<?= $sa['id'] ?>" <?= ($sa['id'] == $selected_santri_id) ? 'selected' : '' ?>>
                                             <?= htmlspecialchars($sa['nama_lengkap']) ?> (<?= htmlspecialchars($sa['kelas_sekarang'] ?? 'Santri') ?>)
                                         </option>
                                     <?php endforeach; ?>
@@ -188,7 +189,7 @@ $active_menu = 'orangtua_rapot_pkbm';
                 </div>
 
                 <form method="GET" class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
-                    <input type="hidden" name="santri_id" value="<?= htmlspecialchars($santri_id) ?>">
+                    <input type="hidden" name="santri_id" value="<?= htmlspecialchars((string)$selected_santri_id) ?>">
 
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Tahun Ajaran</label>
@@ -207,11 +208,11 @@ $active_menu = 'orangtua_rapot_pkbm';
                         </select>
                     </div>
                 </form>
-            </div>
+                </div>
 
             <!-- PRINT AREA / RAPORT SHEET -->
             <?php if ($data_santri): ?>
-                <div class="print-area bg-white p-8 sm:p-12 rounded-2xl border border-slate-200/90 shadow-lg max-w-4xl mx-auto text-slate-900 text-xs sm:text-sm leading-relaxed">
+                <div class="print-area bg-white p-5 sm:p-10 rounded-2xl border border-slate-200/90 shadow-lg max-w-4xl mx-auto text-slate-900 text-xs sm:text-sm leading-relaxed">
                     
                     <div class="text-center border-b-2 border-slate-900 pb-4 mb-6">
                         <h2 class="font-extrabold text-base sm:text-lg uppercase tracking-wider text-slate-900">SATUAN PENDIDIKAN KESETARAAN (PKBM)</h2>
@@ -222,14 +223,14 @@ $active_menu = 'orangtua_rapot_pkbm';
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-4 mb-6 bg-slate-50/80 p-4 rounded-xl border border-slate-200 text-xs">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6 bg-slate-50/80 p-4 rounded-xl border border-slate-200 text-xs">
                         <div class="space-y-1.5">
-                            <div class="flex"><span class="w-32 font-bold text-slate-600">Nama Ananda:</span> <span class="font-black text-slate-900 uppercase"><?= htmlspecialchars($data_santri['nama_lengkap']) ?></span></div>
-                            <div class="flex"><span class="w-32 font-bold text-slate-600">NIS / NISN:</span> <span class="font-mono font-bold"><?= htmlspecialchars($data_santri['nis'] ?? '-') ?> / <?= htmlspecialchars($data_santri['nisn'] ?? '-') ?></span></div>
+                            <div class="flex"><span class="w-28 sm:w-32 shrink-0 font-bold text-slate-600">Nama Ananda:</span> <span class="font-black text-slate-900 uppercase"><?= htmlspecialchars((string)($data_santri['nama_lengkap'] ?? '-')) ?></span></div>
+                            <div class="flex"><span class="w-28 sm:w-32 shrink-0 font-bold text-slate-600">NIS / NISN:</span> <span class="font-mono font-bold"><?= htmlspecialchars((string)(($data_santri['nis'] ?? '') ?: '-')) ?> / <?= htmlspecialchars((string)(($data_santri['nisn'] ?? '') ?: '-')) ?></span></div>
                         </div>
                         <div class="space-y-1.5">
-                            <div class="flex"><span class="w-32 font-bold text-slate-600">Kelas / Tingkat:</span> <span class="font-bold text-purple-900"><?= htmlspecialchars($data_santri['kelas_sekarang']) ?> (<?= $paket_tipe ?>)</span></div>
-                            <div class="flex"><span class="w-32 font-bold text-slate-600">Semester / TA:</span> <span class="font-bold"><?= htmlspecialchars($filters['semester']) ?> / <?= htmlspecialchars($filters['tahun_ajaran']) ?></span></div>
+                            <div class="flex"><span class="w-28 sm:w-32 shrink-0 font-bold text-slate-600">Kelas / Tingkat:</span> <span class="font-bold text-purple-900"><?= htmlspecialchars((string)(($data_santri['kelas_sekarang'] ?? '') ?: '-')) ?> (<?= $paket_tipe ?>)</span></div>
+                            <div class="flex"><span class="w-28 sm:w-32 shrink-0 font-bold text-slate-600">Semester / TA:</span> <span class="font-bold"><?= htmlspecialchars((string)$filters['semester']) ?> / <?= htmlspecialchars((string)$filters['tahun_ajaran']) ?></span></div>
                         </div>
                     </div>
 
@@ -269,7 +270,7 @@ $active_menu = 'orangtua_rapot_pkbm';
 
                 </div>
             <?php endif; ?>
-
+            </div>
         </main>
     </div>
 
