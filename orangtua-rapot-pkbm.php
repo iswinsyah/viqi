@@ -223,10 +223,16 @@ $active_menu = 'orangtua_rapot_pkbm';
                         </div>
                     </div>
 
+                    <?php
+                        $nis_raw = trim((string)($data_santri['nis'] ?? ''));
+                        $nisn_raw = trim((string)($data_santri['nisn'] ?? ''));
+                        $nis_clean = ($nis_raw === '' || stripos($nis_raw, 'Deprecated') !== false || stripos($nis_raw, '<br') !== false) ? '-' : $nis_raw;
+                        $nisn_clean = ($nisn_raw === '' || stripos($nisn_raw, 'Deprecated') !== false || stripos($nisn_raw, '<br') !== false) ? '-' : $nisn_raw;
+                    ?>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6 bg-slate-50/80 p-4 rounded-xl border border-slate-200 text-xs">
                         <div class="space-y-1.5">
                             <div class="flex"><span class="w-28 sm:w-32 shrink-0 font-bold text-slate-600">Nama Ananda:</span> <span class="font-black text-slate-900 uppercase"><?= htmlspecialchars((string)($data_santri['nama_lengkap'] ?? '-')) ?></span></div>
-                            <div class="flex"><span class="w-28 sm:w-32 shrink-0 font-bold text-slate-600">NIS / NISN:</span> <span class="font-mono font-bold"><?= htmlspecialchars((string)(($data_santri['nis'] ?? '') ?: '-')) ?> / <?= htmlspecialchars((string)(($data_santri['nisn'] ?? '') ?: '-')) ?></span></div>
+                            <div class="flex"><span class="w-28 sm:w-32 shrink-0 font-bold text-slate-600">NIS / NISN:</span> <span class="font-mono font-bold"><?= htmlspecialchars($nis_clean) ?> / <?= htmlspecialchars($nisn_clean) ?></span></div>
                         </div>
                         <div class="space-y-1.5">
                             <div class="flex"><span class="w-28 sm:w-32 shrink-0 font-bold text-slate-600">Kelas / Tingkat:</span> <span class="font-bold text-purple-900"><?= htmlspecialchars((string)(($data_santri['kelas_sekarang'] ?? '') ?: '-')) ?> (<?= $paket_tipe ?>)</span></div>
