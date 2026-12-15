@@ -226,8 +226,16 @@ $active_menu = 'orangtua_rapot_pkbm';
                     <?php
                         $nis_raw = trim((string)($data_santri['nis'] ?? ''));
                         $nisn_raw = trim((string)($data_santri['nisn'] ?? ''));
-                        $nis_clean = ($nis_raw === '' || stripos($nis_raw, 'Deprecated') !== false || stripos($nis_raw, '<br') !== false) ? '-' : $nis_raw;
-                        $nisn_clean = ($nisn_raw === '' || stripos($nisn_raw, 'Deprecated') !== false || stripos($nisn_raw, '<br') !== false) ? '-' : $nisn_raw;
+                        $nis_corrupt = ($nis_raw !== '' && (stripos($nis_raw, 'Deprecated') !== false || stripos($nis_raw, '<br') !== false));
+                        $nisn_corrupt = ($nisn_raw !== '' && (stripos($nisn_raw, 'Deprecated') !== false || stripos($nisn_raw, '<br') !== false));
+                        if ($nis_corrupt) {
+                            $conn->query("UPDATE buku_induk_santri SET nis = NULL WHERE id = " . (int)$selected_santri_id);
+                        }
+                        if ($nisn_corrupt) {
+                            $conn->query("UPDATE buku_induk_santri SET nisn = NULL WHERE id = " . (int)$selected_santri_id);
+                        }
+                        $nis_clean = ($nis_raw === '' || $nis_corrupt) ? '-' : $nis_raw;
+                        $nisn_clean = ($nisn_raw === '' || $nisn_corrupt) ? '-' : $nisn_raw;
                     ?>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6 bg-slate-50/80 p-4 rounded-xl border border-slate-200 text-xs">
                         <div class="space-y-1.5">

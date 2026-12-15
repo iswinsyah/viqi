@@ -4,6 +4,10 @@ ini_set('display_errors', 1);
 require_once 'auth-ustadz.php';
 require_once 'koneksi.php';
 
+// Bersihkan otomatis data NIS/NISN yang korup akibat warning PHP lama
+$conn->query("UPDATE buku_induk_santri SET nis = NULL WHERE nis LIKE '%Deprecated%' OR nis LIKE '%<br%'");
+$conn->query("UPDATE buku_induk_santri SET nisn = NULL WHERE nisn LIKE '%Deprecated%' OR nisn LIKE '%<br%'");
+
 // ROBUST TABLE CREATION
 // 1. Pastikan tabel akun_orangtua ada SEBELUM membuat tabel buku_induk_santri
 $conn->query("CREATE TABLE IF NOT EXISTS akun_orangtua (
