@@ -149,7 +149,7 @@ if ($conn) {
                 'data_center' => 'kepala_sekolah,admin_sekolah,kepala_mahad,sekretaris_sekolah,super_admin',
                 'buku_induk' => 'kepala_sekolah,admin_sekolah,kepala_mahad,sekretaris_sekolah,super_admin',
                 'akun_orangtua' => 'kepala_sekolah,admin_sekolah,musyrif,musyrifah,super_admin',
-                'leger_nilai' => 'kepala_sekolah,admin_sekolah,ustadz,ustadzah,super_admin',
+                'leger_nilai' => 'kepala_sekolah,admin_sekolah,kepala_mahad,ustadz,ustadzah,super_admin',
                 'rekap_keuangan' => 'kepala_sekolah,admin_sekolah,bendahara_sekolah,super_admin',
                 'penagihan_spp' => 'kepala_sekolah,admin_sekolah,bendahara_sekolah,super_admin',
                 'rekap_uang_saku' => 'kepala_sekolah,admin_sekolah,bendahara_sekolah,super_admin',
