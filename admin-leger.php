@@ -32,15 +32,20 @@ $conn->query("CREATE TABLE IF NOT EXISTS leger_nilai (
     KEY idx_filter (kelas, tahun_ajaran, semester, jenis_ujian)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-$active_menu = 'leger_nilai';
-
 // --- PERSIAPAN DATA UNTUK FILTER ---
+$kategori_param = $_GET['kategori'] ?? 'Diknas';
+if (!in_array($kategori_param, ['Diniyah', 'Diknas'])) {
+    $kategori_param = 'Diknas';
+}
+$active_menu = ($kategori_param === 'Diniyah') ? 'leger_diniyah' : 'leger_nilai';
+$is_diniyah_mode = ($kategori_param === 'Diniyah');
+
 $filters = [
     'kelas' => $_GET['kelas'] ?? '',
     'tahun_ajaran' => $_GET['tahun_ajaran'] ?? '',
     'semester' => $_GET['semester'] ?? '',
     'jenis_ujian' => $_GET['jenis_ujian'] ?? 'Ujian Akhir Semester (UAS)', // Default ke UAS
-    'kategori' => $_GET['kategori'] ?? 'Diniyah' // Default ke Diniyah agar langsung terlihat kelengkapannya
+    'kategori' => $kategori_param
 ];
 
 // Ambil opsi filter dari database secara aman (defensive & self-healing)
@@ -219,7 +224,7 @@ if (!empty($filters['kelas']) && !empty($filters['tahun_ajaran']) && !empty($fil
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Leger Nilai | Portal Ustadz</title>
+    <title>Leger Nilai <?= htmlspecialchars($filters['kategori']) ?> | Portal Ustadz</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -252,15 +257,33 @@ if (!empty($filters['kelas']) && !empty($filters['tahun_ajaran']) && !empty($fil
         </header>
 
         <main class="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 p-6">
-            <div class="mb-6 no-print"><h1 class="text-2xl font-bold text-gray-900"><i class="fas fa-book-reader text-purple-600 mr-2"></i>Leger Nilai Digital</h1></div>
+            <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 no-print">
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-900">
+                        <i class="fas <?= $is_diniyah_mode ? 'fa-book-quran text-teal-600' : 'fa-book-reader text-purple-600' ?> mr-2"></i>
+                        Leger Nilai <?= htmlspecialchars($filters['kategori']) ?>
+                    </h1>
+                    <p class="text-sm text-gray-500">
+                        <?= $is_diniyah_mode ? 'Rekapitulasi & monitoring kelengkapan nilai mata pelajaran Diniyah (untuk Rapor Diniyah)' : 'Rekapitulasi & monitoring kelengkapan nilai mata pelajaran Diknas (untuk Rapor PKBM)' ?>
+                    </p>
+                </div>
+                <div class="inline-flex bg-white p-1 rounded-xl border border-gray-200 shadow-sm">
+                    <a href="admin-leger.php?kategori=Diknas" class="px-4 py-2 rounded-lg text-xs font-bold transition <?= !$is_diniyah_mode ? 'bg-purple-600 text-white shadow' : 'text-gray-600 hover:bg-gray-100' ?>">
+                        <i class="fas fa-book-reader mr-1"></i> Leger Diknas
+                    </a>
+                    <a href="admin-leger.php?kategori=Diniyah" class="px-4 py-2 rounded-lg text-xs font-bold transition <?= $is_diniyah_mode ? 'bg-teal-600 text-white shadow' : 'text-gray-600 hover:bg-gray-100' ?>">
+                        <i class="fas fa-book-quran mr-1"></i> Leger Diniyah
+                    </a>
+                </div>
+            </div>
 
             <!-- FORM FILTER -->
             <div class="bg-white rounded-xl shadow-sm border border-gray-100 mb-8 overflow-hidden no-print">
-                <div class="px-6 py-4 bg-slate-50 border-b border-gray-100"><h2 class="font-bold text-slate-800"><i class="fas fa-filter mr-2"></i>Filter Tampilan Leger</h2></div>
+                <div class="px-6 py-4 bg-slate-50 border-b border-gray-100"><h2 class="font-bold text-slate-800"><i class="fas fa-filter mr-2"></i>Filter Tampilan Leger <?= htmlspecialchars($filters['kategori']) ?></h2></div>
                 <form action="admin-leger.php" method="GET" class="p-6">
-                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+                    <input type="hidden" name="kategori" value="<?= htmlspecialchars($filters['kategori']) ?>">
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                         <div><label class="text-sm font-medium">Kelas</label><select name="kelas" required class="w-full mt-1 px-3 py-2 border rounded-lg bg-white"><?php foreach($opsi_kelas as $o) echo "<option value='".htmlspecialchars($o['kelas'])."' ".($filters['kelas']==$o['kelas']?'selected':'').">".htmlspecialchars($o['kelas'])."</option>"; ?></select></div>
-                        <div><label class="text-sm font-medium">Kategori Mapel</label><select name="kategori" class="w-full mt-1 px-3 py-2 border rounded-lg bg-white"><?php foreach($opsi_kategori as $kat) echo "<option value='".htmlspecialchars($kat)."' ".($filters['kategori']==$kat?'selected':'').">".htmlspecialchars($kat)."</option>"; ?></select></div>
                         <div><label class="text-sm font-medium">Tahun Ajaran</label><select name="tahun_ajaran" required class="w-full mt-1 px-3 py-2 border rounded-lg bg-white"><?php foreach($opsi_ta as $o) echo "<option value='".htmlspecialchars($o['tahun_ajaran'])."' ".($filters['tahun_ajaran']==$o['tahun_ajaran']?'selected':'').">".htmlspecialchars($o['tahun_ajaran'])."</option>"; ?></select></div>
                         <div><label class="text-sm font-medium">Semester</label><select name="semester" required class="w-full mt-1 px-3 py-2 border rounded-lg bg-white"><?php foreach($opsi_semester as $o) echo "<option value='".htmlspecialchars($o['semester'])."' ".($filters['semester']==$o['semester']?'selected':'').">".htmlspecialchars($o['semester'])."</option>"; ?></select></div>
                         <div><label class="text-sm font-medium">Jenis Ujian</label><select name="jenis_ujian" required class="w-full mt-1 px-3 py-2 border rounded-lg bg-white"><?php foreach($opsi_ujian as $o) echo "<option value='".htmlspecialchars($o['jenis_ujian'])."' ".($filters['jenis_ujian']==$o['jenis_ujian']?'selected':'').">".htmlspecialchars($o['jenis_ujian'])."</option>"; ?></select></div>
