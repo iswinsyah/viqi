@@ -45,6 +45,7 @@ if (!function_exists('get_all_menu_labels')) {
             'akun_orangtua'                 => 'Akun Orang Tua',
             'leger_nilai'                   => 'Leger Nilai Digital',
             'rapot_pkbm'                    => 'Raport Diknas PKBM (B & C)',
+            'rapot_diniyah'                 => 'Rapor Diniyah (Kepesantrenan)',
             'counseling_karir'              => 'Pemetaan Karir & PTN (AI)',
             'rekap_keuangan'                => 'Rekap Pembayaran Keuangan',
             'penagihan_spp'                 => 'Penagihan SPP',

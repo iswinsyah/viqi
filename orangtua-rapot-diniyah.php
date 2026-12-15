@@ -39,11 +39,15 @@ if (empty($sem) && !empty($opsi_sem)) $sem = $opsi_sem[0]['semester'];
 // 4. Fetch Nilai (Hanya Kategori Diniyah)
 $nilai_data = [];
 $summary = ['jumlah' => 0, 'rata' => 0];
+$catatan_diniyah = null;
 if ($santri_id > 0 && $ta && $sem) {
+    $ta_esc = $conn->real_escape_string($ta);
+    $sem_esc = $conn->real_escape_string($sem);
     $sql = "SELECT l.*, m.nama_mapel FROM leger_nilai l 
             JOIN master_mapel m ON l.mapel_id = m.id 
-            WHERE l.santri_id = $santri_id AND l.tahun_ajaran = '$ta' AND l.semester = '$sem' 
-            AND m.kategori_mapel = 'Diniyah' AND l.jenis_ujian = 'Ujian Akhir Semester (UAS)'";
+            WHERE l.santri_id = $santri_id AND l.tahun_ajaran = '$ta_esc' AND l.semester = '$sem_esc' 
+            AND m.kategori_mapel = 'Diniyah' AND l.jenis_ujian = 'Ujian Akhir Semester (UAS)'
+            ORDER BY m.nama_mapel ASC";
     $res_n = $conn->query($sql);
     if ($res_n) {
         while ($r = $res_n->fetch_assoc()) $nilai_data[] = $r;
@@ -52,6 +56,14 @@ if ($santri_id > 0 && $ta && $sem) {
     if (count($nilai_data) > 0) {
         $summary['jumlah'] = array_sum(array_column($nilai_data, 'nilai'));
         $summary['rata'] = round($summary['jumlah'] / count($nilai_data), 2);
+    }
+
+    $chk_tbl = $conn->query("SHOW TABLES LIKE 'raport_diniyah_catatan'");
+    if ($chk_tbl && $chk_tbl->num_rows > 0) {
+        $res_cd = $conn->query("SELECT * FROM raport_diniyah_catatan WHERE santri_id = $santri_id AND tahun_ajaran = '$ta_esc' AND semester = '$sem_esc' LIMIT 1");
+        if ($res_cd && $res_cd->num_rows > 0) {
+            $catatan_diniyah = $res_cd->fetch_assoc();
+        }
     }
 }
 ?>
@@ -254,15 +266,27 @@ if ($santri_id > 0 && $ta && $sem) {
                         </div>
 
                         <!-- CATATAN & TANDA TANGAN -->
+                        <?php if ($catatan_diniyah): ?>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6 text-xs">
+                            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                                <div class="font-bold text-slate-700 mb-1">Ketidakhadiran</div>
+                                <div>Sakit: <b><?= (int)$catatan_diniyah['sakit'] ?></b> | Izin: <b><?= (int)$catatan_diniyah['izin'] ?></b> | Alpa: <b><?= (int)$catatan_diniyah['alpa'] ?></b></div>
+                            </div>
+                            <div class="sm:col-span-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                                <div class="font-bold text-slate-700 mb-1">Catatan Ustadz Pembina</div>
+                                <div class="italic text-slate-600"><?= nl2br(htmlspecialchars($catatan_diniyah['catatan_pembina'] ?? '-')) ?></div>
+                            </div>
+                        </div>
+                        <?php endif; ?>
                         <div class="mt-8 pt-4 border-t border-slate-200 text-xs text-slate-500 flex justify-between items-end">
                             <div>
                                 <p class="italic">Dokumen ini diterbitkan resmi melalui Sistem SADIGS Ma'had Villa Quran.</p>
                             </div>
                             <div class="text-center font-bold text-slate-800">
-                                <p>Bogor, <?= date('d F Y') ?></p>
+                                <p>Malang, <?= !empty($catatan_diniyah['tanggal_cetak']) ? date('d F Y', strtotime($catatan_diniyah['tanggal_cetak'])) : date('d F Y') ?></p>
                                 <p class="mt-1 font-semibold text-slate-500">Mudir Ma'had,</p>
                                 <div class="h-16"></div>
-                                <p class="underline font-black">( Ustadz Pembina Diniyah )</p>
+                                <p class="underline font-black">( <?= htmlspecialchars(!empty($catatan_diniyah['nama_pembina']) ? $catatan_diniyah['nama_pembina'] : 'Ustadz Pembina Diniyah') ?> )</p>
                             </div>
                         </div>
                     </div>

@@ -32,8 +32,18 @@ $conn->query("CREATE TABLE IF NOT EXISTS leger_nilai (
     KEY idx_filter (kelas, tahun_ajaran, semester, jenis_ujian)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
  
-// Dapatkan ID ustadz yang sedang login
-$ustadz_id = $_SESSION['ustadz_id'];
+// Dapatkan ID ustadz & role yang sedang login
+$ustadz_id = (int)($_SESSION['ustadz_id'] ?? 0);
+$user_roles_raw = isset($_SESSION['ustadz_role']) ? explode(',', $_SESSION['ustadz_role']) : [];
+$norm_roles = array_map(function($r) {
+    return str_replace([" ", "'"], ["_", ""], strtolower(trim($r)));
+}, $user_roles_raw);
+$is_super_admin = ($ustadz_id === 9999) || in_array('super_admin', $norm_roles);
+// Hanya pegawai dengan role ustadz atau ustadzah yang boleh menginput/mengubah nilai Diniyah
+$can_input_diniyah = in_array('ustadz', $norm_roles) || in_array('ustadzah', $norm_roles);
+
+$pesan_sukses = null;
+$pesan_error = null;
 
 // --- DATA PREPARATION FOR FORMS ---
 // 1. Ambil daftar santri aktif
@@ -50,6 +60,9 @@ $mapel_list = [];
 $res_mapel = $conn->query("SELECT id, nama_mapel, kategori_mapel FROM master_mapel WHERE status_aktif = 1 ORDER BY kategori_mapel, nama_mapel ASC");
 if ($res_mapel) {
     while($row = $res_mapel->fetch_assoc()) {
+        if ($row['kategori_mapel'] === 'Diniyah' && !$can_input_diniyah) {
+            continue;
+        }
         $mapel_list[$row['kategori_mapel']][] = $row;
     }
 }
@@ -59,17 +72,27 @@ if ($res_mapel) {
 // 3. Hapus Data
 if (isset($_GET['hapus_id'])) {
     $id = (int)$_GET['hapus_id'];
-    // Tambahkan pengecekan ustadz_id untuk keamanan, kecuali untuk super admin
-    if ($_SESSION['ustadz_role'] === 'super_admin') {
-        $stmt = $conn->prepare("DELETE FROM leger_nilai WHERE id = ?");
-        $stmt->bind_param("i", $id);
+    $stmt_chk = $conn->prepare("SELECT m.kategori_mapel FROM leger_nilai l JOIN master_mapel m ON l.mapel_id = m.id WHERE l.id = ?");
+    $stmt_chk->bind_param("i", $id);
+    $stmt_chk->execute();
+    $res_chk = $stmt_chk->get_result()->fetch_assoc();
+    $stmt_chk->close();
+
+    if ($res_chk && $res_chk['kategori_mapel'] === 'Diniyah' && !$can_input_diniyah) {
+        $pesan_error = "Akses Ditolak: Hanya pegawai dengan role Ustadz / Ustadzah yang dapat menghapus nilai Diniyah.";
     } else {
-        $stmt = $conn->prepare("DELETE FROM leger_nilai WHERE id = ? AND ustadz_id = ?");
-        $stmt->bind_param("ii", $id, $ustadz_id);
+        if ($is_super_admin) {
+            $stmt = $conn->prepare("DELETE FROM leger_nilai WHERE id = ?");
+            $stmt->bind_param("i", $id);
+        } else {
+            $stmt = $conn->prepare("DELETE FROM leger_nilai WHERE id = ? AND ustadz_id = ?");
+            $stmt->bind_param("ii", $id, $ustadz_id);
+        }
+        $stmt->execute();
+        $stmt->close();
+        header("Location: admin-pegawai-nilai.php");
+        exit;
     }
-    $stmt->execute();
-    header("Location: admin-pegawai-nilai.php");
-    exit;
 }
 
 // 4. Simpan / Update Data
@@ -77,49 +100,95 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $id = !empty($_POST['id']) ? (int)$_POST['id'] : 0;
     $santri_id = (int)$_POST['santri_id'];
     $mapel_id = (int)$_POST['mapel_id'];
-    $tahun_ajaran = $conn->real_escape_string($_POST['tahun_ajaran']);
-    $semester = $conn->real_escape_string($_POST['semester']);
-    $jenis_ujian = $conn->real_escape_string($_POST['jenis_ujian']);
+    $tahun_ajaran = trim($_POST['tahun_ajaran']);
+    $semester = trim($_POST['semester']);
+    $jenis_ujian = trim($_POST['jenis_ujian']);
     $nilai = (int)$_POST['nilai'];
 
-    // Ambil kelas santri dari database untuk konsistensi
-    $kelas_santri = '';
-    $res_kelas = $conn->query("SELECT kelas_sekarang FROM buku_induk_santri WHERE id = $santri_id");
-    if ($res_kelas) $kelas_santri = $res_kelas->fetch_assoc()['kelas_sekarang'];
+    // Validasi kategori mapel untuk pembatasan role Diniyah
+    $stmt_m = $conn->prepare("SELECT kategori_mapel FROM master_mapel WHERE id = ?");
+    $stmt_m->bind_param("i", $mapel_id);
+    $stmt_m->execute();
+    $row_m = $stmt_m->get_result()->fetch_assoc();
+    $stmt_m->close();
 
-    if ($id > 0) {
-        // Update data
-        $stmt = $conn->prepare("UPDATE leger_nilai SET santri_id=?, mapel_id=?, kelas=?, tahun_ajaran=?, semester=?, jenis_ujian=?, nilai=? WHERE id=?");
-        $stmt->bind_param("iisssisi", $santri_id, $mapel_id, $kelas_santri, $tahun_ajaran, $semester, $jenis_ujian, $nilai, $id);
-        $pesan_sukses = "Data nilai berhasil diupdate!";
+    if (!$row_m) {
+        $pesan_error = "Mata pelajaran tidak ditemukan.";
+    } elseif ($row_m['kategori_mapel'] === 'Diniyah' && !$can_input_diniyah) {
+        $pesan_error = "Akses Ditolak: Input atau perubahan nilai kategori Diniyah hanya diizinkan untuk pegawai dengan role Ustadz / Ustadzah!";
     } else {
-        // Insert data baru
-        $stmt = $conn->prepare("INSERT INTO leger_nilai (santri_id, mapel_id, kelas, tahun_ajaran, semester, jenis_ujian, nilai, ustadz_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-        $stmt->bind_param("iisssisi", $santri_id, $mapel_id, $kelas_santri, $tahun_ajaran, $semester, $jenis_ujian, $nilai, $ustadz_id);
-        $pesan_sukses = "Data nilai baru berhasil dimasukkan!";
+        // Ambil kelas santri dari database untuk konsistensi
+        $kelas_santri = '';
+        $stmt_k = $conn->prepare("SELECT kelas_sekarang FROM buku_induk_santri WHERE id = ?");
+        $stmt_k->bind_param("i", $santri_id);
+        $stmt_k->execute();
+        $res_k = $stmt_k->get_result()->fetch_assoc();
+        $stmt_k->close();
+        if ($res_k) $kelas_santri = $res_k['kelas_sekarang'] ?? '';
+
+        if ($id > 0) {
+            // Update data
+            if ($is_super_admin) {
+                $stmt = $conn->prepare("UPDATE leger_nilai SET santri_id=?, mapel_id=?, kelas=?, tahun_ajaran=?, semester=?, jenis_ujian=?, nilai=? WHERE id=?");
+                $stmt->bind_param("iissssii", $santri_id, $mapel_id, $kelas_santri, $tahun_ajaran, $semester, $jenis_ujian, $nilai, $id);
+            } else {
+                $stmt = $conn->prepare("UPDATE leger_nilai SET santri_id=?, mapel_id=?, kelas=?, tahun_ajaran=?, semester=?, jenis_ujian=?, nilai=? WHERE id=? AND ustadz_id=?");
+                $stmt->bind_param("iissssiii", $santri_id, $mapel_id, $kelas_santri, $tahun_ajaran, $semester, $jenis_ujian, $nilai, $id, $ustadz_id);
+            }
+            $stmt->execute();
+            $stmt->close();
+            $pesan_sukses = "Data nilai berhasil diupdate!";
+        } else {
+            // Cek duplikat agar tidak ganda di Leger & Rapor
+            $stmt_dup = $conn->prepare("SELECT id FROM leger_nilai WHERE santri_id=? AND mapel_id=? AND tahun_ajaran=? AND semester=? AND jenis_ujian=? LIMIT 1");
+            $stmt_dup->bind_param("iisss", $santri_id, $mapel_id, $tahun_ajaran, $semester, $jenis_ujian);
+            $stmt_dup->execute();
+            $dup = $stmt_dup->get_result()->fetch_assoc();
+            $stmt_dup->close();
+
+            if ($dup) {
+                $dup_id = (int)$dup['id'];
+                $stmt = $conn->prepare("UPDATE leger_nilai SET kelas=?, nilai=?, ustadz_id=? WHERE id=?");
+                $stmt->bind_param("siii", $kelas_santri, $nilai, $ustadz_id, $dup_id);
+                $stmt->execute();
+                $stmt->close();
+                $pesan_sukses = "Data nilai yang sudah ada berhasil diperbarui (mencegah duplikasi)!";
+            } else {
+                $stmt = $conn->prepare("INSERT INTO leger_nilai (santri_id, mapel_id, kelas, tahun_ajaran, semester, jenis_ujian, nilai, ustadz_id, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+                $stmt->bind_param("iissssiii", $santri_id, $mapel_id, $kelas_santri, $tahun_ajaran, $semester, $jenis_ujian, $nilai, $ustadz_id, $ustadz_id);
+                $stmt->execute();
+                $stmt->close();
+                $pesan_sukses = "Data nilai baru berhasil dimasukkan!";
+            }
+        }
     }
-    $stmt->execute();
-    $stmt->close();
 }
 
 // 5. Ambil data untuk mode Edit
 $edit_mode = false;
 $data_edit = null;
 if (isset($_GET['edit_id'])) {
-    $edit_mode = true;
     $id = (int)$_GET['edit_id'];
-    // Ambil data (super admin bisa edit semua)
-    if ($_SESSION['ustadz_role'] === 'super_admin') {
-        $stmt = $conn->prepare("SELECT * FROM leger_nilai WHERE id = ?");
+    if ($is_super_admin) {
+        $stmt = $conn->prepare("SELECT l.*, m.kategori_mapel FROM leger_nilai l JOIN master_mapel m ON l.mapel_id = m.id WHERE l.id = ?");
         $stmt->bind_param("i", $id);
     } else {
-        $stmt = $conn->prepare("SELECT * FROM leger_nilai WHERE id = ? AND ustadz_id = ?");
+        $stmt = $conn->prepare("SELECT l.*, m.kategori_mapel FROM leger_nilai l JOIN master_mapel m ON l.mapel_id = m.id WHERE l.id = ? AND l.ustadz_id = ?");
         $stmt->bind_param("ii", $id, $ustadz_id);
     }
     $stmt->execute();
     $res = $stmt->get_result();
     if ($res) $data_edit = $res->fetch_assoc();
     $stmt->close();
+
+    if ($data_edit) {
+        if ($data_edit['kategori_mapel'] === 'Diniyah' && !$can_input_diniyah) {
+            $pesan_error = "Akses Ditolak: Hanya pegawai dengan role Ustadz / Ustadzah yang dapat mengedit nilai Diniyah.";
+            $data_edit = null;
+        } else {
+            $edit_mode = true;
+        }
+    }
 }
 
 $active_menu = 'bank_nilai';
@@ -143,7 +212,14 @@ $active_menu = 'bank_nilai';
         <main class="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 p-6">
             <div class="mb-6"><h1 class="text-2xl font-bold text-gray-900"><i class="fas fa-star-half-alt text-amber-500 mr-2"></i>Bank Nilai Akademik & Diniyah</h1></div>
             
-            <?php if(isset($pesan_sukses)) echo "<div class='bg-emerald-100 text-emerald-700 px-4 py-3 rounded-lg mb-6 shadow-sm flex items-center'><i class='fas fa-check-circle mr-2'></i> $pesan_sukses</div>"; ?>
+            <?php if(!empty($pesan_sukses)) echo "<div class='bg-emerald-100 text-emerald-700 px-4 py-3 rounded-lg mb-6 shadow-sm flex items-center'><i class='fas fa-check-circle mr-2'></i> " . htmlspecialchars($pesan_sukses) . "</div>"; ?>
+            <?php if(!empty($pesan_error)) echo "<div class='bg-rose-100 text-rose-700 px-4 py-3 rounded-lg mb-6 shadow-sm flex items-center'><i class='fas fa-exclamation-triangle mr-2'></i> " . htmlspecialchars($pesan_error) . "</div>"; ?>
+            <?php if(!$can_input_diniyah): ?>
+            <div class="bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-lg mb-6 text-sm flex items-center">
+                <i class="fas fa-info-circle mr-2 text-amber-600"></i>
+                <span>Catatan: Input nilai kategori <b>Diniyah</b> hanya diizinkan untuk pegawai dengan role <b>Ustadz / Ustadzah</b>.</span>
+            </div>
+            <?php endif; ?>
 
             <div class="bg-white rounded-xl shadow-sm border border-gray-100 mb-8 overflow-hidden">
                 <div class="px-6 py-4 bg-slate-50 border-b border-gray-100"><h2 class="font-bold text-slate-800"><i class="fas <?= $edit_mode ? 'fa-edit' : 'fa-plus' ?> mr-2"></i><?= $edit_mode ? 'Edit Data Nilai' : 'Input Nilai Baru' ?></h2></div>
@@ -227,27 +303,32 @@ $active_menu = 'bank_nilai';
                         </thead>
                         <tbody class="divide-y divide-gray-100">
                             <?php
-                            $sql_select = "SELECT l.*, s.nama_lengkap, m.nama_mapel, u.nama as nama_ustadz 
+                            $sql_select = "SELECT l.*, s.nama_lengkap, m.nama_mapel, m.kategori_mapel, COALESCE(u.nama, 'Admin') as nama_ustadz 
                                            FROM leger_nilai l 
                                            JOIN buku_induk_santri s ON l.santri_id = s.id 
                                            JOIN master_mapel m ON l.mapel_id = m.id
-                                           JOIN akun_ustadz u ON l.ustadz_id = u.id
+                                           LEFT JOIN akun_ustadz u ON l.ustadz_id = u.id
                                            ORDER BY l.id DESC";
                             $res = $conn->query($sql_select);
                             if ($res && $res->num_rows > 0) {
                                 while($row = $res->fetch_assoc()) { 
                                     $warna_nilai = $row['nilai'] >= 75 ? 'text-emerald-600' : 'text-red-500';
+                                    $is_diniyah_row = ($row['kategori_mapel'] === 'Diniyah');
+                                    $boleh_edit_row = ($row['ustadz_id'] == $ustadz_id || $is_super_admin) && (!$is_diniyah_row || $can_input_diniyah);
                                 ?>
                                 <tr class="hover:bg-gray-50">
                                     <td class="px-4 py-3"><div class="font-bold text-gray-900"><?= htmlspecialchars($row['nama_lengkap']) ?></div><div class="text-xs text-gray-500">Kelas: <?= htmlspecialchars($row['kelas']) ?></div></td>
-                                    <td class="px-4 py-3 text-sm text-cyan-700 font-medium"><?= htmlspecialchars($row['nama_mapel']) ?></td>
+                                    <td class="px-4 py-3 text-sm text-cyan-700 font-medium">
+                                        <?= htmlspecialchars($row['nama_mapel']) ?>
+                                        <span class="ml-1 text-[10px] px-2 py-0.5 rounded-full font-bold <?= $is_diniyah_row ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600' ?>"><?= htmlspecialchars($row['kategori_mapel']) ?></span>
+                                    </td>
                                     <td class="px-4 py-3 text-sm text-gray-600">
                                         <div><?= htmlspecialchars($row['jenis_ujian']) ?></div>
                                         <div class="text-xs text-gray-500"><?= htmlspecialchars($row['semester']) ?> <?= htmlspecialchars($row['tahun_ajaran']) ?></div>
                                     </td>
                                     <td class="px-4 py-3 text-center font-extrabold text-lg <?= $warna_nilai ?>"><?= htmlspecialchars($row['nilai']) ?></td>
                                     <td class="px-4 py-3 text-center">
-                                        <?php if ($row['ustadz_id'] == $ustadz_id || $_SESSION['ustadz_role'] === 'super_admin'): ?>
+                                        <?php if ($boleh_edit_row): ?>
                                         <a href="?edit_id=<?= $row['id'] ?>" class="text-blue-500 hover:text-blue-700 mr-2" title="Edit"><i class="fas fa-edit"></i></a>
                                         <a href="?hapus_id=<?= $row['id'] ?>" onclick="return confirm('Hapus data nilai ini?')" class="text-red-500 hover:text-red-700" title="Hapus"><i class="fas fa-trash"></i></a>
                                         <?php else: ?>
