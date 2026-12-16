@@ -31,6 +31,16 @@ $conn->query("CREATE TABLE IF NOT EXISTS leger_nilai (
     KEY idx_mapel (mapel_id),
     KEY idx_filter (kelas, tahun_ajaran, semester, jenis_ujian)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+// Self-healing kolom yang mungkin belum ada pada tabel leger_nilai versi lama
+$cek_col_u = $conn->query("SHOW COLUMNS FROM leger_nilai LIKE 'ustadz_id'");
+if ($cek_col_u && $cek_col_u->num_rows === 0) {
+    $conn->query("ALTER TABLE leger_nilai ADD COLUMN ustadz_id INT NULL");
+}
+$cek_col_cb = $conn->query("SHOW COLUMNS FROM leger_nilai LIKE 'created_by'");
+if ($cek_col_cb && $cek_col_cb->num_rows === 0) {
+    $conn->query("ALTER TABLE leger_nilai ADD COLUMN created_by INT NULL");
+}
  
 // Dapatkan ID ustadz & role yang sedang login
 $ustadz_id = (int)($_SESSION['ustadz_id'] ?? 0);
@@ -72,45 +82,55 @@ if ($res_mapel) {
 // 3. Hapus Data
 if (isset($_GET['hapus_id'])) {
     $id = (int)$_GET['hapus_id'];
+    $res_chk = null;
     $stmt_chk = $conn->prepare("SELECT m.kategori_mapel FROM leger_nilai l JOIN master_mapel m ON l.mapel_id = m.id WHERE l.id = ?");
-    $stmt_chk->bind_param("i", $id);
-    $stmt_chk->execute();
-    $res_chk = $stmt_chk->get_result()->fetch_assoc();
-    $stmt_chk->close();
+    if ($stmt_chk) {
+        $stmt_chk->bind_param("i", $id);
+        $stmt_chk->execute();
+        $res_chk = $stmt_chk->get_result()->fetch_assoc();
+        $stmt_chk->close();
+    }
 
     if ($res_chk && $res_chk['kategori_mapel'] === 'Diniyah' && !$can_input_diniyah) {
         $pesan_error = "Akses Ditolak: Hanya pegawai dengan role Ustadz / Ustadzah yang dapat menghapus nilai Diniyah.";
     } else {
         if ($is_super_admin) {
             $stmt = $conn->prepare("DELETE FROM leger_nilai WHERE id = ?");
-            $stmt->bind_param("i", $id);
+            if ($stmt) $stmt->bind_param("i", $id);
         } else {
             $stmt = $conn->prepare("DELETE FROM leger_nilai WHERE id = ? AND ustadz_id = ?");
-            $stmt->bind_param("ii", $id, $ustadz_id);
+            if ($stmt) $stmt->bind_param("ii", $id, $ustadz_id);
         }
-        $stmt->execute();
-        $stmt->close();
-        header("Location: admin-pegawai-nilai.php");
-        exit;
+        if ($stmt) {
+            $stmt->execute();
+            $stmt->close();
+            header("Location: admin-pegawai-nilai.php");
+            exit;
+        } else {
+            $pesan_error = "Gagal menghapus data nilai: " . $conn->error;
+        }
     }
 }
 
 // 4. Simpan / Update Data
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $id = !empty($_POST['id']) ? (int)$_POST['id'] : 0;
-    $santri_id = (int)$_POST['santri_id'];
-    $mapel_id = (int)$_POST['mapel_id'];
-    $tahun_ajaran = trim($_POST['tahun_ajaran']);
-    $semester = trim($_POST['semester']);
-    $jenis_ujian = trim($_POST['jenis_ujian']);
-    $nilai = (int)$_POST['nilai'];
+    $santri_id = (int)($_POST['santri_id'] ?? 0);
+    $mapel_id = (int)($_POST['mapel_id'] ?? 0);
+    $tahun_ajaran = trim($_POST['tahun_ajaran'] ?? '');
+    $semester = trim($_POST['semester'] ?? '');
+    $jenis_ujian = trim($_POST['jenis_ujian'] ?? '');
+    $nilai = (int)($_POST['nilai'] ?? 0);
 
     // Validasi kategori mapel untuk pembatasan role Diniyah
+    $row_m = null;
     $stmt_m = $conn->prepare("SELECT kategori_mapel FROM master_mapel WHERE id = ?");
-    $stmt_m->bind_param("i", $mapel_id);
-    $stmt_m->execute();
-    $row_m = $stmt_m->get_result()->fetch_assoc();
-    $stmt_m->close();
+    if ($stmt_m) {
+        $stmt_m->bind_param("i", $mapel_id);
+        $stmt_m->execute();
+        $row_m = $stmt_m->get_result()->fetch_assoc();
+        $stmt_m->close();
+    }
 
     if (!$row_m) {
         $pesan_error = "Mata pelajaran tidak ditemukan.";
@@ -120,45 +140,69 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         // Ambil kelas santri dari database untuk konsistensi
         $kelas_santri = '';
         $stmt_k = $conn->prepare("SELECT kelas_sekarang FROM buku_induk_santri WHERE id = ?");
-        $stmt_k->bind_param("i", $santri_id);
-        $stmt_k->execute();
-        $res_k = $stmt_k->get_result()->fetch_assoc();
-        $stmt_k->close();
-        if ($res_k) $kelas_santri = $res_k['kelas_sekarang'] ?? '';
+        if ($stmt_k) {
+            $stmt_k->bind_param("i", $santri_id);
+            $stmt_k->execute();
+            $res_k = $stmt_k->get_result()->fetch_assoc();
+            $stmt_k->close();
+            if ($res_k) $kelas_santri = $res_k['kelas_sekarang'] ?? '';
+        }
 
         if ($id > 0) {
             // Update data
             if ($is_super_admin) {
                 $stmt = $conn->prepare("UPDATE leger_nilai SET santri_id=?, mapel_id=?, kelas=?, tahun_ajaran=?, semester=?, jenis_ujian=?, nilai=? WHERE id=?");
-                $stmt->bind_param("iissssii", $santri_id, $mapel_id, $kelas_santri, $tahun_ajaran, $semester, $jenis_ujian, $nilai, $id);
+                if ($stmt) $stmt->bind_param("iissssii", $santri_id, $mapel_id, $kelas_santri, $tahun_ajaran, $semester, $jenis_ujian, $nilai, $id);
             } else {
                 $stmt = $conn->prepare("UPDATE leger_nilai SET santri_id=?, mapel_id=?, kelas=?, tahun_ajaran=?, semester=?, jenis_ujian=?, nilai=? WHERE id=? AND ustadz_id=?");
-                $stmt->bind_param("iissssiii", $santri_id, $mapel_id, $kelas_santri, $tahun_ajaran, $semester, $jenis_ujian, $nilai, $id, $ustadz_id);
+                if ($stmt) $stmt->bind_param("iissssiii", $santri_id, $mapel_id, $kelas_santri, $tahun_ajaran, $semester, $jenis_ujian, $nilai, $id, $ustadz_id);
             }
-            $stmt->execute();
-            $stmt->close();
-            $pesan_sukses = "Data nilai berhasil diupdate!";
+            if ($stmt && $stmt->execute()) {
+                $stmt->close();
+                $pesan_sukses = "Data nilai berhasil diupdate!";
+            } else {
+                $err_msg = $stmt ? $stmt->error : $conn->error;
+                if ($stmt) $stmt->close();
+                $pesan_error = "Gagal mengupdate data nilai: " . $err_msg;
+            }
         } else {
             // Cek duplikat agar tidak ganda di Leger & Rapor
+            $dup = null;
             $stmt_dup = $conn->prepare("SELECT id FROM leger_nilai WHERE santri_id=? AND mapel_id=? AND tahun_ajaran=? AND semester=? AND jenis_ujian=? LIMIT 1");
-            $stmt_dup->bind_param("iisss", $santri_id, $mapel_id, $tahun_ajaran, $semester, $jenis_ujian);
-            $stmt_dup->execute();
-            $dup = $stmt_dup->get_result()->fetch_assoc();
-            $stmt_dup->close();
+            if ($stmt_dup) {
+                $stmt_dup->bind_param("iisss", $santri_id, $mapel_id, $tahun_ajaran, $semester, $jenis_ujian);
+                $stmt_dup->execute();
+                $dup = $stmt_dup->get_result()->fetch_assoc();
+                $stmt_dup->close();
+            }
 
             if ($dup) {
                 $dup_id = (int)$dup['id'];
                 $stmt = $conn->prepare("UPDATE leger_nilai SET kelas=?, nilai=?, ustadz_id=? WHERE id=?");
-                $stmt->bind_param("siii", $kelas_santri, $nilai, $ustadz_id, $dup_id);
-                $stmt->execute();
-                $stmt->close();
-                $pesan_sukses = "Data nilai yang sudah ada berhasil diperbarui (mencegah duplikasi)!";
+                if ($stmt) {
+                    $stmt->bind_param("siii", $kelas_santri, $nilai, $ustadz_id, $dup_id);
+                    if ($stmt->execute()) {
+                        $pesan_sukses = "Data nilai yang sudah ada berhasil diperbarui (mencegah duplikasi)!";
+                    } else {
+                        $pesan_error = "Gagal memperbarui data nilai: " . $stmt->error;
+                    }
+                    $stmt->close();
+                } else {
+                    $pesan_error = "Gagal menyiapkan query update nilai: " . $conn->error;
+                }
             } else {
                 $stmt = $conn->prepare("INSERT INTO leger_nilai (santri_id, mapel_id, kelas, tahun_ajaran, semester, jenis_ujian, nilai, ustadz_id, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
-                $stmt->bind_param("iissssiii", $santri_id, $mapel_id, $kelas_santri, $tahun_ajaran, $semester, $jenis_ujian, $nilai, $ustadz_id, $ustadz_id);
-                $stmt->execute();
-                $stmt->close();
-                $pesan_sukses = "Data nilai baru berhasil dimasukkan!";
+                if ($stmt) {
+                    $stmt->bind_param("iissssiii", $santri_id, $mapel_id, $kelas_santri, $tahun_ajaran, $semester, $jenis_ujian, $nilai, $ustadz_id, $ustadz_id);
+                    if ($stmt->execute()) {
+                        $pesan_sukses = "Data nilai baru berhasil dimasukkan!";
+                    } else {
+                        $pesan_error = "Gagal menyimpan data nilai: " . $stmt->error;
+                    }
+                    $stmt->close();
+                } else {
+                    $pesan_error = "Gagal menyiapkan query simpan nilai: " . $conn->error;
+                }
             }
         }
     }
@@ -171,15 +215,17 @@ if (isset($_GET['edit_id'])) {
     $id = (int)$_GET['edit_id'];
     if ($is_super_admin) {
         $stmt = $conn->prepare("SELECT l.*, m.kategori_mapel FROM leger_nilai l JOIN master_mapel m ON l.mapel_id = m.id WHERE l.id = ?");
-        $stmt->bind_param("i", $id);
+        if ($stmt) $stmt->bind_param("i", $id);
     } else {
         $stmt = $conn->prepare("SELECT l.*, m.kategori_mapel FROM leger_nilai l JOIN master_mapel m ON l.mapel_id = m.id WHERE l.id = ? AND l.ustadz_id = ?");
-        $stmt->bind_param("ii", $id, $ustadz_id);
+        if ($stmt) $stmt->bind_param("ii", $id, $ustadz_id);
     }
-    $stmt->execute();
-    $res = $stmt->get_result();
-    if ($res) $data_edit = $res->fetch_assoc();
-    $stmt->close();
+    if ($stmt) {
+        $stmt->execute();
+        $res = $stmt->get_result();
+        if ($res) $data_edit = $res->fetch_assoc();
+        $stmt->close();
+    }
 
     if ($data_edit) {
         if ($data_edit['kategori_mapel'] === 'Diniyah' && !$can_input_diniyah) {
