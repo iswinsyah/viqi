@@ -1,8 +1,8 @@
 <?php
 // Ambil info user dari session jika tersedia
-$y_nama = $_SESSION['nama_lengkap'] ?? ($_SESSION['yayasan_user'] ?? 'Pengurus Yayasan');
-$y_user = $_SESSION['username'] ?? 'yayasan';
-$y_role = $_SESSION['yayasan_role'] ?? ($_SESSION['role'] ?? 'Pengurus Yayasan');
+$y_nama = $_SESSION['nama_lengkap'] ?? ($_SESSION['app_user_nama'] ?? ($_SESSION['ustadz_nama'] ?? ($_SESSION['yayasan_user'] ?? 'Pengurus Yayasan')));
+$y_user = $_SESSION['username'] ?? ($_SESSION['app_username'] ?? 'yayasan');
+$y_role = $_SESSION['yayasan_role'] ?? ($_SESSION['app_user_roles'] ?? ($_SESSION['ustadz_role'] ?? ($_SESSION['role'] ?? 'Pengurus Yayasan')));
 $y_foto = $_SESSION['foto_profil'] ?? '';
 $curr_file = basename($_SERVER['PHP_SELF']);
 ?>

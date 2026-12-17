@@ -185,9 +185,11 @@ if (isset($_GET['toggle_status_id'])) {
         if ($new_status === 1) {
             $new_st_peg = ($cur['status_pegawai'] === 'Nonaktif' || empty($cur['status_pegawai'])) ? 'Pengabdian' : $cur['status_pegawai'];
             $conn->query("UPDATE akun_ustadz SET is_active = 1, status_pegawai = '$new_st_peg' WHERE id = $id");
+            @$conn->query("UPDATE app_users SET status_aktif = 1 WHERE ref_id = $id AND user_type = 'pegawai'");
             $msg = "Status akun <strong>" . htmlspecialchars($nama_ust) . "</strong> berhasil DI-AKTIFKAN (ON)!";
         } else {
             $conn->query("UPDATE akun_ustadz SET is_active = 0 WHERE id = $id");
+            @$conn->query("UPDATE app_users SET status_aktif = 0 WHERE ref_id = $id AND user_type = 'pegawai'");
             $msg = "Status akun <strong>" . htmlspecialchars($nama_ust) . "</strong> berhasil DI-NONAKTIFKAN (OFF). Data tetap aman tersimpan.";
         }
         
@@ -209,6 +211,7 @@ if (isset($_GET['toggle_status_id'])) {
 if (isset($_GET['hapus_id'])) {
     $id = (int)$_GET['hapus_id'];
     $conn->query("DELETE FROM akun_ustadz WHERE id = $id");
+    @$conn->query("DELETE FROM app_users WHERE ref_id = $id AND user_type = 'pegawai'");
     header("Location: asatidz.php?sukses=" . urlencode("Akun ustadz berhasil dihapus permanen!"));
     exit;
 }
@@ -216,6 +219,7 @@ if (isset($_GET['hapus_id'])) {
 if (isset($_GET['aktifkan_id'])) {
     $id = (int)$_GET['aktifkan_id'];
     $conn->query("UPDATE akun_ustadz SET is_active = 1, status_pegawai = 'Pengabdian' WHERE id = $id");
+    @$conn->query("UPDATE app_users SET status_aktif = 1 WHERE ref_id = $id AND user_type = 'pegawai'");
     header("Location: asatidz.php?sukses=" . urlencode("Akun berhasil diaktifkan kembali!"));
     exit;
 }
@@ -243,6 +247,16 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $pesan_sukses = "Akun ustadz baru berhasil ditambahkan!";
         }
         if ($conn->query($sql)) {
+            $target_id = ($id > 0) ? $id : (int)$conn->insert_id;
+            $sync_roles = $role;
+            if (strtolower(trim($status_pegawai)) === 'pengurus yayasan' && stripos($sync_roles, 'yayasan') === false) {
+                $sync_roles = trim($sync_roles . ',pengurus_yayasan', ',');
+            }
+            $sync_roles_esc = $conn->real_escape_string($sync_roles);
+            $sync_active = ($is_active === 1 && $status_pegawai !== 'Nonaktif') ? 1 : 0;
+            @$conn->query("INSERT INTO app_users (username, password, nama_lengkap, roles, user_type, ref_id, status_aktif) 
+                VALUES ('$username', '$password', '$nama', '$sync_roles_esc', 'pegawai', $target_id, $sync_active) 
+                ON DUPLICATE KEY UPDATE password = VALUES(password), nama_lengkap = VALUES(nama_lengkap), roles = VALUES(roles), ref_id = VALUES(ref_id), status_aktif = VALUES(status_aktif)");
             header("Location: asatidz.php?sukses=" . urlencode($pesan_sukses));
             exit;
         } else {

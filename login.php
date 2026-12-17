@@ -8,7 +8,9 @@ function getRedirectDestinationByRole($user_data) {
     $uname = strtolower(trim($user_data['username'] ?? ''));
     $user_type = strtolower(trim($user_data['user_type'] ?? ''));
     $roles_str = strtolower(trim($user_data['roles'] ?? ''));
-    $roles = array_map('trim', explode(',', $roles_str));
+    $roles = array_map(function($r) {
+        return str_replace([' ', "'", '/', '-'], ['_', '', '_', '_'], trim($r));
+    }, explode(',', $roles_str));
 
     // 1. PRIORITAS TERTINGGI: Super Admin & Pengurus Yayasan (Ketua / Bendahara / Sekretaris)
     // Akun Super Admin (seperti 'winsyah' atau 'viqi') punya multi-role ke semua ruang,
@@ -17,7 +19,8 @@ function getRedirectDestinationByRole($user_data) {
         || in_array('super_admin', $roles) 
         || in_array('ketua_yayasan', $roles) 
         || in_array('sekretaris_yayasan', $roles) 
-        || in_array('bendahara_yayasan', $roles);
+        || in_array('bendahara_yayasan', $roles)
+        || in_array('pengurus_yayasan', $roles);
 
     if ($is_yayasan) {
         return 'yayasan2/index.php';
@@ -87,6 +90,22 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             if ($password === $u_candidate['password'] || password_verify($password, $u_candidate['password'])) {
                 $login_success = true;
                 $user_data = $u_candidate;
+                // Sinkronkan role & nama terbaru dari akun_ustadz jika user pegawai pernah diupdate di Manajemen Pegawai
+                if (($user_data['user_type'] ?? '') === 'pegawai') {
+                    $res_sync = $conn->query("SELECT id, nama, role, status_pegawai, is_active FROM akun_ustadz WHERE username = '$username_esc' LIMIT 1");
+                    if ($res_sync && $res_sync->num_rows > 0) {
+                        $u_sync = $res_sync->fetch_assoc();
+                        $latest_roles = $u_sync['role'] ?? $user_data['roles'];
+                        if (strtolower(trim($u_sync['status_pegawai'] ?? '')) === 'pengurus yayasan' && stripos($latest_roles, 'yayasan') === false) {
+                            $latest_roles = trim($latest_roles . ',pengurus_yayasan', ',');
+                        }
+                        $latest_nama = !empty($u_sync['nama']) ? $u_sync['nama'] : $user_data['nama_lengkap'];
+                        $conn->query("UPDATE app_users SET roles = '" . $conn->real_escape_string($latest_roles) . "', nama_lengkap = '" . $conn->real_escape_string($latest_nama) . "', ref_id = " . (int)$u_sync['id'] . " WHERE id = " . (int)$user_data['id']);
+                        $user_data['roles'] = $latest_roles;
+                        $user_data['nama_lengkap'] = $latest_nama;
+                        $user_data['ref_id'] = (int)$u_sync['id'];
+                    }
+                }
             }
         }
 
@@ -98,9 +117,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 if ($password === $u['password'] || password_verify($password, $u['password'])) {
                     $login_success = true;
                     $u_role = $u['role'] ?? 'ustadz';
-                    $u_nama = $u['nama_lengkap'] ?? $username;
+                    if (strtolower(trim($u['status_pegawai'] ?? '')) === 'pengurus yayasan' && stripos($u_role, 'yayasan') === false) {
+                        $u_role = trim($u_role . ',pengurus_yayasan', ',');
+                    }
+                    $u_nama = $u['nama'] ?? ($u['nama_lengkap'] ?? $username);
                     $ref_id = (int)$u['id'];
-                    $conn->query("INSERT INTO app_users (username, password, nama_lengkap, roles, user_type, ref_id, status_aktif) VALUES ('$username_esc', '".$conn->real_escape_string($u['password'])."', '".$conn->real_escape_string($u_nama)."', '$u_role', 'pegawai', $ref_id, 1) ON DUPLICATE KEY UPDATE password = VALUES(password), roles = VALUES(roles)");
+                    $conn->query("INSERT INTO app_users (username, password, nama_lengkap, roles, user_type, ref_id, status_aktif) VALUES ('$username_esc', '".$conn->real_escape_string($u['password'])."', '".$conn->real_escape_string($u_nama)."', '".$conn->real_escape_string($u_role)."', 'pegawai', $ref_id, 1) ON DUPLICATE KEY UPDATE password = VALUES(password), nama_lengkap = VALUES(nama_lengkap), roles = VALUES(roles), ref_id = VALUES(ref_id), status_aktif = 1");
                     $res_re = $conn->query("SELECT * FROM app_users WHERE username = '$username_esc' LIMIT 1");
                     $user_data = $res_re ? $res_re->fetch_assoc() : null;
                 }
@@ -203,10 +225,15 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
         if ($login_success && $user_data) {
             $uname_chk = strtolower(trim($user_data['username'] ?? ''));
-            $roles_chk = array_map('trim', explode(',', strtolower(trim($user_data['roles'] ?? ''))));
+            $roles_chk = array_map(function($r) {
+                return str_replace([' ', "'", '/', '-'], ['_', '', '_', '_'], trim($r));
+            }, explode(',', strtolower(trim($user_data['roles'] ?? ''))));
             $is_super_or_yayasan = in_array($uname_chk, ['winsyah', 'viqi']) 
                 || in_array('super_admin', $roles_chk) 
-                || in_array('ketua_yayasan', $roles_chk);
+                || in_array('ketua_yayasan', $roles_chk)
+                || in_array('sekretaris_yayasan', $roles_chk)
+                || in_array('bendahara_yayasan', $roles_chk)
+                || in_array('pengurus_yayasan', $roles_chk);
 
             $is_santri = !$is_super_or_yayasan && (($user_data['user_type'] === 'santri') || in_array('santri', $roles_chk));
             $is_orangtua = !$is_super_or_yayasan && (($user_data['user_type'] === 'walisantri') || in_array('orangtua', $roles_chk) || in_array('walisantri', $roles_chk));

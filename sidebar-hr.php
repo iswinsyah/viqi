@@ -603,6 +603,20 @@ if (!in_array($active_view, ['beranda', 'kbm', 'asrama'])) {
 
     <!-- SIDEBAR NAVIGATION LINKS (4 MENU: BERANDA, KBM, ASRAMA, KELUAR) -->
     <nav class="flex-1 overflow-y-auto p-4 space-y-1.5 text-xs no-scrollbar">
+        <?php
+        $hr_norm_roles = array_map(function($r) {
+            return str_replace([' ', "'", '/', '-'], ['_', '', '_', '_'], strtolower(trim($r)));
+        }, $user_roles);
+        $hr_is_yayasan = $is_super_admin
+            || !empty($_SESSION['yayasan2_logged_in'])
+            || !empty(array_intersect(['super_admin', 'ketua_yayasan', 'sekretaris_yayasan', 'bendahara_yayasan', 'pengurus_yayasan'], $hr_norm_roles));
+        if ($hr_is_yayasan):
+        ?>
+        <a href="yayasan2/index.php" class="flex items-center gap-3 px-3.5 py-3 rounded-xl bg-teal-900/50 text-amber-200 hover:bg-teal-800/80 hover:text-white font-extrabold border border-teal-600/40 transition">
+            <i class="fas fa-landmark w-4 text-center text-sm"></i>
+            <span>Ruang Yayasan</span>
+        </a>
+        <?php endif; ?>
         <a href="admin-absensi-pegawai.php?view=beranda" class="flex items-center gap-3 px-3.5 py-3 rounded-xl <?= ($curr_file === 'admin-absensi-pegawai.php' && $active_view === 'beranda') ? 'bg-white text-[#0b8478] font-black shadow-md' : 'text-teal-100 hover:bg-teal-800/60 hover:text-white font-bold' ?> transition">
             <i class="fas fa-house w-4 text-center text-sm"></i>
             <span>Beranda</span>

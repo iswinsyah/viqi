@@ -3,7 +3,8 @@
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 
-session_start();
+require_once __DIR__ . '/../koneksi.php';
+require_once __DIR__ . '/../auth-unified.php';
 
 if (isset($_SESSION['yayasan2_logged_in']) && $_SESSION['yayasan2_logged_in'] === true) {
     header("Location: index.php");
@@ -13,14 +14,91 @@ if (isset($_SESSION['yayasan2_logged_in']) && $_SESSION['yayasan2_logged_in'] ==
 $error = '';
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $username = $_POST['username'] ?? '';
-    $password = $_POST['password'] ?? '';
+    $username = trim($_POST['username'] ?? '');
+    $password = trim($_POST['password'] ?? '');
 
     if ($username === 'lduai' && $password === '1924') {
         $_SESSION['yayasan2_logged_in'] = true;
+        $_SESSION['nama_lengkap'] = 'Pengurus Yayasan';
+        $_SESSION['username'] = 'lduai';
+        $_SESSION['yayasan_role'] = 'Pengurus Yayasan';
         header("Location: index.php");
         exit;
-    } else {
+    }
+
+    if (!empty($username) && !empty($password) && isset($conn) && $conn) {
+        $username_esc = $conn->real_escape_string($username);
+        $login_valid = false;
+        $user_data = null;
+        $status_pegawai = '';
+
+        // 1. Cek di akun_ustadz terlebih dahulu agar role & status_pegawai terbaru selalu terbaca
+        $res_u = $conn->query("SELECT * FROM akun_ustadz WHERE username = '$username_esc' LIMIT 1");
+        if ($res_u && $res_u->num_rows > 0) {
+            $u = $res_u->fetch_assoc();
+            $is_nonaktif = (isset($u['is_active']) && (int)$u['is_active'] === 0) || (($u['status_pegawai'] ?? '') === 'Nonaktif');
+            if ($is_nonaktif) {
+                $error = 'Akun Anda saat ini nonaktif. Silakan hubungi Ketua Yayasan.';
+            } elseif ($password === $u['password'] || password_verify($password, $u['password'])) {
+                $login_valid = true;
+                $status_pegawai = $u['status_pegawai'] ?? '';
+                $u_role = $u['role'] ?? 'ustadz';
+                $u_nama = $u['nama'] ?? ($u['nama_lengkap'] ?? $username);
+                $ref_id = (int)$u['id'];
+                $conn->query("INSERT INTO app_users (username, password, nama_lengkap, roles, user_type, ref_id, status_aktif) VALUES ('$username_esc', '" . $conn->real_escape_string($u['password']) . "', '" . $conn->real_escape_string($u_nama) . "', '" . $conn->real_escape_string($u_role) . "', 'pegawai', $ref_id, 1) ON DUPLICATE KEY UPDATE password = VALUES(password), nama_lengkap = VALUES(nama_lengkap), roles = VALUES(roles), ref_id = VALUES(ref_id), status_aktif = 1");
+                $res_app = $conn->query("SELECT * FROM app_users WHERE username = '$username_esc' LIMIT 1");
+                $user_data = $res_app ? $res_app->fetch_assoc() : [
+                    'id' => $ref_id,
+                    'ref_id' => $ref_id,
+                    'username' => $u['username'],
+                    'nama_lengkap' => $u_nama,
+                    'roles' => $u_role,
+                    'user_type' => 'pegawai',
+                    'status_aktif' => 1
+                ];
+            }
+        }
+
+        // 2. Jika tidak ditemukan di akun_ustadz, cek di app_users (misal winsyah / viqi)
+        if (!$login_valid && empty($error)) {
+            $res_app = $conn->query("SELECT * FROM app_users WHERE username = '$username_esc' AND status_aktif = 1 LIMIT 1");
+            if ($res_app && $res_app->num_rows > 0) {
+                $cand = $res_app->fetch_assoc();
+                if ($password === $cand['password'] || password_verify($password, $cand['password'])) {
+                    $login_valid = true;
+                    $user_data = $cand;
+                }
+            }
+        }
+
+        if ($login_valid && $user_data) {
+            $uname_low = strtolower(trim($user_data['username'] ?? ''));
+            $raw_roles = array_filter(array_map('trim', explode(',', strtolower($user_data['roles'] ?? ''))));
+            $norm_roles = array_map(function($r) {
+                return str_replace([' ', "'", '/', '-'], ['_', '', '_', '_'], $r);
+            }, $raw_roles);
+
+            $allowed_yayasan_roles = ['super_admin', 'ketua_yayasan', 'sekretaris_yayasan', 'bendahara_yayasan', 'pengurus_yayasan'];
+            $has_yayasan_access = in_array($uname_low, ['winsyah', 'viqi'])
+                || !empty(array_intersect($allowed_yayasan_roles, $norm_roles))
+                || strtolower(trim($status_pegawai)) === 'pengurus yayasan';
+
+            if ($has_yayasan_access) {
+                $_SESSION['yayasan2_logged_in'] = true;
+                $_SESSION['nama_lengkap'] = $user_data['nama_lengkap'] ?? $username;
+                $_SESSION['username'] = $user_data['username'] ?? $username;
+                $_SESSION['yayasan_role'] = $user_data['roles'] ?? ($status_pegawai ?: 'Pengurus Yayasan');
+                $_SESSION['active_role_views'] = ['all'];
+                syncLegacySessions($user_data);
+                header("Location: index.php");
+                exit;
+            } else {
+                $error = 'Akun Anda tidak memiliki akses ke Ruang Yayasan (khusus Pengurus Yayasan).';
+            }
+        } elseif (empty($error)) {
+            $error = 'Username atau Password salah!';
+        }
+    } elseif (empty($error)) {
         $error = 'Username atau Password salah!';
     }
 }

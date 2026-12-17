@@ -56,7 +56,11 @@ $inact_cls = 'text-teal-100 hover:bg-teal-800/60 hover:text-white font-bold';
     <!-- SIDEBAR NAVIGATION LINKS -->
     <div class="flex-1 overflow-y-auto p-4 space-y-1 text-xs no-scrollbar">
         <nav class="space-y-1">
-            <?php if (isset($_SESSION['yayasan2_logged_in']) || isset($_SESSION['yayasan_logged_in']) || (isset($_SESSION['app_user_role']) && in_array($_SESSION['app_user_role'], ['super_admin', 'ketua_yayasan']))): ?>
+            <?php
+            $sw_roles_str = strtolower($_SESSION['app_user_roles'] ?? ($_SESSION['ustadz_role'] ?? ($_SESSION['app_user_role'] ?? '')));
+            $sw_roles = array_map(function($r) { return str_replace([' ', "'", '/', '-'], ['_', '', '_', '_'], trim($r)); }, explode(',', $sw_roles_str));
+            $sw_is_yayasan = isset($_SESSION['yayasan2_logged_in']) || isset($_SESSION['yayasan_logged_in']) || !empty(array_intersect(['super_admin', 'ketua_yayasan', 'sekretaris_yayasan', 'bendahara_yayasan', 'pengurus_yayasan'], $sw_roles));
+            if ($sw_is_yayasan): ?>
                 <a href="yayasan2/index.php" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-teal-100 hover:bg-teal-800/60 hover:text-white font-bold transition">
                     <i class="fas fa-landmark w-4 text-center"></i>
                     <span>Ruang Yayasan</span>
