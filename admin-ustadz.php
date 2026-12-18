@@ -315,14 +315,19 @@ if ($view === 'dashboard_asrama') {
     }
 
     $matched_peraturan = [];
+    $normalized_user_roles = array_map('trim', $user_roles);
     foreach ($all_peraturan as $row) {
         $jabatan_lower = strtolower($row['jabatan']);
         $match = false;
-        if (in_array('super_admin', $user_roles, true)) {
+        if (
+            in_array('super_admin', $normalized_user_roles, true) ||
+            str_contains($jabatan_lower, 'semua pegawai') ||
+            str_contains($jabatan_lower, 'seluruh pegawai') ||
+            str_contains($jabatan_lower, 'anti-fake gps')
+        ) {
             $match = true;
         } else {
-            foreach ($user_roles as $role) {
-                $role = trim($role);
+            foreach ($normalized_user_roles as $role) {
                 if ($role === '')
                     continue;
                 $keywords = $role_keywords[$role] ?? [$role];
