@@ -286,10 +286,47 @@ if ($view === 'dashboard_asrama') {
     $conn->query("CREATE TABLE IF NOT EXISTS peraturan_pegawai (
         id INT AUTO_INCREMENT PRIMARY KEY,
         jabatan VARCHAR(255) UNIQUE NOT NULL,
+        nomor_dokumen VARCHAR(80) NULL,
+        tanggal_berlaku DATE NULL,
+        versi INT NOT NULL DEFAULT 1,
         konten TEXT,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     )");
+    foreach ([
+        'nomor_dokumen' => "ALTER TABLE peraturan_pegawai ADD COLUMN nomor_dokumen VARCHAR(80) NULL AFTER jabatan",
+        'tanggal_berlaku' => "ALTER TABLE peraturan_pegawai ADD COLUMN tanggal_berlaku DATE NULL AFTER nomor_dokumen",
+        'versi' => "ALTER TABLE peraturan_pegawai ADD COLUMN versi INT NOT NULL DEFAULT 1 AFTER tanggal_berlaku"
+    ] as $cn => $asql) {
+        $chk_c = $conn->query("SHOW COLUMNS FROM peraturan_pegawai LIKE '$cn'");
+        if ($chk_c && $chk_c->num_rows === 0) {
+            @$conn->query($asql);
+        }
+    }
+    $conn->query("CREATE TABLE IF NOT EXISTS peraturan_pegawai_persetujuan (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        peraturan_id INT NOT NULL,
+        ustadz_id INT NOT NULL,
+        versi INT NOT NULL DEFAULT 1,
+        disetujui_pada TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        ip_address VARCHAR(45) NULL,
+        user_agent VARCHAR(255) NULL,
+        UNIQUE KEY uniq_ack (peraturan_id, ustadz_id, versi),
+        KEY idx_ustadz (ustadz_id)
+    )");
+
+    // Handle persetujuan digital pegawai
+    $pesan_sukses_peraturan = '';
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['setujui_peraturan']) && $ustadz_id > 0 && $ustadz_id !== 9999) {
+        $ack_pid = (int)($_POST['peraturan_id'] ?? 0);
+        $ack_ver = max(1, (int)($_POST['versi'] ?? 1));
+        if ($ack_pid > 0) {
+            $ip_addr = $conn->real_escape_string($_SERVER['REMOTE_ADDR'] ?? '');
+            $ua_str = $conn->real_escape_string(substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 250));
+            $conn->query("INSERT IGNORE INTO peraturan_pegawai_persetujuan (peraturan_id, ustadz_id, versi, ip_address, user_agent) VALUES ($ack_pid, $ustadz_id, $ack_ver, '$ip_addr', '$ua_str')");
+            $pesan_sukses_peraturan = 'Terima kasih! Persetujuan Anda terhadap peraturan (v' . $ack_ver . ') telah tercatat.';
+        }
+    }
 
     $user_roles = isset($_SESSION['ustadz_role']) ? explode(',', $_SESSION['ustadz_role']) : [];
     $role_keywords = [
@@ -341,6 +378,16 @@ if ($view === 'dashboard_asrama') {
         }
         if ($match) {
             $matched_peraturan[] = $row;
+        }
+    }
+
+    $user_acks = [];
+    if ($ustadz_id > 0 && $ustadz_id !== 9999) {
+        $res_ack = $conn->query("SELECT peraturan_id, versi, disetujui_pada FROM peraturan_pegawai_persetujuan WHERE ustadz_id = $ustadz_id");
+        if ($res_ack) {
+            while ($ra = $res_ack->fetch_assoc()) {
+                $user_acks[(int)$ra['peraturan_id'] . '_' . (int)$ra['versi']] = $ra['disetujui_pada'];
+            }
         }
     }
 
@@ -1040,22 +1087,65 @@ if ($view === 'dashboard_asrama') {
                         <?php endif; ?>
                     </div>
                 </div>
+                <?php if (!empty($pesan_sukses_peraturan)): ?>
+                    <div class="bg-emerald-100 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-xl mb-6 flex items-center gap-2 text-sm font-semibold">
+                        <i class="fas fa-check-circle text-lg"></i>
+                        <span><?= htmlspecialchars($pesan_sukses_peraturan) ?></span>
+                    </div>
+                <?php endif; ?>
                 <?php if (count($matched_peraturan) > 0): ?>
                     <div class="grid grid-cols-1 gap-6">
-                        <?php foreach ($matched_peraturan as $rule): ?>
+                        <?php foreach ($matched_peraturan as $rule):
+                            $r_id = (int)$rule['id'];
+                            $r_ver = (int)($rule['versi'] ?? 1);
+                            $ack_key = $r_id . '_' . $r_ver;
+                            $ack_time = $user_acks[$ack_key] ?? null;
+                        ?>
                             <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
                                 <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-4">
                                     <div>
-                                        <h2 class="text-xl font-bold text-gray-900"><?= htmlspecialchars($rule['jabatan']) ?></h2>
-                                        <p class="text-xs text-gray-500 mt-1">Terakhir diperbarui
-                                            <?= date('d M Y H:i', strtotime($rule['updated_at'])) ?></p>
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <h2 class="text-xl font-bold text-gray-900"><?= htmlspecialchars($rule['jabatan']) ?></h2>
+                                            <span class="inline-flex items-center rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 px-2.5 py-0.5 text-xs font-bold">v<?= $r_ver ?></span>
+                                        </div>
+                                        <div class="flex flex-wrap gap-3 text-xs text-gray-500 mt-1">
+                                            <?php if (!empty($rule['nomor_dokumen'])): ?>
+                                                <span class="font-mono bg-gray-100 px-2 py-0.5 rounded"><?= htmlspecialchars($rule['nomor_dokumen']) ?></span>
+                                            <?php endif; ?>
+                                            <?php if (!empty($rule['tanggal_berlaku'])): ?>
+                                                <span>Berlaku: <?= date('d M Y', strtotime($rule['tanggal_berlaku'])) ?></span>
+                                            <?php endif; ?>
+                                            <span>Terakhir diperbarui: <?= date('d M Y H:i', strtotime($rule['updated_at'])) ?></span>
+                                        </div>
                                     </div>
-                                    <span
-                                        class="inline-flex items-center rounded-full bg-cyan-100 text-cyan-800 px-3 py-1 text-xs font-semibold">Read-only</span>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <?php if ($ack_time): ?>
+                                            <span class="inline-flex items-center rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 px-3 py-1 text-xs font-bold">
+                                                <i class="fas fa-check-double mr-1.5"></i> Disetujui (<?= date('d M Y H:i', strtotime($ack_time)) ?>)
+                                            </span>
+                                        <?php elseif ($ustadz_id > 0 && $ustadz_id !== 9999): ?>
+                                            <span class="inline-flex items-center rounded-full bg-amber-100 text-amber-800 px-3 py-1 text-xs font-semibold">
+                                                <i class="fas fa-exclamation-circle mr-1"></i> Belum Disetujui
+                                            </span>
+                                        <?php endif; ?>
+                                    </div>
                                 </div>
                                 <div class="markdown-body peraturan-view">
                                     <div class="hidden peraturan-md"><?= htmlspecialchars($rule['konten']) ?></div>
                                 </div>
+                                <?php if (!$ack_time && $ustadz_id > 0 && $ustadz_id !== 9999): ?>
+                                    <form method="POST" action="admin-ustadz.php?view=peraturan_role" class="mt-6 pt-4 border-t border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-emerald-50/60 p-4 rounded-xl border border-emerald-200/70">
+                                        <div class="text-xs text-emerald-900">
+                                            <strong>Konfirmasi Kepatuhan:</strong> Dengan menekan tombol di samping, Anda menyatakan telah membaca, memahami, dan menyetujui peraturan ini (Versi <?= $r_ver ?>).
+                                        </div>
+                                        <input type="hidden" name="setujui_peraturan" value="1">
+                                        <input type="hidden" name="peraturan_id" value="<?= $r_id ?>">
+                                        <input type="hidden" name="versi" value="<?= $r_ver ?>">
+                                        <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs shadow-sm transition flex-shrink-0">
+                                            <i class="fas fa-check-circle mr-1.5"></i> Saya Telah Membaca &amp; Menyetujui
+                                        </button>
+                                    </form>
+                                <?php endif; ?>
                             </div>
                         <?php endforeach; ?>
                     </div>

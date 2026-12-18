@@ -61,6 +61,38 @@ if ($res_past_rejections) {
     }
 }
 
+// Ambil batas SP dari pengaturan_kebijakan_pegawai
+$conn->query("CREATE TABLE IF NOT EXISTS pengaturan_kebijakan_pegawai (
+    id INT PRIMARY KEY DEFAULT 1,
+    kuota_cuti_tahunan INT NOT NULL DEFAULT 12,
+    batas_alpa_sp1 INT NOT NULL DEFAULT 3,
+    batas_alpa_sp2 INT NOT NULL DEFAULT 6,
+    batas_alpa_sp3 INT NOT NULL DEFAULT 9,
+    jam_masuk_standar TIME NOT NULL DEFAULT '07:00:00',
+    jam_pulang_standar TIME NOT NULL DEFAULT '13:00:00',
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+)");
+$batas_alpa_sp1 = 3;
+$res_sp_cfg = $conn->query("SELECT batas_alpa_sp1 FROM pengaturan_kebijakan_pegawai WHERE id = 1 LIMIT 1");
+if ($res_sp_cfg && $res_sp_cfg->num_rows > 0) {
+    $batas_alpa_sp1 = max(1, (int)$res_sp_cfg->fetch_assoc()['batas_alpa_sp1']);
+}
+
+// Handler terbit SP manual (SP-1 / SP-2 / SP-3 untuk pelanggaran tata tertib umum)
+$sp_manual_msg = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['terbitkan_sp_manual'])) {
+    $sp_uid = (int)($_POST['sp_ustadz_id'] ?? 0);
+    $sp_jenis = in_array($_POST['sp_jenis'] ?? '', ['SP-1', 'SP-2', 'SP-3'], true) ? $_POST['sp_jenis'] : 'SP-1';
+    $sp_alasan = trim($_POST['sp_alasan'] ?? '');
+    $sp_sem = $conn->real_escape_string($_POST['sp_semester'] ?? '');
+    if ($sp_uid > 0 && $sp_alasan !== '' && $sp_sem !== '') {
+        $alasan_esc = $conn->real_escape_string($sp_alasan);
+        $conn->query("INSERT INTO surat_peringatan_pegawai (ustadz_id, jenis_sp, alasan, jumlah_alpa, semester, tanggal_terbit, status)
+                      VALUES ($sp_uid, '$sp_jenis', '$alasan_esc', 0, '$sp_sem', CURRENT_DATE(), 'Aktif')");
+        $sp_manual_msg = "$sp_jenis berhasil diterbitkan.";
+    }
+}
+
 // Filter Bulan & Tahun
 $selected_month = isset($_GET['bulan']) ? (int) $_GET['bulan'] : (int) date('m');
 $selected_year = isset($_GET['tahun']) ? (int) $_GET['tahun'] : (int) date('Y');
@@ -261,8 +293,8 @@ if ($res_pegawai_data) {
                                     AND (status_kehadiran = 'Alpa' OR keterangan LIKE '%Alpa%' OR keterangan LIKE '%Tanpa Keterangan%')");
         $alpa_semester = $q_alpa_sem ? (int) ($q_alpa_sem->fetch_assoc()['total_alpa'] ?? 0) : 0;
 
-        // Auto check & terbitkan SP-1 jika alpa semester >= 3
-        if ($alpa_semester >= 3) {
+        // Auto check & terbitkan SP-1 jika alpa semester >= batas kebijakan
+        if ($alpa_semester >= $batas_alpa_sp1) {
             $q_check_sp = $conn->query("SELECT * FROM surat_peringatan_pegawai WHERE ustadz_id = $p_id AND semester = '$semester_str' AND jenis_sp = 'SP-1' LIMIT 1");
             if ($q_check_sp && $q_check_sp->num_rows == 0) {
                 $alasan_msg = "Terdeteksi tidak masuk kerja tanpa izin (Alpa) sebanyak $alpa_semester hari dalam semester $semester_str";
@@ -533,17 +565,27 @@ $tot_sp1_aktif = count($sp1_list_all);
                                 Monitoring Penerbitan Surat Peringatan (SP-1)
                                 <span
                                     class="bg-rose-500/30 text-rose-300 text-[10px] px-2 py-0.5 rounded border border-rose-500/30">Aturan:
-                                    3 Hari Alpa / Semester</span>
+                                    <?= $batas_alpa_sp1 ?> Hari Alpa / Semester</span>
                             </h3>
-                            <p class="text-[11px] text-slate-300">Daftar pegawai yang telah diterbitkan SP-1 otomatis
-                                karena akumulasi 3 hari Alpa tanpa izin di Semester <?= $semester_str ?></p>
+                            <p class="text-[11px] text-slate-300">Daftar pegawai yang diterbitkan SP-1 otomatis (<?= $batas_alpa_sp1 ?> hari Alpa) maupun SP-1/2/3 manual di Semester <?= $semester_str ?></p>
                         </div>
                     </div>
-                    <span
-                        class="text-xs bg-rose-500/20 text-rose-300 font-semibold px-3 py-1 rounded-full border border-rose-500/30">
-                        <?= count($sp1_list_all) ?> Terbit SP-1
-                    </span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="document.getElementById('modal-sp-manual').classList.remove('hidden')"
+                            class="text-xs bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-3 py-1.5 rounded-lg transition shadow-sm">
+                            <i class="fas fa-plus-circle mr-1"></i> Terbitkan SP Manual
+                        </button>
+                        <span
+                            class="text-xs bg-rose-500/20 text-rose-300 font-semibold px-3 py-1 rounded-full border border-rose-500/30">
+                            <?= count($sp1_list_all) ?> Terbit SP
+                        </span>
+                    </div>
                 </div>
+                <?php if (!empty($sp_manual_msg)): ?>
+                    <div class="bg-emerald-50 border-b border-emerald-200 text-emerald-800 px-5 py-2.5 text-xs font-bold flex items-center gap-2">
+                        <i class="fas fa-check-circle"></i> <?= htmlspecialchars($sp_manual_msg) ?>
+                    </div>
+                <?php endif; ?>
 
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-xs">
@@ -749,7 +791,7 @@ $tot_sp1_aktif = count($sp1_list_all);
                                         class="block text-[9px] font-mono font-bold text-rose-600">Cut Off 27-26</span>
                                 </th>
                                 <th class="px-3 py-3 text-center bg-rose-50 text-rose-900">Alpa Semester<span
-                                        class="block text-[9px] font-mono font-bold text-rose-700">Batas SP-1: 3</span>
+                                        class="block text-[9px] font-mono font-bold text-rose-700">Batas SP-1: <?= $batas_alpa_sp1 ?></span>
                                 </th>
                                 <th class="px-3 py-3 text-center">Status SP-1</th>
                             </tr>
@@ -840,6 +882,45 @@ $tot_sp1_aktif = count($sp1_list_all);
             </div>
 
         </main>
+    </div>
+
+    <!-- MODAL TERBITKAN SP MANUAL -->
+    <div id="modal-sp-manual" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+                <h3 class="font-bold text-sm"><i class="fas fa-exclamation-triangle text-amber-400 mr-2"></i>Terbitkan Surat Peringatan (Manual)</h3>
+                <button type="button" onclick="document.getElementById('modal-sp-manual').classList.add('hidden')" class="text-slate-300 hover:text-white"><i class="fas fa-times"></i></button>
+            </div>
+            <form method="POST" class="p-5 space-y-4 text-xs">
+                <input type="hidden" name="terbitkan_sp_manual" value="1">
+                <input type="hidden" name="sp_semester" value="<?= htmlspecialchars($semester_str) ?>">
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Pilih Pegawai</label>
+                    <select name="sp_ustadz_id" required class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
+                        <option value="">-- Pilih Pegawai --</option>
+                        <?php foreach ($staf_list as $st): ?>
+                            <option value="<?= (int)$st['id'] ?>"><?= htmlspecialchars($st['nama']) ?> (<?= htmlspecialchars($st['role'] ?: '-') ?>)</option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Jenis Surat Peringatan</label>
+                    <select name="sp_jenis" required class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
+                        <option value="SP-1">SP-1 (Peringatan Pertama)</option>
+                        <option value="SP-2">SP-2 (Peringatan Kedua)</option>
+                        <option value="SP-3">SP-3 (Peringatan Ketiga / Terakhir)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Alasan / Pelanggaran Peraturan</label>
+                    <textarea name="sp_alasan" rows="3" required class="w-full px-3 py-2 border border-slate-300 rounded-lg" placeholder="Tuliskan pelanggaran tata tertib/SOP secara jelas..."></textarea>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="document.getElementById('modal-sp-manual').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-100 text-slate-700 font-bold">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold">Terbitkan SP</button>
+                </div>
+            </form>
+        </div>
     </div>
 
     <script>

@@ -5,11 +5,66 @@ require_once __DIR__ . '/../koneksi.php';
 // 1. Buat Tabel Otomatis jika belum ada
 $conn->query("CREATE TABLE IF NOT EXISTS peraturan_pegawai (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    jabatan VARCHAR(100) UNIQUE NOT NULL,
+    jabatan VARCHAR(255) UNIQUE NOT NULL,
+    nomor_dokumen VARCHAR(80) NULL,
+    tanggal_berlaku DATE NULL,
+    versi INT NOT NULL DEFAULT 1,
     konten TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 )");
+
+// Self-healing kolom baru pada peraturan_pegawai
+$cols_peraturan = [
+    'nomor_dokumen' => "ALTER TABLE peraturan_pegawai ADD COLUMN nomor_dokumen VARCHAR(80) NULL AFTER jabatan",
+    'tanggal_berlaku' => "ALTER TABLE peraturan_pegawai ADD COLUMN tanggal_berlaku DATE NULL AFTER nomor_dokumen",
+    'versi' => "ALTER TABLE peraturan_pegawai ADD COLUMN versi INT NOT NULL DEFAULT 1 AFTER tanggal_berlaku"
+];
+foreach ($cols_peraturan as $col_name => $alter_sql) {
+    $chk_col = $conn->query("SHOW COLUMNS FROM peraturan_pegawai LIKE '$col_name'");
+    if ($chk_col && $chk_col->num_rows === 0) {
+        @$conn->query($alter_sql);
+    }
+}
+
+// Tabel riwayat versi peraturan
+$conn->query("CREATE TABLE IF NOT EXISTS peraturan_pegawai_riwayat (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    peraturan_id INT NOT NULL,
+    jabatan VARCHAR(255) NOT NULL,
+    nomor_dokumen VARCHAR(80) NULL,
+    tanggal_berlaku DATE NULL,
+    versi INT NOT NULL DEFAULT 1,
+    konten TEXT,
+    archived_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_peraturan_id (peraturan_id)
+)");
+
+// Tabel persetujuan digital (read receipt) pegawai
+$conn->query("CREATE TABLE IF NOT EXISTS peraturan_pegawai_persetujuan (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    peraturan_id INT NOT NULL,
+    ustadz_id INT NOT NULL,
+    versi INT NOT NULL DEFAULT 1,
+    disetujui_pada TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    ip_address VARCHAR(45) NULL,
+    user_agent VARCHAR(255) NULL,
+    UNIQUE KEY uniq_ack (peraturan_id, ustadz_id, versi),
+    KEY idx_ustadz (ustadz_id)
+)");
+
+// Tabel parameter kebijakan kepegawaian (Cuti, SP, Jam Kerja)
+$conn->query("CREATE TABLE IF NOT EXISTS pengaturan_kebijakan_pegawai (
+    id INT PRIMARY KEY DEFAULT 1,
+    kuota_cuti_tahunan INT NOT NULL DEFAULT 12,
+    batas_alpa_sp1 INT NOT NULL DEFAULT 3,
+    batas_alpa_sp2 INT NOT NULL DEFAULT 6,
+    batas_alpa_sp3 INT NOT NULL DEFAULT 9,
+    jam_masuk_standar TIME NOT NULL DEFAULT '07:00:00',
+    jam_pulang_standar TIME NOT NULL DEFAULT '13:00:00',
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+)");
+$conn->query("INSERT IGNORE INTO pengaturan_kebijakan_pegawai (id, kuota_cuti_tahunan, batas_alpa_sp1, batas_alpa_sp2, batas_alpa_sp3) VALUES (1, 12, 3, 6, 9)");
 
 // Self-healing: Pastikan Aturan Anti-Fake GPS & Integritas Kehadiran terdaftar
 // Self-healing: Pastikan Aturan Anti-Fake GPS & Integritas Kehadiran terdaftar dan selalu terbarui
@@ -29,18 +84,69 @@ $rule_anti_fake = "<h3>KEBIJAKAN KETAT INTEGRITAS KEHADIRAN & LARANGAN MANIPULAS
 $esc_rule = $conn->real_escape_string($rule_anti_fake);
 $conn->query("INSERT INTO peraturan_pegawai (jabatan, konten) VALUES ('Semua Pegawai & Asatidz (Kebijakan Anti-Fake GPS & Disiplin Lokasi)', '$esc_rule') ON DUPLICATE KEY UPDATE konten = VALUES(konten)");
 
-// 2. Proses Simpan ke Database
+// 2. Proses Simpan ke Database (Dengan Versioning & Arsip Riwayat)
 if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['simpan_peraturan'])) {
-    $jabatan = $conn->real_escape_string($_POST['jabatan']);
-    $konten = $conn->real_escape_string($_POST['konten']);
-    
-    $sql = "INSERT INTO peraturan_pegawai (jabatan, konten) VALUES ('$jabatan', '$konten')
-            ON DUPLICATE KEY UPDATE konten = VALUES(konten)";
-            
-    if ($conn->query($sql) === TRUE) {
-        $pesan_sukses = "SOP & Peraturan untuk jabatan <b>$jabatan</b> berhasil disahkan dan disimpan!";
+    $jabatan_raw = trim($_POST['jabatan'] ?? '');
+    $jabatan = $conn->real_escape_string($jabatan_raw);
+    $konten = $conn->real_escape_string($_POST['konten'] ?? '');
+    $nomor_dokumen_raw = trim($_POST['nomor_dokumen'] ?? '');
+    $nomor_dokumen = $nomor_dokumen_raw !== '' ? "'" . $conn->real_escape_string($nomor_dokumen_raw) . "'" : "NULL";
+    $tanggal_berlaku_raw = trim($_POST['tanggal_berlaku'] ?? '');
+    $tanggal_berlaku = $tanggal_berlaku_raw !== '' ? "'" . $conn->real_escape_string($tanggal_berlaku_raw) . "'" : "'" . date('Y-m-d') . "'";
+
+    // Cek apakah peraturan untuk jabatan ini sudah ada
+    $res_exist = $conn->query("SELECT id, jabatan, nomor_dokumen, tanggal_berlaku, versi, konten FROM peraturan_pegawai WHERE jabatan = '$jabatan' LIMIT 1");
+    if ($res_exist && $res_exist->num_rows > 0) {
+        $old = $res_exist->fetch_assoc();
+        $old_id = (int)$old['id'];
+        $old_versi = (int)($old['versi'] ?? 1);
+        $new_versi = $old_versi + 1;
+
+        // Arsipkan versi lama ke tabel riwayat
+        $old_jab = $conn->real_escape_string($old['jabatan']);
+        $old_no = !empty($old['nomor_dokumen']) ? "'" . $conn->real_escape_string($old['nomor_dokumen']) . "'" : "NULL";
+        $old_tgl = !empty($old['tanggal_berlaku']) ? "'" . $conn->real_escape_string($old['tanggal_berlaku']) . "'" : "NULL";
+        $old_konten = $conn->real_escape_string($old['konten'] ?? '');
+        $conn->query("INSERT INTO peraturan_pegawai_riwayat (peraturan_id, jabatan, nomor_dokumen, tanggal_berlaku, versi, konten) VALUES ($old_id, '$old_jab', $old_no, $old_tgl, $old_versi, '$old_konten')");
+
+        $sql = "UPDATE peraturan_pegawai SET nomor_dokumen = $nomor_dokumen, tanggal_berlaku = $tanggal_berlaku, versi = $new_versi, konten = '$konten' WHERE id = $old_id";
+        if ($conn->query($sql) === TRUE) {
+            $pesan_sukses = "SOP & Peraturan untuk jabatan <b>" . htmlspecialchars($jabatan_raw) . "</b> diperbarui ke <b>Versi $new_versi</b> (versi sebelumnya diarsipkan & pegawai akan diminta menyetujui ulang).";
+        } else {
+            $pesan_error = "Gagal menyimpan peraturan: " . $conn->error;
+        }
     } else {
-        $pesan_error = "Gagal menyimpan peraturan: " . $conn->error;
+        $sql = "INSERT INTO peraturan_pegawai (jabatan, nomor_dokumen, tanggal_berlaku, versi, konten) VALUES ('$jabatan', $nomor_dokumen, $tanggal_berlaku, 1, '$konten')";
+        if ($conn->query($sql) === TRUE) {
+            $pesan_sukses = "SOP & Peraturan untuk jabatan <b>" . htmlspecialchars($jabatan_raw) . "</b> (Versi 1) berhasil disahkan dan disimpan!";
+        } else {
+            $pesan_error = "Gagal menyimpan peraturan: " . $conn->error;
+        }
+    }
+}
+
+// 2b. Proses Simpan Parameter Kebijakan (Cuti & SP)
+if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['simpan_kebijakan'])) {
+    $kuota_cuti = max(0, (int)($_POST['kuota_cuti_tahunan'] ?? 12));
+    $batas_sp1 = max(1, (int)($_POST['batas_alpa_sp1'] ?? 3));
+    $batas_sp2 = max($batas_sp1 + 1, (int)($_POST['batas_alpa_sp2'] ?? 6));
+    $batas_sp3 = max($batas_sp2 + 1, (int)($_POST['batas_alpa_sp3'] ?? 9));
+    $jam_masuk = $conn->real_escape_string($_POST['jam_masuk_standar'] ?? '07:00:00');
+    $jam_pulang = $conn->real_escape_string($_POST['jam_pulang_standar'] ?? '13:00:00');
+
+    $sql_keb = "INSERT INTO pengaturan_kebijakan_pegawai (id, kuota_cuti_tahunan, batas_alpa_sp1, batas_alpa_sp2, batas_alpa_sp3, jam_masuk_standar, jam_pulang_standar)
+                VALUES (1, $kuota_cuti, $batas_sp1, $batas_sp2, $batas_sp3, '$jam_masuk', '$jam_pulang')
+                ON DUPLICATE KEY UPDATE
+                    kuota_cuti_tahunan = VALUES(kuota_cuti_tahunan),
+                    batas_alpa_sp1 = VALUES(batas_alpa_sp1),
+                    batas_alpa_sp2 = VALUES(batas_alpa_sp2),
+                    batas_alpa_sp3 = VALUES(batas_alpa_sp3),
+                    jam_masuk_standar = VALUES(jam_masuk_standar),
+                    jam_pulang_standar = VALUES(jam_pulang_standar)";
+    if ($conn->query($sql_keb) === TRUE) {
+        $pesan_sukses = "Parameter kebijakan kepegawaian (Kuota Cuti, Batas SP, & Jam Kerja Standar) berhasil diperbarui!";
+    } else {
+        $pesan_error = "Gagal menyimpan parameter kebijakan: " . $conn->error;
     }
 }
 
@@ -55,14 +161,65 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['hapus_peraturan'])) {
     }
 }
 
+// Ambil parameter kebijakan
+$res_keb = $conn->query("SELECT * FROM pengaturan_kebijakan_pegawai WHERE id = 1 LIMIT 1");
+$kebijakan = ($res_keb && $res_keb->num_rows > 0) ? $res_keb->fetch_assoc() : [
+    'kuota_cuti_tahunan' => 12,
+    'batas_alpa_sp1' => 3,
+    'batas_alpa_sp2' => 6,
+    'batas_alpa_sp3' => 9,
+    'jam_masuk_standar' => '07:00:00',
+    'jam_pulang_standar' => '13:00:00'
+];
+
+// Ambil daftar pegawai aktif untuk rekap persetujuan
+$pegawai_aktif = [];
+$res_peg = $conn->query("SELECT id, nama, role FROM akun_ustadz WHERE (is_active = 1 OR is_active IS NULL) AND COALESCE(status_pegawai, '') != 'Nonaktif' ORDER BY nama ASC");
+if ($res_peg) {
+    while ($rp = $res_peg->fetch_assoc()) {
+        $pegawai_aktif[] = $rp;
+    }
+}
+$total_pegawai_aktif = count($pegawai_aktif);
+
 // Ambil data peraturan yang sudah ada untuk dropdown & list
 $saved_rules = [];
+$saved_meta = [];
 $all_peraturan = [];
-$res = $conn->query("SELECT id, jabatan, konten, updated_at FROM peraturan_pegawai ORDER BY jabatan ASC");
+$history_by_peraturan = [];
+$acks_by_peraturan = [];
+
+$res = $conn->query("SELECT id, jabatan, nomor_dokumen, tanggal_berlaku, versi, konten, updated_at FROM peraturan_pegawai ORDER BY jabatan ASC");
 if ($res) {
     while($row = $res->fetch_assoc()) {
+        $pid = (int)$row['id'];
+        $pver = (int)($row['versi'] ?? 1);
         $saved_rules[$row['jabatan']] = $row['konten'];
+        $saved_meta[$row['jabatan']] = [
+            'id' => $pid,
+            'nomor_dokumen' => $row['nomor_dokumen'] ?? '',
+            'tanggal_berlaku' => $row['tanggal_berlaku'] ?? '',
+            'versi' => $pver
+        ];
         $all_peraturan[] = $row;
+
+        // Ambil riwayat versi
+        $history_by_peraturan[$pid] = [];
+        $res_h = $conn->query("SELECT id, nomor_dokumen, tanggal_berlaku, versi, konten, archived_at FROM peraturan_pegawai_riwayat WHERE peraturan_id = $pid ORDER BY versi DESC");
+        if ($res_h) {
+            while ($rh = $res_h->fetch_assoc()) {
+                $history_by_peraturan[$pid][] = $rh;
+            }
+        }
+
+        // Ambil persetujuan versi aktif
+        $acks_by_peraturan[$pid] = [];
+        $res_a = $conn->query("SELECT p.ustadz_id, p.disetujui_pada, u.nama, u.role FROM peraturan_pegawai_persetujuan p JOIN akun_ustadz u ON p.ustadz_id = u.id WHERE p.peraturan_id = $pid AND p.versi = $pver ORDER BY p.disetujui_pada DESC");
+        if ($res_a) {
+            while ($ra = $res_a->fetch_assoc()) {
+                $acks_by_peraturan[$pid][(int)$ra['ustadz_id']] = $ra;
+            }
+        }
     }
 }
 
@@ -126,9 +283,10 @@ $active_menu = 'admin_peraturan';
                 <div class="bg-rose-100 text-rose-800 px-4 py-3 rounded-lg mb-6 shadow-sm border border-rose-200 flex items-center"><i class="fas fa-exclamation-triangle mr-2 text-xl"></i> <div><?= $pesan_error ?></div></div>
             <?php endif; ?>
             <!-- TAB NAVIGASI -->
-            <div class="mb-6 flex gap-2 border-b border-gray-300">
+            <div class="mb-6 flex flex-wrap gap-2 border-b border-gray-300">
                 <button data-tab="tab-generate" onclick="switchTab('tab-generate', event)" class="tab-btn active px-6 py-3 border-b-2 border-blue-800 text-blue-800 font-bold focus:outline-none"><i class="fas fa-wand-magic-sparkles mr-2"></i> Generate</button>
                 <button data-tab="tab-daftar" onclick="switchTab('tab-daftar', event)" class="tab-btn px-6 py-3 border-b-2 border-transparent text-gray-600 hover:text-gray-900 font-bold focus:outline-none"><i class="fas fa-list mr-2"></i> Daftar Tersimpan (<?= count($all_peraturan) ?>)</button>
+                <button data-tab="tab-kebijakan" onclick="switchTab('tab-kebijakan', event)" class="tab-btn px-6 py-3 border-b-2 border-transparent text-gray-600 hover:text-gray-900 font-bold focus:outline-none"><i class="fas fa-sliders-h mr-2"></i> Parameter Cuti & SP</button>
             </div>
 
             <!-- TAB: GENERATE -->
@@ -136,7 +294,7 @@ $active_menu = 'admin_peraturan';
                 <div class="grid grid-cols-1 xl:grid-cols-[1fr_1.4fr] gap-6">
                     <div class="space-y-6">
                         <!-- KOTAK KENDALI GENERATOR -->
-                        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 space-y-4">
                             <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
                                 <div class="md:col-span-2">
                                     <label class="block text-sm font-bold text-gray-700 mb-2">Pilih Jabatan / Peran</label>
@@ -158,6 +316,16 @@ $active_menu = 'admin_peraturan';
                                     </button>
                                 </div>
                             </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-gray-100">
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-600 mb-1">Nomor Dokumen / SK (Opsional)</label>
+                                    <input type="text" id="nomor_dokumen_input" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500" placeholder="Contoh: SOP/HRD/2026/001">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-600 mb-1">Tanggal Berlaku</label>
+                                    <input type="date" id="tanggal_berlaku_input" value="<?= date('Y-m-d') ?>" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500">
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -175,6 +343,8 @@ $active_menu = 'admin_peraturan';
                                     <form action="" method="POST" class="inline">
                                         <input type="hidden" name="simpan_peraturan" value="1">
                                         <input type="hidden" name="jabatan" id="form_jabatan_input">
+                                        <input type="hidden" name="nomor_dokumen" id="form_nomor_dokumen_input">
+                                        <input type="hidden" name="tanggal_berlaku" id="form_tanggal_berlaku_input">
                                         <textarea name="konten" id="form_konten_input" class="hidden"></textarea>
                                         <button type="submit" id="btn-save" disabled onclick="return sinkronisasiForm()" class="bg-emerald-600 text-white hover:bg-emerald-700 px-4 py-2 rounded-lg text-sm font-bold transition shadow-md"><i class="fas fa-save mr-1"></i> Save (Sahkan)</button>
                                     </form>
@@ -223,20 +393,52 @@ $active_menu = 'admin_peraturan';
 
                 <?php if (count($all_peraturan) > 0): ?>
                     <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-                        <?php foreach ($all_peraturan as $p): ?>
-                            <div class="group relative overflow-hidden rounded-3xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg">
-                                <div class="mb-4">
-                                    <h4 class="font-semibold text-gray-900 text-lg mb-1"><?= htmlspecialchars($p['jabatan']) ?></h4>
-                                    <p class="text-xs text-gray-500">Terakhir diperbarui: <?= date('d-m-Y H:i', strtotime($p['updated_at'])) ?></p>
+                        <?php foreach ($all_peraturan as $p):
+                            $pid = (int)$p['id'];
+                            $pver = (int)($p['versi'] ?? 1);
+                            $ack_count = count($acks_by_peraturan[$pid] ?? []);
+                            $hist_count = count($history_by_peraturan[$pid] ?? []);
+                        ?>
+                            <div class="group relative overflow-hidden rounded-3xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg flex flex-col justify-between">
+                                <div>
+                                    <div class="flex items-start justify-between gap-2 mb-2">
+                                        <h4 class="font-semibold text-gray-900 text-lg leading-snug"><?= htmlspecialchars($p['jabatan']) ?></h4>
+                                        <span class="inline-flex items-center rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 px-2.5 py-0.5 text-xs font-bold flex-shrink-0">v<?= $pver ?></span>
+                                    </div>
+                                    <div class="flex flex-wrap gap-2 text-[11px] text-gray-500 mb-3">
+                                        <?php if (!empty($p['nomor_dokumen'])): ?>
+                                            <span class="bg-gray-100 px-2 py-0.5 rounded font-mono"><?= htmlspecialchars($p['nomor_dokumen']) ?></span>
+                                        <?php endif; ?>
+                                        <?php if (!empty($p['tanggal_berlaku'])): ?>
+                                            <span><i class="fas fa-calendar-check mr-1"></i>Berlaku: <?= date('d-m-Y', strtotime($p['tanggal_berlaku'])) ?></span>
+                                        <?php endif; ?>
+                                        <span><i class="fas fa-clock mr-1"></i>Update: <?= date('d-m-Y H:i', strtotime($p['updated_at'])) ?></span>
+                                    </div>
+                                    <div class="mb-3 flex flex-wrap items-center gap-2">
+                                        <span class="inline-flex items-center rounded-full <?= $ack_count > 0 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200' ?> border px-2.5 py-0.5 text-xs font-semibold">
+                                            <i class="fas fa-user-check mr-1"></i> <?= $ack_count ?> / <?= $total_pegawai_aktif ?> Pegawai Setuju (v<?= $pver ?>)
+                                        </span>
+                                        <?php if ($hist_count > 0): ?>
+                                            <span class="inline-flex items-center rounded-full bg-slate-100 text-slate-700 px-2.5 py-0.5 text-xs font-semibold">
+                                                <i class="fas fa-history mr-1"></i> <?= $hist_count ?> Riwayat
+                                            </span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <p class="text-sm text-gray-600 leading-7 mb-5 max-h-[100px] overflow-hidden"><?= htmlspecialchars(substr(strip_tags($p['konten']), 0, 160)) ?>...</p>
                                 </div>
-                                <p class="text-sm text-gray-600 leading-7 mb-5 max-h-[120px] overflow-hidden"><?= htmlspecialchars(substr(strip_tags($p['konten']), 0, 180)) ?>...</p>
-                                <div class="flex flex-col gap-3 sm:flex-row">
-                                    <button onclick="loadPeraturan('<?= addslashes($p['jabatan']) ?>')" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded-lg text-sm transition"> <i class="fas fa-eye mr-2"></i> Lihat</button>
-                                    <form method="POST" class="w-full" onsubmit="return confirm('Yakin hapus peraturan ini?');">
-                                        <input type="hidden" name="hapus_peraturan" value="1">
-                                        <input type="hidden" name="jabatan" value="<?= htmlspecialchars($p['jabatan']) ?>">
-                                        <button type="submit" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2 rounded-lg text-sm transition"><i class="fas fa-trash mr-2"></i> Hapus</button>
-                                    </form>
+                                <div class="space-y-2">
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <button type="button" onclick="bukaModalPersetujuan(<?= $pid ?>)" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold py-2 px-3 rounded-lg text-xs transition"><i class="fas fa-users-cog mr-1"></i> Rekap Setuju</button>
+                                        <button type="button" onclick="bukaModalRiwayat(<?= $pid ?>)" class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold py-2 px-3 rounded-lg text-xs transition"><i class="fas fa-history mr-1"></i> Riwayat (<?= $hist_count ?>)</button>
+                                    </div>
+                                    <div class="flex flex-col gap-2 sm:flex-row">
+                                        <button onclick="loadPeraturan('<?= addslashes($p['jabatan']) ?>')" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded-lg text-sm transition"> <i class="fas fa-eye mr-2"></i> Lihat / Edit</button>
+                                        <form method="POST" class="w-full" onsubmit="return confirm('Yakin hapus peraturan ini?');">
+                                            <input type="hidden" name="hapus_peraturan" value="1">
+                                            <input type="hidden" name="jabatan" value="<?= htmlspecialchars($p['jabatan']) ?>">
+                                            <button type="submit" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2 rounded-lg text-sm transition"><i class="fas fa-trash mr-2"></i> Hapus</button>
+                                        </form>
+                                    </div>
                                 </div>
                             </div>
                         <?php endforeach; ?>
@@ -249,7 +451,73 @@ $active_menu = 'admin_peraturan';
                     </div>
                 <?php endif; ?>
             </div><!-- end tab-daftar -->
+
+            <!-- TAB: PARAMETER KEBIJAKAN (CUTI & SP) -->
+            <div id="tab-kebijakan" class="tab-content hidden">
+                <div class="max-w-3xl bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+                    <h3 class="text-xl font-bold text-gray-800 mb-1"><i class="fas fa-sliders-h text-blue-800 mr-2"></i> Parameter Kebijakan Kepegawaian</h3>
+                    <p class="text-sm text-gray-500 mb-6">Angka di bawah ini terhubung langsung ke perhitungan sisa cuti pegawai dan ambang batas SP otomatis pada AI Agent HRD.</p>
+                    <form method="POST" class="space-y-5">
+                        <input type="hidden" name="simpan_kebijakan" value="1">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                            <div>
+                                <label class="block text-sm font-bold text-gray-700 mb-1">Kuota Cuti Tahunan (Hari / Tahun)</label>
+                                <input type="number" name="kuota_cuti_tahunan" min="0" max="60" value="<?= (int)$kebijakan['kuota_cuti_tahunan'] ?>" class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500">
+                                <p class="text-xs text-gray-400 mt-1">Default: 12 hari per tahun.</p>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-bold text-gray-700 mb-1">Batas Alpa Terbit SP-1 (Hari / Semester)</label>
+                                <input type="number" name="batas_alpa_sp1" min="1" max="30" value="<?= (int)$kebijakan['batas_alpa_sp1'] ?>" class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500">
+                                <p class="text-xs text-gray-400 mt-1">Dipakai oleh AI Agent HRD untuk auto-SP-1.</p>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-bold text-gray-700 mb-1">Batas Alpa SP-2 (Hari / Semester)</label>
+                                <input type="number" name="batas_alpa_sp2" min="2" max="60" value="<?= (int)$kebijakan['batas_alpa_sp2'] ?>" class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-bold text-gray-700 mb-1">Batas Alpa SP-3 (Hari / Semester)</label>
+                                <input type="number" name="batas_alpa_sp3" min="3" max="90" value="<?= (int)$kebijakan['batas_alpa_sp3'] ?>" class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-bold text-gray-700 mb-1">Jam Masuk Standar</label>
+                                <input type="time" name="jam_masuk_standar" value="<?= htmlspecialchars(substr($kebijakan['jam_masuk_standar'], 0, 5)) ?>" class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-bold text-gray-700 mb-1">Jam Pulang Standar</label>
+                                <input type="time" name="jam_pulang_standar" value="<?= htmlspecialchars(substr($kebijakan['jam_pulang_standar'], 0, 5)) ?>" class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                        </div>
+                        <div class="pt-4 border-t border-gray-100 text-right">
+                            <button type="submit" class="bg-blue-800 hover:bg-blue-900 text-white font-bold px-6 py-2.5 rounded-lg shadow transition">
+                                <i class="fas fa-save mr-2"></i> Simpan Parameter Kebijakan
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div><!-- end tab-kebijakan -->
         </main>
+    </div>
+
+    <!-- MODAL REKAP PERSETUJUAN PEGAWAI -->
+    <div id="modal-persetujuan" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
+                <h3 class="font-bold text-gray-800" id="modal-persetujuan-title">Rekap Persetujuan Pegawai</h3>
+                <button type="button" onclick="document.getElementById('modal-persetujuan').classList.add('hidden')" class="text-gray-400 hover:text-gray-700"><i class="fas fa-times text-lg"></i></button>
+            </div>
+            <div class="p-6 overflow-y-auto flex-1 space-y-4" id="modal-persetujuan-body"></div>
+        </div>
+    </div>
+
+    <!-- MODAL RIWAYAT VERSI -->
+    <div id="modal-riwayat" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
+                <h3 class="font-bold text-gray-800" id="modal-riwayat-title">Riwayat Versi Peraturan</h3>
+                <button type="button" onclick="document.getElementById('modal-riwayat').classList.add('hidden')" class="text-gray-400 hover:text-gray-700"><i class="fas fa-times text-lg"></i></button>
+            </div>
+            <div class="p-6 overflow-y-auto flex-1 space-y-4" id="modal-riwayat-body"></div>
+        </div>
     </div>
 
     <script>
@@ -258,6 +526,10 @@ $active_menu = 'admin_peraturan';
         
         // Menampung data dari database jika mau melihat yang sudah ada
         const savedRules = <?= json_encode($saved_rules) ?>;
+        const savedMeta = <?= json_encode($saved_meta) ?>;
+        const historyByPeraturan = <?= json_encode($history_by_peraturan) ?>;
+        const acksByPeraturan = <?= json_encode($acks_by_peraturan) ?>;
+        const pegawaiAktif = <?= json_encode($pegawai_aktif) ?>;
         let currentMarkdown = '';
         
         // Auto-load jika jabatan dipilih dan sudah ada di database
@@ -265,8 +537,87 @@ $active_menu = 'admin_peraturan';
             const jabatan = this.value;
             if (savedRules[jabatan]) {
                 tampilkanHasil(savedRules[jabatan]);
+                const meta = savedMeta[jabatan] || {};
+                document.getElementById('nomor_dokumen_input').value = meta.nomor_dokumen || '';
+                document.getElementById('tanggal_berlaku_input').value = meta.tanggal_berlaku || '<?= date('Y-m-d') ?>';
             }
         });
+
+        function escapeHtml(str) {
+            return String(str ?? '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+        }
+
+        function bukaModalPersetujuan(pid) {
+            const acks = acksByPeraturan[pid] || {};
+            const sudah = [];
+            const belum = [];
+            pegawaiAktif.forEach(p => {
+                if (acks[p.id]) {
+                    sudah.push({ ...p, disetujui_pada: acks[p.id].disetujui_pada });
+                } else {
+                    belum.push(p);
+                }
+            });
+            let html = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">`;
+            html += `<div class="border border-emerald-200 bg-emerald-50/50 rounded-xl p-4">
+                <h4 class="font-bold text-emerald-800 text-sm mb-2"><i class="fas fa-check-circle mr-1"></i> Sudah Setuju (${sudah.length})</h4>
+                <ul class="space-y-1.5 text-xs max-h-72 overflow-y-auto">`;
+            if (sudah.length === 0) html += `<li class="text-gray-400 italic">Belum ada pegawai yang menyetujui.</li>`;
+            sudah.forEach(s => {
+                html += `<li class="bg-white p-2 rounded border border-emerald-100 flex justify-between items-center">
+                    <div><div class="font-bold text-gray-800">${escapeHtml(s.nama)}</div><div class="text-[10px] text-gray-500">${escapeHtml(s.role || '')}</div></div>
+                    <span class="text-[10px] text-emerald-700 font-mono">${escapeHtml(s.disetujui_pada)}</span>
+                </li>`;
+            });
+            html += `</ul></div>`;
+
+            html += `<div class="border border-amber-200 bg-amber-50/50 rounded-xl p-4">
+                <h4 class="font-bold text-amber-800 text-sm mb-2"><i class="fas fa-clock mr-1"></i> Belum Setuju (${belum.length})</h4>
+                <ul class="space-y-1.5 text-xs max-h-72 overflow-y-auto">`;
+            if (belum.length === 0) html += `<li class="text-emerald-700 font-semibold">Semua pegawai aktif sudah menyetujui!</li>`;
+            belum.forEach(b => {
+                html += `<li class="bg-white p-2 rounded border border-amber-100">
+                    <div class="font-bold text-gray-800">${escapeHtml(b.nama)}</div>
+                    <div class="text-[10px] text-gray-500">${escapeHtml(b.role || '')}</div>
+                </li>`;
+            });
+            html += `</ul></div></div>`;
+            document.getElementById('modal-persetujuan-body').innerHTML = html;
+            document.getElementById('modal-persetujuan').classList.remove('hidden');
+        }
+
+        function bukaModalRiwayat(pid) {
+            const list = historyByPeraturan[pid] || [];
+            let html = '';
+            if (list.length === 0) {
+                html = `<div class="text-center py-8 text-gray-400"><i class="fas fa-history text-4xl mb-2 opacity-40"></i><p class="text-sm">Belum ada riwayat revisi untuk peraturan ini (masih Versi 1).</p></div>`;
+            } else {
+                list.forEach((h, idx) => {
+                    html += `<div class="border border-gray-200 rounded-xl p-4 bg-gray-50 space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <span class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-xs font-bold">Versi ${h.versi}</span>
+                                ${h.nomor_dokumen ? `<span class="text-xs font-mono text-gray-600">${escapeHtml(h.nomor_dokumen)}</span>` : ''}
+                                <span class="text-xs text-gray-500">Diarsipkan: ${escapeHtml(h.archived_at)}</span>
+                            </div>
+                            <button type="button" onclick="pulihkanRiwayat(${pid}, ${idx})" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg">Pulihkan ke Editor</button>
+                        </div>
+                        <div class="bg-white border border-gray-200 rounded-lg p-3 max-h-48 overflow-y-auto text-xs markdown-body">${marked.parse(h.konten || '')}</div>
+                    </div>`;
+                });
+            }
+            document.getElementById('modal-riwayat-body').innerHTML = html;
+            document.getElementById('modal-riwayat').classList.remove('hidden');
+        }
+
+        function pulihkanRiwayat(pid, idx) {
+            const h = (historyByPeraturan[pid] || [])[idx];
+            if (!h) return;
+            document.getElementById('modal-riwayat').classList.add('hidden');
+            switchTab('tab-generate');
+            tampilkanHasil(h.konten || '');
+            showToast('Konten Versi ' + h.versi + ' dimuat ke editor. Klik Save (Sahkan) untuk menyimpan.');
+        }
 
         function generateAI() {
             const jabatan = document.getElementById('jabatan_input').value.trim();
@@ -484,6 +835,8 @@ $active_menu = 'admin_peraturan';
 
         function sinkronisasiForm() {
             document.getElementById('form_jabatan_input').value = document.getElementById('jabatan_input').value;
+            document.getElementById('form_nomor_dokumen_input').value = document.getElementById('nomor_dokumen_input').value;
+            document.getElementById('form_tanggal_berlaku_input').value = document.getElementById('tanggal_berlaku_input').value;
             document.getElementById('form_konten_input').value = document.getElementById('edit-mode').value;
             return true;
         }

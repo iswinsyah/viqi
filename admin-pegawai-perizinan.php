@@ -76,6 +76,44 @@ function kirim_notifikasi_wa($target, $pesan) {
     return WaNotificationService::send($target, $pesan, $conn);
 }
 
+// Ambil Kuota Cuti Tahunan dari pengaturan_kebijakan_pegawai
+$conn->query("CREATE TABLE IF NOT EXISTS pengaturan_kebijakan_pegawai (
+    id INT PRIMARY KEY DEFAULT 1,
+    kuota_cuti_tahunan INT NOT NULL DEFAULT 12,
+    batas_alpa_sp1 INT NOT NULL DEFAULT 3,
+    batas_alpa_sp2 INT NOT NULL DEFAULT 6,
+    batas_alpa_sp3 INT NOT NULL DEFAULT 9,
+    jam_masuk_standar TIME NOT NULL DEFAULT '07:00:00',
+    jam_pulang_standar TIME NOT NULL DEFAULT '13:00:00',
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+)");
+$kuota_cuti_tahunan = 12;
+$res_kc = $conn->query("SELECT kuota_cuti_tahunan FROM pengaturan_kebijakan_pegawai WHERE id = 1 LIMIT 1");
+if ($res_kc && $res_kc->num_rows > 0) {
+    $kuota_cuti_tahunan = (int)$res_kc->fetch_assoc()['kuota_cuti_tahunan'];
+}
+$tahun_ini = (int)date('Y');
+$cuti_terpakai = 0;
+if ($ustadz_id_aktif > 0 && $ustadz_id_aktif !== 9999) {
+    $res_ct = $conn->query("SELECT status, tanggal_mulai, tanggal_selesai, tanggal_disetujui_mulai, tanggal_disetujui_selesai
+                            FROM kepegawaian_perizinan
+                            WHERE ustadz_id = $ustadz_id_aktif
+                              AND kategori = 'Cuti'
+                              AND status IN ('Disetujui', 'Disetujui Sebagian')
+                              AND YEAR(tanggal_mulai) = $tahun_ini");
+    if ($res_ct) {
+        while ($rct = $res_ct->fetch_assoc()) {
+            $m = ($rct['status'] === 'Disetujui Sebagian' && !empty($rct['tanggal_disetujui_mulai'])) ? $rct['tanggal_disetujui_mulai'] : $rct['tanggal_mulai'];
+            $s = ($rct['status'] === 'Disetujui Sebagian' && !empty($rct['tanggal_disetujui_selesai'])) ? $rct['tanggal_disetujui_selesai'] : $rct['tanggal_selesai'];
+            $d1 = new DateTime(date('Y-m-d', strtotime($m)));
+            $d2 = new DateTime(date('Y-m-d', strtotime($s)));
+            $diff = $d1->diff($d2)->days + 1;
+            $cuti_terpakai += max(1, $diff);
+        }
+    }
+}
+$sisa_cuti = max(0, $kuota_cuti_tahunan - $cuti_terpakai);
+
 $pesan_sukses = "";
 $pesan_error = "";
 
@@ -426,9 +464,24 @@ $active_menu = 'perizinan_pegawai';
                 </div>
             <?php endif; ?>
 
-            <div class="mb-6">
-                <h1 class="text-2xl font-bold text-gray-900 flex items-center"><i class="fas fa-calendar-check text-cyan-600 mr-2"></i>Pengajuan Izin / Cuti</h1>
-                <p class="text-sm text-gray-500 mt-1">Mengelola cuti, sakit, dan izin pegawai dengan sinkronisasi langsung ke sistem absensi.</p>
+            <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-900 flex items-center"><i class="fas fa-calendar-check text-cyan-600 mr-2"></i>Pengajuan Izin / Cuti</h1>
+                    <p class="text-sm text-gray-500 mt-1">Mengelola cuti, sakit, dan izin pegawai dengan sinkronisasi langsung ke sistem absensi.</p>
+                </div>
+                <?php if ($ustadz_id_aktif > 0 && $ustadz_id_aktif !== 9999): ?>
+                <div class="bg-white border border-cyan-200 rounded-xl px-4 py-2.5 shadow-sm flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-lg bg-cyan-50 text-cyan-700 flex items-center justify-center font-bold">
+                        <i class="fas fa-umbrella-beach"></i>
+                    </div>
+                    <div>
+                        <div class="text-[11px] font-semibold text-gray-500 uppercase tracking-wide">Sisa Kuota Cuti <?= $tahun_ini ?></div>
+                        <div class="text-sm font-extrabold <?= $sisa_cuti > 0 ? 'text-cyan-700' : 'text-rose-600' ?>">
+                            <?= $sisa_cuti ?> / <?= $kuota_cuti_tahunan ?> Hari <span class="text-[11px] font-normal text-gray-400">(Terpakai: <?= $cuti_terpakai ?>)</span>
+                        </div>
+                    </div>
+                </div>
+                <?php endif; ?>
             </div>
 
             <?php if ($is_admin): ?>
