@@ -50,24 +50,9 @@ if (!$is_authorized) {
 }
 
 $message = '';
-
-// Self-healing tabel Kontrol Real-Time Musyrif
-$conn->query("CREATE TABLE IF NOT EXISTS kontrol_ibadah_musyrif (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    tanggal DATE NOT NULL,
-    santri_id INT NOT NULL,
-    musyrif_id INT NOT NULL,
-    tahajud_witir ENUM('Ya','Tidak','Sakit') DEFAULT 'Ya',
-    subuh_tepat ENUM('Masjid','Telat','Tidak','Sakit') DEFAULT 'Masjid',
-    anti_tidur_pagi ENUM('Aktif','Tidur Lagi','Sakit') DEFAULT 'Aktif',
-    catatan VARCHAR(255) NULL,
-    gps_lat VARCHAR(30) NULL,
-    gps_lng VARCHAR(30) NULL,
-    waktu_input DATETIME NOT NULL,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    UNIQUE KEY uniq_kontrol (tanggal, santri_id),
-    KEY idx_tanggal (tanggal)
-)");
+require_once __DIR__ . '/includes/helpers/ibadah_reconcile.php';
+ensure_kontrol_ibadah_musyrif_table($conn);
+$auto_approved_cnt = reconcile_ibadah_with_musyrif($conn);
 
 $active_tab = isset($_GET['tab']) && $_GET['tab'] === 'kontrol_realtime' ? 'kontrol_realtime' : 'validasi';
 $kontrol_tanggal = isset($_GET['tanggal']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['tanggal']) ? $_GET['tanggal'] : date('Y-m-d');
@@ -113,8 +98,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $saved_cnt++;
                 }
             }
+            $reconciled_now = reconcile_ibadah_with_musyrif($conn);
             $gps_info = ($gps_lat !== '' && $gps_lng !== '') ? " (GPS: $gps_lat, $gps_lng)" : '';
-            $message = '<div class="bg-emerald-50 border-l-4 border-emerald-500 text-emerald-800 p-4 rounded-r-xl shadow-sm mb-6 flex items-center justify-between"><div><i class="fas fa-check-circle mr-2 text-emerald-500"></i>Kontrol real-time <b>' . $saved_cnt . ' santri</b> berhasil disimpan pada <b>' . date('H:i:s') . '</b>' . htmlspecialchars($gps_info) . '.</div><button onclick="this.parentElement.remove()"><i class="fas fa-times"></i></button></div>';
+            $auto_info = $reconciled_now > 0 ? " • <b>$reconciled_now</b> laporan santri yang cocok otomatis Disetujui." : '';
+            $message = '<div class="bg-emerald-50 border-l-4 border-emerald-500 text-emerald-800 p-4 rounded-r-xl shadow-sm mb-6 flex items-center justify-between"><div><i class="fas fa-check-circle mr-2 text-emerald-500"></i>Kontrol real-time <b>' . $saved_cnt . ' santri</b> berhasil disimpan pada <b>' . date('H:i:s') . '</b>' . htmlspecialchars($gps_info) . $auto_info . '</div><button onclick="this.parentElement.remove()"><i class="fas fa-times"></i></button></div>';
         }
         elseif ($action === 'single') {
             $id = (int)$_POST['ibadah_id'];

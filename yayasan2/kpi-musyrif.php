@@ -176,44 +176,11 @@ if ($staf) {
     $total_santri_binaan = count($santri_ids);
     $santri_list_str = !empty($santri_ids) ? implode(',', $santri_ids) : '0';
 
-    // 1. Validasi Ibadah (Bobot: 15%)
-    if ($total_santri_binaan > 0) {
-        $res_ib = $conn->query("
-            SELECT COUNT(*) as total, 
-                   SUM(CASE WHEN status_validasi IN ('Disetujui', 'Ditolak') THEN 1 ELSE 0 END) as divalidasi
-            FROM ibadah_harian_santri
-            WHERE santri_id IN ($santri_list_str) 
-              AND (tanggal BETWEEN '$start_date' AND '$end_date' OR (MONTH(tanggal) = $selected_month AND YEAR(tanggal) = $selected_year) OR (MONTH(created_at) = $selected_month AND YEAR(created_at) = $selected_year))
-        ");
-        $row_ib = $res_ib ? $res_ib->fetch_assoc() : ['total' => 0, 'divalidasi' => 0];
-        $total_ib = (int)($row_ib['total'] ?? 0);
-        $dival_ib = (int)($row_ib['divalidasi'] ?? 0);
-        
-        $kepatuhan_klik = $total_ib > 0 ? ($dival_ib / $total_ib) * 100 : 100;
-        
-        // Hitung bimbingan aktif (santri malas ibadah / munfarid & non-haid)
-        $res_bim = $conn->query("
-            SELECT COUNT(*) as total_perlu,
-                   SUM(CASE WHEN catatan_musyrif IS NOT NULL AND TRIM(catatan_musyrif) != '' THEN 1 ELSE 0 END) as dibimbing
-            FROM ibadah_harian_santri
-            WHERE santri_id IN ($santri_list_str)
-              AND (tanggal BETWEEN '$start_date' AND '$end_date' OR (MONTH(tanggal) = $selected_month AND YEAR(tanggal) = $selected_year) OR (MONTH(created_at) = $selected_month AND YEAR(created_at) = $selected_year))
-              AND (is_haid = 0 OR is_haid IS NULL)
-              AND (LOWER(sholat_subuh) LIKE '%munfarid%' OR LOWER(sholat_dhuhur) LIKE '%munfarid%' OR LOWER(sholat_ashar) LIKE '%munfarid%' OR LOWER(sholat_maghrib) LIKE '%munfarid%' OR LOWER(sholat_isya) LIKE '%munfarid%')
-        ");
-        $row_bim = $res_bim ? $res_bim->fetch_assoc() : ['total_perlu' => 0, 'dibimbing' => 0];
-        $total_perlu_bim = (int)($row_bim['total_perlu'] ?? 0);
-        $total_dibimbing = (int)($row_bim['dibimbing'] ?? 0);
-        
-        $kepatuhan_bimbingan = $total_perlu_bim > 0 ? ($total_dibimbing / $total_perlu_bim) * 100 : 100;
-        
-        // Gabungan: 80% Kepatuhan Klik Validasi + 20% Kepatuhan Bimbingan Aktif
-        $skor_validasi_ibadah = (0.8 * $kepatuhan_klik) + (0.2 * $kepatuhan_bimbingan);
-        
-        $details['validasi_ibadah'] = "$dival_ib dari $total_ib divalidasi (" . number_format($kepatuhan_klik, 0) . "%), bimbingan: $total_dibimbing dari $total_perlu_bim diisi";
-    } else {
-        $details['validasi_ibadah'] = "Tidak ada santri binaan";
-    }
+    // 1. Pengawalan & Capaian Ibadah Santri (Bobot: 15%)
+    require_once __DIR__ . '/../includes/helpers/ibadah_reconcile.php';
+    $ibadah_kpi_res = compute_musyrif_ibadah_kpi($conn, (int)$selected_musyrif_id, $santri_list_str, $total_santri_binaan, $start_date, $end_date, (int)$selected_month, (int)$selected_year);
+    $skor_validasi_ibadah = $ibadah_kpi_res['skor'];
+    $details['validasi_ibadah'] = $ibadah_kpi_res['detail'];
 
     // 2. Kontak Walisantri (Bobot: 15%)
     if ($total_santri_binaan > 0) {
