@@ -84,6 +84,25 @@ $rule_anti_fake = "<h3>KEBIJAKAN KETAT INTEGRITAS KEHADIRAN & LARANGAN MANIPULAS
 $esc_rule = $conn->real_escape_string($rule_anti_fake);
 $conn->query("INSERT INTO peraturan_pegawai (jabatan, konten) VALUES ('Semua Pegawai & Asatidz (Kebijakan Anti-Fake GPS & Disiplin Lokasi)', '$esc_rule') ON DUPLICATE KEY UPDATE konten = VALUES(konten)");
 
+// Self-healing: Pastikan SOP Khusus Musyrif Asrama Putra (Split-Shift 03.00-07.00 & 18.30-21.00) terdaftar
+$rule_musyrif_putra = "<h3>SOP DISIPLIN MUSYRIF ASRAMA PUTRA (SPLIT-SHIFT & KAWAL IBADAH)</h3>"
+    . "<p><b>Ketentuan Khusus Pembina Asrama Putra:</b> Untuk memastikan ibadah Tahajud, Witir, Shalat Subuh tepat waktu, dan kedisiplinan santri putra, Musyrif Asrama Putra menjalankan pola kerja <b>Split-Shift (6,5 Jam/Hari)</b> dengan pengawalan ketat di waktu kritis.</p>"
+    . "<ol>"
+    . "<li><b>Jadwal Kerja Split-Shift:</b>"
+    . "<ul>"
+    . "<li><b>Sesi Pagi (03.00 – 07.00 WIB):</b> Wajib absen bangun pukul <b>03.00</b>, membangunkan seluruh santri, mengawal Tahajud &amp; Witir berjamaah, memastikan Shalat Subuh tepat waktu berjamaah di masjid, serta mengawal aktivitas pagi (anti-tidur ba'da Subuh, halaqoh/olahraga, mandi, sarapan) hingga seluruh santri berangkat ke kelas pukul <b>07.00</b>.</li>"
+    . "<li><b>Sesi Malam (18.30 – 21.00 WIB):</b> Mengawal Shalat Maghrib, halaqoh/belajar malam, Shalat Isya, pengisian Mutaba'ah santri (20.00–21.00), hingga memastikan lampu padam dan santri tidur pukul <b>21.00</b>.</li>"
+    . "</ul></li>"
+    . "<li><b>Larangan Tidur Pagi &amp; Jadwal Istirahat (Qailulah):</b> Musyrif <b>dilarang tidur pada rentang pukul 03.00 – 09.00 WIB</b> agar menjadi teladan bagi santri. Waktu istirahat/tidur siang (<i>qailulah</i>) dialihkan ke rentang <b>10.00 – 14.30 WIB</b> saat santri mengikuti KBM di kelas.</li>"
+    . "<li><b>Kewajiban Input Kontrol Real-Time:</b> Musyrif wajib mengisi Form Kontrol Ibadah Santri secara <i>real-time</i> di tempat (tercatat waktu &amp; koordinat GPS) pada sesi Tahajud/Subuh dan sesi Anti-Tidur Pagi (05.30–06.30).</li>"
+    . "<li><b>Aturan Rekonsiliasi Data (Musyrif vs Mutaba'ah Santri):</b>"
+    . "<ul>"
+    . "<li>Untuk ibadah berjamaah &amp; kontrol asrama (<b>Tahajud/Witir, Shalat Wajib, Tidak Tidur Ba'da Subuh</b>), <b>Data Real-Time Musyrif</b> menjadi acuan utama (<i>Source of Truth</i>). Jika terjadi selisih dengan isian malam santri, status ditandai <i>Perlu Tabayyun</i> dan data Musyrif yang dikuatkan kecuali ada klarifikasi sah dalam 1x24 jam.</li>"
+    . "<li>Untuk ibadah sunnah individual (misal Shalat Dhuha/Rawatib di asrama atau Puasa Sunnah), data santri diterima dengan hak veto Musyrif apabila ditemukan fakta sebaliknya di lapangan.</li>"
+    . "</ul></li></ol>";
+$esc_musyrif_putra = $conn->real_escape_string($rule_musyrif_putra);
+$conn->query("INSERT IGNORE INTO peraturan_pegawai (jabatan, nomor_dokumen, tanggal_berlaku, versi, konten) VALUES ('Musyrif Asrama Putra (Split-Shift 03.00-07.00 & 18.30-21.00, Disiplin Tahajud & Anti-Tidur Pagi)', 'SOP/ASRAMA/2026/001', CURRENT_DATE(), 1, '$esc_musyrif_putra')");
+
 // 2. Proses Simpan ke Database (Dengan Versioning & Arsip Riwayat)
 if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['simpan_peraturan'])) {
     $jabatan_raw = trim($_POST['jabatan'] ?? '');

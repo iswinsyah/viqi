@@ -51,12 +51,72 @@ if (!$is_authorized) {
 
 $message = '';
 
-// Handle Validation Actions (Approve / Reject / Bulk Approve)
+// Self-healing tabel Kontrol Real-Time Musyrif
+$conn->query("CREATE TABLE IF NOT EXISTS kontrol_ibadah_musyrif (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tanggal DATE NOT NULL,
+    santri_id INT NOT NULL,
+    musyrif_id INT NOT NULL,
+    tahajud_witir ENUM('Ya','Tidak','Sakit') DEFAULT 'Ya',
+    subuh_tepat ENUM('Masjid','Telat','Tidak','Sakit') DEFAULT 'Masjid',
+    anti_tidur_pagi ENUM('Aktif','Tidur Lagi','Sakit') DEFAULT 'Aktif',
+    catatan VARCHAR(255) NULL,
+    gps_lat VARCHAR(30) NULL,
+    gps_lng VARCHAR(30) NULL,
+    waktu_input DATETIME NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_kontrol (tanggal, santri_id),
+    KEY idx_tanggal (tanggal)
+)");
+
+$active_tab = isset($_GET['tab']) && $_GET['tab'] === 'kontrol_realtime' ? 'kontrol_realtime' : 'validasi';
+$kontrol_tanggal = isset($_GET['tanggal']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['tanggal']) ? $_GET['tanggal'] : date('Y-m-d');
+
+// Handle Validation Actions (Approve / Reject / Bulk Approve / Kontrol Real-Time)
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_POST['action_val'])) {
         $action = $_POST['action_val'];
-        
-        if ($action === 'single') {
+
+        if ($action === 'simpan_kontrol_realtime') {
+            $active_tab = 'kontrol_realtime';
+            $tgl_post = isset($_POST['kontrol_tanggal']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_POST['kontrol_tanggal']) ? $_POST['kontrol_tanggal'] : date('Y-m-d');
+            $kontrol_tanggal = $tgl_post;
+            $gps_lat = $conn->real_escape_string(trim($_POST['gps_lat'] ?? ''));
+            $gps_lng = $conn->real_escape_string(trim($_POST['gps_lng'] ?? ''));
+            $santri_ids_post = $_POST['santri_ids'] ?? [];
+            $tahajud_arr = $_POST['tahajud_witir'] ?? [];
+            $subuh_arr = $_POST['subuh_tepat'] ?? [];
+            $antitidur_arr = $_POST['anti_tidur_pagi'] ?? [];
+            $catatan_arr = $_POST['catatan_kontrol'] ?? [];
+
+            $saved_cnt = 0;
+            foreach ($santri_ids_post as $sid_raw) {
+                $sid = (int)$sid_raw;
+                if ($sid <= 0) continue;
+                $t_val = in_array($tahajud_arr[$sid] ?? '', ['Ya', 'Tidak', 'Sakit'], true) ? $tahajud_arr[$sid] : 'Ya';
+                $s_val = in_array($subuh_arr[$sid] ?? '', ['Masjid', 'Telat', 'Tidak', 'Sakit'], true) ? $subuh_arr[$sid] : 'Masjid';
+                $a_val = in_array($antitidur_arr[$sid] ?? '', ['Aktif', 'Tidur Lagi', 'Sakit'], true) ? $antitidur_arr[$sid] : 'Aktif';
+                $cat_val = $conn->real_escape_string(trim($catatan_arr[$sid] ?? ''));
+
+                $sql_k = "INSERT INTO kontrol_ibadah_musyrif (tanggal, santri_id, musyrif_id, tahajud_witir, subuh_tepat, anti_tidur_pagi, catatan, gps_lat, gps_lng, waktu_input)
+                          VALUES ('$tgl_post', $sid, $ustadz_id, '$t_val', '$s_val', '$a_val', '$cat_val', '$gps_lat', '$gps_lng', NOW())
+                          ON DUPLICATE KEY UPDATE
+                            musyrif_id = VALUES(musyrif_id),
+                            tahajud_witir = VALUES(tahajud_witir),
+                            subuh_tepat = VALUES(subuh_tepat),
+                            anti_tidur_pagi = VALUES(anti_tidur_pagi),
+                            catatan = VALUES(catatan),
+                            gps_lat = IF(VALUES(gps_lat) != '', VALUES(gps_lat), gps_lat),
+                            gps_lng = IF(VALUES(gps_lng) != '', VALUES(gps_lng), gps_lng),
+                            waktu_input = NOW()";
+                if ($conn->query($sql_k)) {
+                    $saved_cnt++;
+                }
+            }
+            $gps_info = ($gps_lat !== '' && $gps_lng !== '') ? " (GPS: $gps_lat, $gps_lng)" : '';
+            $message = '<div class="bg-emerald-50 border-l-4 border-emerald-500 text-emerald-800 p-4 rounded-r-xl shadow-sm mb-6 flex items-center justify-between"><div><i class="fas fa-check-circle mr-2 text-emerald-500"></i>Kontrol real-time <b>' . $saved_cnt . ' santri</b> berhasil disimpan pada <b>' . date('H:i:s') . '</b>' . htmlspecialchars($gps_info) . '.</div><button onclick="this.parentElement.remove()"><i class="fas fa-times"></i></button></div>';
+        }
+        elseif ($action === 'single') {
             $id = (int)$_POST['ibadah_id'];
             $status = $conn->real_escape_string($_POST['status_validasi']);
             $catatan = $conn->real_escape_string($_POST['catatan_musyrif'] ?? '');
@@ -148,6 +208,37 @@ $total_pending = ($res_p) ? $res_p->fetch_assoc()['total'] : 0;
 $res_a = $conn->query("SELECT COUNT(*) as total FROM ibadah_harian_santri i JOIN buku_induk_santri s ON i.santri_id = s.id $where_clause AND i.status_validasi='Disetujui'");
 $total_disetujui = ($res_a) ? $res_a->fetch_assoc()['total'] : 0;
 
+// Data untuk Tab Kontrol Real-Time & Matching
+$kontrol_rows = [];
+if ($active_tab === 'kontrol_realtime') {
+    $where_santri = "WHERE s.status_santri = 'Aktif'";
+    if (!$is_admin_or_kepala) {
+        if (!empty($santri_binaan_ids)) {
+            $where_santri .= " AND s.id IN (" . implode(',', $santri_binaan_ids) . ")";
+        } else {
+            $where_santri .= " AND 1=0";
+        }
+    }
+    if (!empty($gender_filter_sql)) {
+        $where_santri .= $gender_filter_sql;
+    }
+    $tgl_esc = $conn->real_escape_string($kontrol_tanggal);
+    $sql_kr = "SELECT s.id AS santri_id, s.nama_lengkap, s.kelas_sekarang, s.jenis_kelamin,
+                      k.id AS kontrol_id, k.tahajud_witir, k.subuh_tepat, k.anti_tidur_pagi, k.catatan AS kontrol_catatan, k.waktu_input, k.gps_lat, k.gps_lng,
+                      i.id AS ibadah_id, i.sholat_tahajud, i.sholat_witir, i.sholat_subuh, i.status_validasi
+               FROM buku_induk_santri s
+               LEFT JOIN kontrol_ibadah_musyrif k ON k.santri_id = s.id AND k.tanggal = '$tgl_esc'
+               LEFT JOIN ibadah_harian_santri i ON i.santri_id = s.id AND i.tanggal = '$tgl_esc'
+               $where_santri
+               ORDER BY s.nama_lengkap ASC";
+    $res_kr = $conn->query($sql_kr);
+    if ($res_kr) {
+        while ($rkr = $res_kr->fetch_assoc()) {
+            $kontrol_rows[] = $rkr;
+        }
+    }
+}
+
 $active_menu = 'validasi_ibadah_musyrif';
 ?>
 <!DOCTYPE html>
@@ -202,16 +293,20 @@ $active_menu = 'validasi_ibadah_musyrif';
 
             <!-- STATISTIC & FILTER TABS -->
             <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
-                <div class="flex items-center gap-2">
-                    <a href="?status=Pending" class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 <?= ($status_filter === 'Pending') ? 'bg-amber-500 text-white shadow-md shadow-amber-200' : 'bg-white text-slate-600 border hover:bg-slate-50' ?>">
+                <div class="flex flex-wrap items-center gap-2">
+                    <a href="?tab=kontrol_realtime&tanggal=<?= urlencode($kontrol_tanggal) ?>" class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 <?= ($active_tab === 'kontrol_realtime') ? 'bg-teal-700 text-white shadow-md shadow-teal-200' : 'bg-white text-teal-700 border border-teal-200 hover:bg-teal-50' ?>">
+                        <i class="fas fa-bolt"></i>
+                        <span>Kontrol Real-Time &amp; Matching</span>
+                    </a>
+                    <a href="?status=Pending" class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 <?= ($active_tab === 'validasi' && $status_filter === 'Pending') ? 'bg-amber-500 text-white shadow-md shadow-amber-200' : 'bg-white text-slate-600 border hover:bg-slate-50' ?>">
                         <i class="fas fa-clock"></i>
                         <span>Pending Validasi (<?= number_format($total_pending) ?>)</span>
                     </a>
-                    <a href="?status=Disetujui" class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 <?= ($status_filter === 'Disetujui') ? 'bg-emerald-600 text-white shadow-md shadow-emerald-200' : 'bg-white text-slate-600 border hover:bg-slate-50' ?>">
+                    <a href="?status=Disetujui" class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 <?= ($active_tab === 'validasi' && $status_filter === 'Disetujui') ? 'bg-emerald-600 text-white shadow-md shadow-emerald-200' : 'bg-white text-slate-600 border hover:bg-slate-50' ?>">
                         <i class="fas fa-check-circle"></i>
                         <span>Disetujui (<?= number_format($total_disetujui) ?>)</span>
                     </a>
-                    <a href="?status=Ditolak" class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 <?= ($status_filter === 'Ditolak') ? 'bg-rose-600 text-white shadow-md shadow-rose-200' : 'bg-white text-slate-600 border hover:bg-slate-50' ?>">
+                    <a href="?status=Ditolak" class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 <?= ($active_tab === 'validasi' && $status_filter === 'Ditolak') ? 'bg-rose-600 text-white shadow-md shadow-rose-200' : 'bg-white text-slate-600 border hover:bg-slate-50' ?>">
                         <i class="fas fa-times-circle"></i>
                         <span>Ditolak / Catatan</span>
                     </a>
@@ -220,6 +315,131 @@ $active_menu = 'validasi_ibadah_musyrif';
 
             <?= $message ?>
 
+            <?php if ($active_tab === 'kontrol_realtime'): ?>
+            <!-- KONTROL REAL-TIME MUSYRIF & AUTO-MATCHING MUTABA'AH SANTRI -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden mb-8">
+                <div class="px-6 py-4 bg-teal-50/70 border-b border-teal-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h3 class="font-extrabold text-teal-900 text-sm flex items-center gap-2">
+                            <i class="fas fa-user-shield text-teal-600"></i>
+                            Form Kontrol Ibadah Pagi Real-Time &amp; Matching Mutaba'ah
+                        </h3>
+                        <p class="text-[11px] text-teal-700 mt-0.5">Default semua santri Hadir/Aktif. Cukup ubah santri yang Tidak Hadir / Telat / Tidur Lagi / Sakit, lalu simpan. Jika berbeda dengan isian malam santri, <b>Data Musyrif</b> menjadi acuan utama.</p>
+                    </div>
+                    <form method="GET" class="flex items-center gap-2">
+                        <input type="hidden" name="tab" value="kontrol_realtime">
+                        <input type="date" name="tanggal" value="<?= htmlspecialchars($kontrol_tanggal) ?>" onchange="this.form.submit()" class="px-3 py-1.5 text-xs font-bold border border-teal-200 rounded-lg bg-white text-slate-700">
+                    </form>
+                </div>
+
+                <form method="POST" id="form-kontrol-realtime">
+                    <input type="hidden" name="action_val" value="simpan_kontrol_realtime">
+                    <input type="hidden" name="kontrol_tanggal" value="<?= htmlspecialchars($kontrol_tanggal) ?>">
+                    <input type="hidden" name="gps_lat" id="gps_lat_input" value="">
+                    <input type="hidden" name="gps_lng" id="gps_lng_input" value="">
+
+                    <div class="px-6 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-2 text-xs">
+                            <span id="gps-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-semibold">
+                                <i class="fas fa-location-dot"></i> Mendeteksi GPS...
+                            </span>
+                            <span class="text-slate-500">Total Santri: <b><?= count($kontrol_rows) ?></b></span>
+                        </div>
+                        <button type="submit" class="bg-teal-700 hover:bg-teal-800 text-white font-bold px-5 py-2 rounded-xl text-xs shadow transition flex items-center gap-2">
+                            <i class="fas fa-save"></i> Simpan Kontrol Real-Time
+                        </button>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-600 uppercase tracking-wider border-b border-slate-200 font-bold text-[11px]">
+                                    <th class="px-4 py-3">Santri</th>
+                                    <th class="px-3 py-3">Tahajud &amp; Witir</th>
+                                    <th class="px-3 py-3">Subuh Berjamaah</th>
+                                    <th class="px-3 py-3">Anti-Tidur Pagi</th>
+                                    <th class="px-3 py-3">Catatan</th>
+                                    <th class="px-4 py-3">Matching vs Mutaba'ah Santri</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <?php if (empty($kontrol_rows)): ?>
+                                    <tr><td colspan="6" class="px-6 py-10 text-center text-slate-400">Tidak ada data santri aktif untuk dikontrol.</td></tr>
+                                <?php else: ?>
+                                    <?php foreach ($kontrol_rows as $kr):
+                                        $sid = (int)$kr['santri_id'];
+                                        $val_tahajud = $kr['tahajud_witir'] ?? 'Ya';
+                                        $val_subuh = $kr['subuh_tepat'] ?? 'Masjid';
+                                        $val_antitidur = $kr['anti_tidur_pagi'] ?? 'Aktif';
+                                        $has_musyrif = !empty($kr['kontrol_id']);
+                                        $has_santri = !empty($kr['ibadah_id']);
+
+                                        // Hitung status matching
+                                        $match_html = '';
+                                        if (!$has_musyrif) {
+                                            $match_html = '<span class="inline-flex items-center px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-semibold text-[11px]">Belum Diinput Musyrif</span>';
+                                        } elseif (!$has_santri) {
+                                            $match_html = '<span class="inline-flex items-center px-2.5 py-1 rounded-full bg-sky-50 text-sky-700 border border-sky-200 font-semibold text-[11px]"><i class="fas fa-lock mr-1"></i> Terkunci (' . date('H:i', strtotime($kr['waktu_input'])) . ') • Menunggu Santri</span>';
+                                        } else {
+                                            $diffs = [];
+                                            $s_tahajud = ((int)$kr['sholat_tahajud'] === 1 || (int)$kr['sholat_witir'] === 1);
+                                            if ($val_tahajud === 'Tidak' && $s_tahajud) {
+                                                $diffs[] = 'Tahajud: Santri=Ya, Musyrif=Tidak';
+                                            }
+                                            $s_subuh = $kr['sholat_subuh'] ?? '';
+                                            if (($val_subuh === 'Tidak' || $val_subuh === 'Telat') && $s_subuh === 'Jamaah di Masjid') {
+                                                $diffs[] = 'Subuh: Santri=Masjid, Musyrif=' . $val_subuh;
+                                            }
+                                            if (empty($diffs)) {
+                                                $match_html = '<span class="inline-flex items-center px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-[11px]"><i class="fas fa-check-double mr-1"></i> FIX (Cocok)</span>';
+                                            } else {
+                                                $match_html = '<div class="space-y-1"><span class="inline-flex items-center px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 border border-rose-200 font-bold text-[11px]"><i class="fas fa-exclamation-triangle mr-1"></i> SELISIH (Acuan: Musyrif)</span><div class="text-[10px] text-rose-700 font-medium">' . htmlspecialchars(implode(' | ', $diffs)) . '</div></div>';
+                                            }
+                                        }
+                                    ?>
+                                    <tr class="hover:bg-slate-50/80">
+                                        <td class="px-4 py-3">
+                                            <input type="hidden" name="santri_ids[]" value="<?= $sid ?>">
+                                            <div class="font-bold text-slate-800"><?= htmlspecialchars($kr['nama_lengkap']) ?></div>
+                                            <div class="text-[10px] text-slate-500"><?= htmlspecialchars($kr['kelas_sekarang'] ?: '-') ?></div>
+                                        </td>
+                                        <td class="px-3 py-3">
+                                            <select name="tahajud_witir[<?= $sid ?>]" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold text-xs">
+                                                <option value="Ya" <?= $val_tahajud === 'Ya' ? 'selected' : '' ?>>Ya (Ikut)</option>
+                                                <option value="Tidak" <?= $val_tahajud === 'Tidak' ? 'selected' : '' ?>>Tidak</option>
+                                                <option value="Sakit" <?= $val_tahajud === 'Sakit' ? 'selected' : '' ?>>Sakit / Udzur</option>
+                                            </select>
+                                        </td>
+                                        <td class="px-3 py-3">
+                                            <select name="subuh_tepat[<?= $sid ?>]" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold text-xs">
+                                                <option value="Masjid" <?= $val_subuh === 'Masjid' ? 'selected' : '' ?>>Masjid Tepat</option>
+                                                <option value="Telat" <?= $val_subuh === 'Telat' ? 'selected' : '' ?>>Masjid Telat</option>
+                                                <option value="Tidak" <?= $val_subuh === 'Tidak' ? 'selected' : '' ?>>Tidak</option>
+                                                <option value="Sakit" <?= $val_subuh === 'Sakit' ? 'selected' : '' ?>>Sakit / Udzur</option>
+                                            </select>
+                                        </td>
+                                        <td class="px-3 py-3">
+                                            <select name="anti_tidur_pagi[<?= $sid ?>]" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold text-xs">
+                                                <option value="Aktif" <?= $val_antitidur === 'Aktif' ? 'selected' : '' ?>>Aktif (Tdk Tidur)</option>
+                                                <option value="Tidur Lagi" <?= $val_antitidur === 'Tidur Lagi' ? 'selected' : '' ?>>Tidur Lagi</option>
+                                                <option value="Sakit" <?= $val_antitidur === 'Sakit' ? 'selected' : '' ?>>Sakit (UKS)</option>
+                                            </select>
+                                        </td>
+                                        <td class="px-3 py-3">
+                                            <input type="text" name="catatan_kontrol[<?= $sid ?>]" value="<?= htmlspecialchars($kr['kontrol_catatan'] ?? '') ?>" placeholder="Opsional..." class="w-32 px-2 py-1.5 rounded-lg border border-slate-200 text-xs">
+                                        </td>
+                                        <td class="px-4 py-3">
+                                            <?= $match_html ?>
+                                        </td>
+                                    </tr>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </form>
+            </div>
+            <?php else: ?>
             <!-- TABLE WITH BULK ACTION -->
             <form method="POST">
                 <input type="hidden" name="action_val" value="bulk_approve">
@@ -313,6 +533,7 @@ $active_menu = 'validasi_ibadah_musyrif';
                     </div>
                 </div>
             </form>
+            <?php endif; ?>
 
         </main>
     </div>
@@ -382,6 +603,26 @@ $active_menu = 'validasi_ibadah_musyrif';
 
         function closeModal() {
             document.getElementById('validasiModal').classList.add('hidden');
+        }
+
+        // Tangkap koordinat GPS untuk Kontrol Real-Time Musyrif
+        const gpsBadge = document.getElementById('gps-badge');
+        if (gpsBadge && navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    const lat = pos.coords.latitude.toFixed(6);
+                    const lng = pos.coords.longitude.toFixed(6);
+                    document.getElementById('gps_lat_input').value = lat;
+                    document.getElementById('gps_lng_input').value = lng;
+                    gpsBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-semibold';
+                    gpsBadge.innerHTML = '<i class="fas fa-location-dot"></i> GPS Terkunci (' + lat + ', ' + lng + ')';
+                },
+                () => {
+                    gpsBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-semibold';
+                    gpsBadge.innerHTML = '<i class="fas fa-location-dot"></i> GPS Tidak Aktif (Timestamp Server Aktif)';
+                },
+                { enableHighAccuracy: true, timeout: 8000 }
+            );
         }
 
     </script>
