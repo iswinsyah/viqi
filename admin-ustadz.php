@@ -399,6 +399,10 @@ if ($view === 'dashboard_asrama') {
     }
     $user_roles_label = array_unique($user_roles_label);
 
+    require_once __DIR__ . '/includes/helpers/peraturan_compliance.php';
+    $compliance_status = get_peraturan_compliance_status($conn, (int)$ustadz_id, $user_roles);
+    $_SESSION['peraturan_compliance_locked'] = $compliance_status['locked'];
+
 } elseif ($view === 'amanah') {
     $active_menu = 'amanah_asatidz';
 
@@ -1093,6 +1097,37 @@ if ($view === 'dashboard_asrama') {
                         <span><?= htmlspecialchars($pesan_sukses_peraturan) ?></span>
                     </div>
                 <?php endif; ?>
+
+                <?php if (!empty($compliance_status['is_musyrif'])): ?>
+                    <?php if ($compliance_status['locked']): ?>
+                        <div class="bg-rose-50 border-l-4 border-rose-600 text-rose-900 p-4 rounded-r-xl mb-6 shadow-sm">
+                            <div class="font-extrabold text-sm flex items-center gap-2">
+                                <i class="fas fa-lock text-rose-600"></i>
+                                AKUN NONAKTIF SEMENTARA (BERLAKU MULAI 1 JANUARI 2027)
+                            </div>
+                            <p class="text-xs mt-1 leading-relaxed">
+                                Anda masih memiliki <b><?= (int)$compliance_status['pending_count'] ?> peraturan</b> yang belum dicentang dan disetujui. Mulai <b>1 Januari 2027</b>, akun Musyrif/Musyrifah berstatus <b>OFF</b> untuk menu lainnya hingga seluruh peraturan di bawah ini dibaca, dicentang, dan disetujui. Begitu seluruhnya disetujui, akun Anda langsung <b>AKTIF</b> kembali.
+                            </p>
+                        </div>
+                    <?php elseif (!$compliance_status['enforced'] && $compliance_status['pending_count'] > 0): ?>
+                        <div class="bg-amber-50 border-l-4 border-amber-500 text-amber-900 p-4 rounded-r-xl mb-6 shadow-sm">
+                            <div class="font-bold text-sm flex items-center gap-2">
+                                <i class="fas fa-calendar-alt text-amber-600"></i>
+                                Pemberitahuan Kepatuhan (Berlaku Mulai 1 Januari 2027)
+                            </div>
+                            <p class="text-xs mt-1 leading-relaxed">
+                                Saat ini (Desember 2026) akun Anda masih aktif normal. Namun mulai <b>1 Januari 2027</b>, seluruh Musyrif &amp; Musyrifah wajib mencentang dan menyetujui semua peraturan yang berlaku (tersisa <b><?= (int)$compliance_status['pending_count'] ?> peraturan</b>). Jika belum disetujui per 1 Januari 2027, akun otomatis <b>OFF</b> sampai persetujuan dilengkapi.
+                            </p>
+                        </div>
+                    <?php elseif ($compliance_status['total_rules'] > 0 && $compliance_status['pending_count'] === 0): ?>
+                        <div class="bg-emerald-50 border-l-4 border-emerald-500 text-emerald-900 p-3.5 rounded-r-xl mb-6 shadow-sm flex items-center justify-between gap-3">
+                            <div class="text-xs font-bold flex items-center gap-2">
+                                <i class="fas fa-shield-check text-emerald-600 text-base"></i>
+                                Status Akun: AKTIF — Anda telah membaca &amp; menyetujui seluruh peraturan (<?= (int)$compliance_status['approved_count'] ?>/<?= (int)$compliance_status['total_rules'] ?>).
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                <?php endif; ?>
                 <?php if (count($matched_peraturan) > 0): ?>
                     <div class="grid grid-cols-1 gap-6">
                         <?php foreach ($matched_peraturan as $rule):
@@ -1134,15 +1169,18 @@ if ($view === 'dashboard_asrama') {
                                     <div class="hidden peraturan-md"><?= htmlspecialchars($rule['konten']) ?></div>
                                 </div>
                                 <?php if (!$ack_time && $ustadz_id > 0 && $ustadz_id !== 9999): ?>
-                                    <form method="POST" action="admin-ustadz.php?view=peraturan_role" class="mt-6 pt-4 border-t border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-emerald-50/60 p-4 rounded-xl border border-emerald-200/70">
-                                        <div class="text-xs text-emerald-900">
-                                            <strong>Konfirmasi Kepatuhan:</strong> Dengan menekan tombol di samping, Anda menyatakan telah membaca, memahami, dan menyetujui peraturan ini (Versi <?= $r_ver ?>).
-                                        </div>
+                                    <form method="POST" action="admin-ustadz.php?view=peraturan_role" class="mt-6 pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-emerald-50/70 p-4 rounded-xl border border-emerald-200">
+                                        <label class="flex items-start gap-2.5 text-xs text-emerald-950 cursor-pointer select-none">
+                                            <input type="checkbox" name="konfirmasi_baca" value="1" required class="mt-0.5 w-4 h-4 rounded text-emerald-600 border-emerald-400 focus:ring-emerald-500 cursor-pointer">
+                                            <span>
+                                                <strong>Centang Persetujuan (Versi <?= $r_ver ?>):</strong> Saya menyatakan sudah membaca, memahami, dan siap menaati seluruh isi peraturan ini.
+                                            </span>
+                                        </label>
                                         <input type="hidden" name="setujui_peraturan" value="1">
                                         <input type="hidden" name="peraturan_id" value="<?= $r_id ?>">
                                         <input type="hidden" name="versi" value="<?= $r_ver ?>">
                                         <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs shadow-sm transition flex-shrink-0">
-                                            <i class="fas fa-check-circle mr-1.5"></i> Saya Telah Membaca &amp; Menyetujui
+                                            <i class="fas fa-check-circle mr-1.5"></i> Simpan Persetujuan
                                         </button>
                                     </form>
                                 <?php endif; ?>

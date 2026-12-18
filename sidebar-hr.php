@@ -604,6 +604,19 @@ if (!in_array($active_view, ['beranda', 'kbm', 'asrama'])) {
     <!-- SIDEBAR NAVIGATION LINKS (4 MENU: BERANDA, KBM, ASRAMA, KELUAR) -->
     <nav class="flex-1 overflow-y-auto p-4 space-y-1.5 text-xs no-scrollbar">
         <?php
+        $is_compliance_locked = !empty($_SESSION['peraturan_compliance_locked']) && (date('Y-m-d') >= '2027-01-01');
+        if ($is_compliance_locked):
+        ?>
+        <a href="admin-ustadz.php?view=peraturan_role" class="flex items-center gap-3 px-3.5 py-3 rounded-xl bg-white text-[#0b8478] font-black shadow-md transition">
+            <i class="fas fa-file-contract w-4 text-center text-sm"></i>
+            <span>Peraturan Pegawai (Wajib Setuju)</span>
+        </a>
+        <a href="logout-ustadz.php" onclick="return confirm('Yakin ingin keluar dari sistem?');" class="flex items-center gap-3 px-3.5 py-3 rounded-xl text-teal-100 hover:bg-rose-700/60 hover:text-white font-bold transition">
+            <i class="fas fa-arrow-right-from-bracket w-4 text-center text-sm"></i>
+            <span>Keluar</span>
+        </a>
+        <?php else: ?>
+        <?php
         $hr_norm_roles = array_map(function($r) {
             return str_replace([' ', "'", '/', '-'], ['_', '', '_', '_'], strtolower(trim($r)));
         }, $user_roles);
@@ -633,6 +646,7 @@ if (!in_array($active_view, ['beranda', 'kbm', 'asrama'])) {
             <i class="fas fa-arrow-right-from-bracket w-4 text-center text-sm"></i>
             <span>Keluar</span>
         </a>
+        <?php endif; ?>
     </nav>
 
     <!-- SIDEBAR FOOTER: KELUAR -->
@@ -649,6 +663,20 @@ if (!in_array($active_view, ['beranda', 'kbm', 'asrama'])) {
 <!-- ========================================================= -->
 <nav class="md:hidden fixed bottom-0 inset-x-0 left-0 right-0 w-full m-0 h-16 bg-[#0b8478] border-t border-teal-700/60 shadow-[0_-4px_25px_rgba(0,0,0,0.25)] z-40 px-2 flex items-center justify-center" style="left:0; right:0; width:100vw; max-width:100%;">
     <div class="w-full max-w-md mx-auto flex items-center justify-around">
+        <?php if (!empty($is_compliance_locked)): ?>
+        <a href="admin-ustadz.php?view=peraturan_role" class="flex flex-col items-center justify-center flex-1 py-1 text-white font-black text-xs transition">
+            <div class="w-10 h-8 rounded-full bg-white/20 flex items-center justify-center mb-0.5">
+                <i class="fas fa-file-contract text-lg text-white"></i>
+            </div>
+            <span class="text-white text-[11px] leading-tight">Peraturan</span>
+        </a>
+        <a href="logout-ustadz.php" onclick="return confirm('Yakin ingin keluar dari sistem?');" class="flex flex-col items-center justify-center flex-1 py-1 text-teal-100 hover:text-rose-200 font-bold text-xs transition">
+            <div class="w-10 h-8 rounded-full flex items-center justify-center mb-0.5">
+                <i class="fas fa-arrow-right-from-bracket text-lg text-teal-100 hover:text-rose-200"></i>
+            </div>
+            <span class="text-white text-[11px] leading-tight">Keluar</span>
+        </a>
+        <?php else: ?>
         <a href="admin-absensi-pegawai.php?view=beranda" class="flex flex-col items-center justify-center flex-1 py-1 <?= ($curr_file === 'admin-absensi-pegawai.php' && $active_view === 'beranda') ? 'text-white font-black' : 'text-teal-100 hover:text-white font-bold' ?> text-xs transition">
             <div class="w-10 h-8 rounded-full <?= ($curr_file === 'admin-absensi-pegawai.php' && $active_view === 'beranda') ? 'bg-white/20' : '' ?> flex items-center justify-center mb-0.5">
                 <i class="fas fa-house text-lg <?= ($curr_file === 'admin-absensi-pegawai.php' && $active_view === 'beranda') ? 'text-white' : 'text-teal-100' ?>"></i>
@@ -673,6 +701,7 @@ if (!in_array($active_view, ['beranda', 'kbm', 'asrama'])) {
             </div>
             <span class="text-white text-[11px] leading-tight">Keluar</span>
         </a>
+        <?php endif; ?>
     </div>
 </nav>
 
