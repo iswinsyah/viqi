@@ -710,15 +710,15 @@ if ($qr_jenis_absen === 'Dinas Luar') {
     $current_time = date('H:i');
 
     // Ketentuan Jam Kerja:
-    // Khusus Musyrif Asrama Putra (Split-Shift):
+    // Khusus Musyrif & Musyrifah Asrama (Split-Shift):
     //   Shift 1 (Pagi): 03:00 s.d. 07:00 (4 jam)
     //   Shift 2 (Malam): 18:30 s.d. 21:00 (2,5 jam)
     // Pegawai Lainnya:
     //   Shift 1: 07:00 s.d. 13:00 (6 jam)
     //   Shift 2: 15:00 s.d. 21:00 (6 jam)
     $roles_abs_arr = array_map('trim', explode(',', $r_role ?? ''));
-    $is_musyrif_putra_abs = in_array('musyrif', $roles_abs_arr, true) && !in_array('musyrifah', $roles_abs_arr, true);
-    if ($is_musyrif_putra_abs) {
+    $is_musyrif_asrama = in_array('musyrif', $roles_abs_arr, true) || in_array('musyrifah', $roles_abs_arr, true);
+    if ($is_musyrif_asrama) {
         $target_masuk = ($shift === 'Shift 2') ? '18:30' : '03:00';
         $target_pulang = ($shift === 'Shift 2') ? '21:00' : '07:00';
     } else {
