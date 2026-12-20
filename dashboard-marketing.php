@@ -265,32 +265,33 @@ if ($q_posts) {
     <!-- MAIN CONTENT AREA -->
     <div class="flex-1 flex flex-col h-screen overflow-hidden relative">
 
-        <!-- TOP HEADER -->
-        <header class="h-16 bg-white shadow-sm flex items-center justify-between px-4 sm:px-6 z-10 flex-shrink-0">
-            <div class="flex items-center">
-                <button id="open-sidebar" class="text-gray-500 hover:text-gray-700 focus:outline-none md:hidden mr-4">
-                    <i class="fas fa-bars text-xl"></i>
+        <!-- TOP HEADER (EMERALD DI HP, PUTIH BERSIH DI PC) -->
+        <header class="h-16 bg-[#095d47] md:bg-white text-white md:text-slate-900 border-b border-emerald-800/40 md:border-slate-200/80 shadow-xs flex items-center justify-between px-4 md:px-8 z-10 flex-shrink-0">
+            <div class="flex items-center gap-3">
+                <button id="open-sidebar" class="text-white/90 hover:text-white focus:outline-none md:hidden p-2 rounded-xl hover:bg-white/10 transition">
+                    <i class="fas fa-bars text-lg"></i>
                 </button>
-                <div class="hidden sm:block">
-                    <h2 class="font-bold text-gray-800">Sistem Administrasi Digital Sekolah (SADIGS 4.0)</h2>
+                <div>
+                    <h2 class="font-extrabold text-white md:text-slate-900 text-base md:text-lg tracking-tight leading-tight">Ruang Web & AI</h2>
+                    <p class="hidden md:block text-[11px] font-medium text-slate-400 leading-none mt-0.5">Dashboard / CMS, Media & Crew AI</p>
                 </div>
             </div>
 
-            <div class="flex items-center space-x-3">
-                <a href="dashboard-psb.php" class="px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-[#0b8478] border border-teal-200 text-xs font-bold transition flex items-center gap-1.5">
+            <div class="flex items-center space-x-2.5">
+                <a href="dashboard-psb.php" class="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/20 md:bg-emerald-50 md:hover:bg-emerald-100 md:text-[#0b6f55] md:border-emerald-200 text-xs font-bold transition flex items-center gap-1.5">
                     <i class="fas fa-user-graduate"></i> <span class="hidden sm:inline">Ruang PSB</span>
                 </a>
-                <a href="https://villaquranbaronmalang.com" target="_blank" class="text-sm text-emerald-600 hover:text-emerald-800 font-medium hidden sm:flex items-center">
-                    <i class="fas fa-external-link-alt mr-2"></i> Lihat Website
+                <a href="https://villaquranbaronmalang.com" target="_blank" class="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/20 md:bg-white md:hover:bg-slate-50 md:text-slate-700 md:border-slate-200 text-xs font-bold hidden sm:flex items-center gap-1.5 transition">
+                    <i class="fas fa-globe md:text-[#0b6f55]"></i> Website
                 </a>
-                <div class="h-8 w-8 rounded-full bg-[#0b8478] flex items-center justify-center text-white font-bold text-xs shadow-sm">
+                <div class="h-9 w-9 rounded-full bg-emerald-500 md:bg-[#0b6f55] flex items-center justify-center text-white font-black text-xs shadow-sm border-2 border-white/40 md:border-emerald-100">
                     WEB
                 </div>
             </div>
         </header>
 
         <!-- MAIN DASHBOARD CONTENT -->
-        <main class="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 p-4 sm:p-6 pb-20 md:pb-8">
+        <main class="flex-1 overflow-x-hidden overflow-y-auto bg-[#f4f7f6] p-4 sm:p-6 pb-24 md:pb-8">
             <div class="max-w-7xl mx-auto space-y-6">
 
                 <!-- PAGE HEADER & FILTER RENTANG WAKTU -->

@@ -17,28 +17,28 @@ $is_cs_ai = ($curr_file === 'admin-cs-ai.php');
 $is_wa = ($curr_file === 'admin-siaran-wa.php');
 $is_agen = ($curr_file === 'data-agen.php');
 
-$act_cls = 'bg-white text-[#0b8478] font-black shadow-md';
-$inact_cls = 'text-teal-100 hover:bg-teal-800/60 hover:text-white font-bold';
+$act_cls = 'bg-white/15 border border-white/25 text-white font-bold shadow-xs';
+$inact_cls = 'text-emerald-100/85 hover:bg-white/10 hover:text-white font-semibold border border-transparent';
 ?>
 
 <!-- SIDEBAR OVERLAY -->
 <div id="sidebar-overlay" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 hidden md:hidden transition-opacity"></div>
 
-<!-- SIDEBAR KHUSUS PSB (#0b8478 TEAL THEME) -->
-<aside id="sidebar" class="bg-[#0b8478] text-white w-64 lg:w-72 flex-shrink-0 hidden md:flex flex-col z-50 transition-all duration-300 fixed md:sticky top-0 h-screen shadow-2xl border-r border-teal-700/50 left-0">
+<!-- SIDEBAR KHUSUS PSB (DEEP EMERALD THEME) -->
+<aside id="sidebar" class="bg-gradient-to-b from-[#0b6f55] via-[#095d47] to-[#074b39] text-white w-64 lg:w-[270px] flex-shrink-0 hidden md:flex flex-col z-50 transition-all duration-300 fixed md:sticky top-0 h-screen shadow-2xl border-r border-emerald-900/40 left-0">
 
     <!-- SIDEBAR HEADER: BRAND LOGO VILLA QURAN -->
-    <div class="p-5 border-b border-teal-700/60 flex items-center justify-between bg-teal-900/40 flex-shrink-0">
+    <div class="px-5 py-5 border-b border-white/10 flex items-center justify-between flex-shrink-0">
         <a href="dashboard-psb.php" class="flex items-center space-x-3 group">
-            <div class="w-12 h-12 rounded-full bg-white flex items-center justify-center p-1.5 shadow-md flex-shrink-0 group-hover:scale-105 transition-transform">
-                <img src="upload/logo-villa-quran.png" alt="Logo Villa Quran" class="w-9 h-9 object-contain">
+            <div class="w-11 h-11 rounded-full bg-white flex items-center justify-center p-1.5 shadow-md flex-shrink-0 group-hover:scale-105 transition-transform">
+                <img src="upload/logo-villa-quran.png" alt="Logo Villa Quran" class="w-8 h-8 object-contain">
             </div>
             <div>
                 <h1 class="font-black text-xl tracking-wide text-white leading-none">RUANG PSB</h1>
-                <p class="text-[11px] text-teal-100 font-light italic tracking-tight mt-0.5">Penerimaan Santri Baru</p>
+                <p class="text-[11px] text-emerald-100/80 font-medium tracking-tight mt-1">Penerimaan Santri Baru</p>
             </div>
         </a>
-        <button id="close-sidebar" class="md:hidden text-teal-200 hover:text-white p-1 rounded-lg focus:outline-none">
+        <button id="close-sidebar" class="md:hidden text-emerald-200 hover:text-white p-1 rounded-lg focus:outline-none">
             <i class="fas fa-times text-lg"></i>
         </button>
     </div>
@@ -46,13 +46,6 @@ $inact_cls = 'text-teal-100 hover:bg-teal-800/60 hover:text-white font-bold';
     <!-- SIDEBAR NAVIGATION LINKS -->
     <div class="flex-1 overflow-y-auto p-4 space-y-1 text-xs no-scrollbar">
         <nav class="space-y-1">
-            <?php if (isset($_SESSION['yayasan2_logged_in']) || isset($_SESSION['yayasan_logged_in']) || (isset($_SESSION['app_user_role']) && in_array($_SESSION['app_user_role'], ['super_admin', 'ketua_yayasan']))): ?>
-                <a href="yayasan2/index.php" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-teal-100 hover:bg-teal-800/60 hover:text-white font-bold transition">
-                    <i class="fas fa-landmark w-4 text-center"></i>
-                    <span>Ruang Yayasan</span>
-                </a>
-            <?php endif; ?>
-
             <a href="dashboard-psb.php" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl <?= $is_psb_dash ? $act_cls : $inact_cls ?> transition">
                 <i class="fas fa-tachometer-alt w-4 text-center"></i>
                 <span>Dashboard PSB</span>
@@ -106,18 +99,15 @@ $inact_cls = 'text-teal-100 hover:bg-teal-800/60 hover:text-white font-bold';
     </div>
 
     <!-- SIDEBAR FOOTER -->
-    <div class="p-4 border-t border-teal-700/60 bg-teal-900/30">
-        <a href="dashboard.php?action=logout" onclick="return confirm('Yakin ingin keluar?');" class="flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-xl bg-rose-600/80 hover:bg-rose-600 text-white font-bold text-xs transition">
+    <div class="p-4 border-t border-white/10 flex-shrink-0">
+        <a href="dashboard.php?action=logout" onclick="return confirmLink(event, this, 'Yakin ingin keluar dari sistem?', {icon:'warning', confirmText:'Ya, Keluar', confirmColor:'#e11d48'});" class="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md transition">
             <i class="fas fa-arrow-right-from-bracket"></i> Keluar
         </a>
     </div>
 </aside>
 
-<!-- ========================================================= -->
-<!-- BOTTOM NAVIGATION BAR FOR MOBILE (MD:HIDDEN)              -->
-<!-- 5 MENU UTAMA PSB: DASHBOARD, DATABASE, PIPELINE, BROSUR, WA -->
-<!-- ========================================================= -->
-<nav class="md:hidden fixed bottom-0 inset-x-0 left-0 right-0 w-full m-0 h-16 bg-[#0b8478] border-t border-teal-700/60 shadow-[0_-4px_25px_rgba(0,0,0,0.25)] z-40 px-1 flex items-center justify-center" style="left:0; right:0; width:100vw; max-width:100%;">
+<!-- BOTTOM NAVIGATION BAR FOR MOBILE (MD:HIDDEN) -->
+<nav class="md:hidden fixed bottom-0 inset-x-0 left-0 right-0 w-full m-0 min-h-16 bg-[#095d47] border-t border-white/15 shadow-[0_-4px_25px_rgba(0,0,0,0.25)] z-40 px-1 py-1.5 pb-safe flex items-center justify-center" style="left:0; right:0; width:100vw; max-width:100%;">
     <div class="w-full max-w-md mx-auto grid grid-cols-5 items-center justify-around">
         <!-- 1. DASHBOARD PSB -->
         <a href="dashboard-psb.php" class="flex flex-col items-center justify-center py-1 <?= $is_psb_dash ? 'text-white font-black' : 'text-teal-100 hover:text-white font-bold' ?> text-xs transition">

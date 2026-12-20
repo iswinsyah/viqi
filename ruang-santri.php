@@ -278,17 +278,17 @@ if ($view === 'ibadah_harian') {
         <!-- ================================================== -->
         <!-- HEADER FORM IBADAH HARIAN                          -->
         <!-- ================================================== -->
-        <header class="h-16 bg-[#0b8478] text-white shadow-md flex items-center justify-between px-4 sm:px-6 z-10 flex-shrink-0">
+        <header class="h-16 bg-[#095d47] md:bg-white text-white md:text-slate-900 border-b border-emerald-800/40 md:border-slate-200/80 shadow-xs flex items-center justify-between px-4 sm:px-6 z-10 flex-shrink-0">
             <div class="flex items-center space-x-3">
-                <a href="ruang-santri.php" class="text-white hover:text-teal-200 text-xs sm:text-sm font-bold flex items-center gap-1.5 bg-white/15 px-3 py-1.5 rounded-xl transition">
+                <a href="ruang-santri.php" class="text-white md:text-slate-700 hover:opacity-80 text-xs sm:text-sm font-bold flex items-center gap-1.5 bg-white/15 md:bg-slate-100 px-3 py-1.5 rounded-xl transition">
                     <i class="fas fa-arrow-left"></i> Beranda Santri
                 </a>
             </div>
-            <h1 class="text-sm font-bold tracking-wide">Laporan Ibadah Harian</h1>
+            <h1 class="text-sm font-extrabold tracking-wide">Laporan Ibadah Harian</h1>
             <div class="w-8"></div>
         </header>
 
-        <main class="flex-1 overflow-x-hidden overflow-y-auto bg-[#e1f5f2] p-4 sm:p-6 lg:p-8 pb-24 md:pb-8">
+        <main class="flex-1 overflow-x-hidden overflow-y-auto bg-[#f4f7f6] p-4 sm:p-6 lg:p-8 pb-24 md:pb-8">
             <div class="max-w-3xl mx-auto">
                 
                 <?php if(!empty($pesan_sukses)): ?>
@@ -457,90 +457,92 @@ if ($view === 'ibadah_harian') {
         <!-- TAMPILAN UTAMA RUANG SANTRI (SERAGAM DENGAN PEGAWAI)-->
         <!-- ================================================== -->
 
-        <!-- TOP HEADER RUANG SANTRI (HIJAU SAMPAI DI BAWAH SEARCH BAR) -->
-        <header class="bg-[#0b8478] text-white shadow-md z-20 flex-shrink-0 border-b border-teal-700/60">
-            <!-- BARIS ATAS: TITLE RUANG SANTRI & PROFIL (TANPA HUMBURGER) -->
-            <div class="h-16 flex items-center justify-between px-4 sm:px-6">
-                <div class="flex items-center space-x-2">
-                    <h2 class="font-extrabold text-white text-base sm:text-lg tracking-tight flex items-center gap-2">
-                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-300 animate-pulse"></span>
+        <!-- TOP HEADER RUANG SANTRI (EMERALD DI HP, PUTIH BERSIH DI PC) -->
+        <header class="h-16 bg-[#095d47] md:bg-white text-white md:text-slate-900 border-b border-emerald-800/40 md:border-slate-200/80 shadow-xs flex items-center justify-between px-4 md:px-8 z-20 flex-shrink-0">
+            <div class="flex items-center space-x-3">
+                <button id="open-sidebar-santri" class="text-white/90 hover:text-white md:hidden p-2 rounded-xl hover:bg-white/10 transition focus:outline-none">
+                    <i class="fas fa-bars text-lg"></i>
+                </button>
+                <div>
+                    <h2 class="font-extrabold text-white md:text-slate-900 text-base md:text-lg tracking-tight leading-tight">
                         Ruang Santri
                     </h2>
-                    <span class="hidden md:inline-block text-[11px] font-medium bg-teal-800/80 text-teal-200 px-2 py-0.5 rounded-full border border-teal-600/40">SADIGS 4.0</span>
-                </div>
-                <div class="flex items-center space-x-3">
-                    <a href="santri-profil.php" title="Profil Ananda (<?= htmlspecialchars($santri_nama) ?>)" class="flex items-center group focus:outline-none">
-                        <div class="w-10 h-10 rounded-full bg-white text-[#0b8478] flex items-center justify-center font-black text-sm shadow-md border-2 border-white/90 overflow-hidden flex-shrink-0 group-hover:scale-105 transition-transform">
-                            <?php if (!empty($foto_santri)): ?>
-                                <img src="<?= htmlspecialchars($foto_santri) ?>" alt="Profil" class="w-full h-full object-cover">
-                            <?php else: ?>
-                                <i class="fas fa-user-graduate text-base text-[#0b8478]"></i>
-                            <?php endif; ?>
-                        </div>
-                    </a>
+                    <p class="hidden md:block text-[11px] font-medium text-slate-400 leading-none mt-0.5">Dashboard / Ruang Santri • SADIGS 4.0</p>
                 </div>
             </div>
-
-            <!-- BARIS BAWAH: SEARCH BAR LENGKAP -->
-            <div class="pb-4 px-4 sm:px-6">
-                <div class="relative w-full max-w-xl">
-                    <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                        <i class="fas fa-search text-xs"></i>
+            <div class="flex items-center space-x-3">
+                <a href="santri-profil.php" title="Profil Ananda (<?= htmlspecialchars($santri_nama) ?>)" class="flex items-center gap-2 group focus:outline-none">
+                    <div class="w-9 h-9 rounded-full bg-emerald-500 md:bg-[#0b6f55] text-white flex items-center justify-center font-black text-sm shadow-sm border-2 border-white/40 md:border-emerald-100 overflow-hidden flex-shrink-0 group-hover:scale-105 transition-transform">
+                        <?php if (!empty($foto_santri)): ?>
+                            <img src="<?= htmlspecialchars($foto_santri) ?>" alt="Profil" class="w-full h-full object-cover">
+                        <?php else: ?>
+                            <i class="fas fa-user-graduate text-sm"></i>
+                        <?php endif; ?>
                     </div>
-                    <input type="text" id="appSearchInput" placeholder="Cari mata pelajaran / modul santri..." class="w-full pl-10 pr-4 py-2 bg-white text-slate-800 placeholder-slate-400 text-xs font-semibold rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-300 shadow-sm transition">
-                </div>
+                </a>
             </div>
         </header>
 
         <!-- MAIN SCROLLABLE BODY -->
-        <main class="flex-1 overflow-x-hidden overflow-y-auto bg-slate-100 p-4 sm:p-6 lg:p-8 pb-24 md:pb-8">
-            <div class="max-w-6xl mx-auto space-y-6">
+        <main class="flex-1 overflow-x-hidden overflow-y-auto bg-[#f4f7f6] px-3.5 py-4 md:p-7 pb-24 md:pb-10">
+            <div class="max-w-6xl mx-auto space-y-4 md:space-y-5">
 
-                <!-- 1. KARTU MENU LAYANAN SANTRI (SQUIRCLE ANDROID) -->
-                <div class="bg-white rounded-3xl p-5 sm:p-7 shadow-sm border border-slate-200/80">
-                    <div class="flex items-center gap-2 mb-4 px-1">
-                        <i class="fas fa-star text-sm text-teal-600"></i>
-                        <h3 class="font-extrabold text-xs sm:text-sm text-slate-700 uppercase tracking-wider">
-                            Layanan Utama Santri
-                        </h3>
+                <!-- SEARCH BAR INSTAN -->
+                <div class="relative w-full">
+                    <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                    <input type="text" id="appSearchInput" placeholder="Cari mata pelajaran atau layanan santri..." class="w-full pl-11 pr-4 py-2.5 sm:py-3 rounded-2xl border border-slate-200/90 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#0b6f55] bg-white shadow-2xs transition">
+                </div>
+
+                <!-- 1. KARTU MENU LAYANAN SANTRI (BENTO TILES) -->
+                <div class="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs">
+                    <div class="flex items-center justify-between mb-3.5 px-1">
+                        <div class="flex items-center gap-2">
+                            <i class="fas fa-star text-sm text-[#0b8464]"></i>
+                            <h3 class="font-extrabold text-xs sm:text-sm text-slate-800 uppercase tracking-wider">
+                                Layanan Utama Santri
+                            </h3>
+                        </div>
+                        <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-[10px] font-bold text-slate-500 border border-slate-200/70"><?= count($services_santri) ?> Layanan</span>
                     </div>
 
-                    <div class="grid grid-cols-4 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7 gap-y-5 sm:gap-y-6 gap-x-2 sm:gap-x-4 items-start justify-items-center">
+                    <div class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
                         <?php foreach ($services_santri as $item): ?>
-                        <div class="app-item flex flex-col items-center w-full text-center select-none" data-title="<?= strtolower(htmlspecialchars($item['title'])) ?>">
-                            <a href="<?= htmlspecialchars($item['href']) ?>" class="flex flex-col items-center w-full focus:outline-none group">
-                                <div class="android-icon relative w-14 h-14 sm:w-16 sm:h-16 rounded-[22px] sm:rounded-[24px] bg-gradient-to-br <?= $item['bg'] ?> text-white shadow-sm flex items-center justify-center text-xl sm:text-2xl border border-white/25">
-                                    <i class="<?= $item['icon'] ?>"></i>
-                                </div>
-                                <span class="text-[11px] sm:text-xs font-semibold text-slate-700 group-hover:text-[#0b8478] mt-2 tracking-tight text-center leading-tight line-clamp-2 max-w-[88px] sm:max-w-[105px] min-h-[28px] transition-colors">
-                                    <?= htmlspecialchars($item['title']) ?>
-                                </span>
-                            </a>
-                        </div>
+                        <a href="<?= htmlspecialchars($item['href']) ?>" data-title="<?= strtolower(htmlspecialchars($item['title'])) ?>"
+                           class="app-item group flex flex-col items-center justify-center text-center rounded-2xl p-3 sm:p-4 border bg-[#f2fbf7] hover:bg-[#e6f7ef] border-emerald-100 hover:border-emerald-300 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm select-none focus:outline-none">
+                            <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-[#0b8464] text-white shadow-xs flex items-center justify-center text-lg sm:text-xl mb-2.5 group-hover:scale-105 transition-transform duration-200">
+                                <i class="<?= $item['icon'] ?>"></i>
+                            </div>
+                            <span class="text-[11px] sm:text-xs font-bold text-slate-700 group-hover:text-slate-900 leading-snug line-clamp-2">
+                                <?= htmlspecialchars($item['title']) ?>
+                            </span>
+                        </a>
                         <?php endforeach; ?>
                     </div>
                 </div>
 
-                <!-- 2. KARTU MATA PELAJARAN / MODUL E-LEARNING (SQUIRCLE ANDROID) -->
-                <div class="bg-white rounded-3xl p-5 sm:p-7 shadow-sm border border-slate-200/80">
-                    <div class="flex items-center gap-2 mb-4 px-1">
-                        <i class="fas fa-graduation-cap text-sm text-blue-600"></i>
-                        <h3 class="font-extrabold text-xs sm:text-sm text-slate-700 uppercase tracking-wider">
-                            Mata Pelajaran & E-Learning (AI)
-                        </h3>
+                <!-- 2. KARTU MATA PELAJARAN / MODUL E-LEARNING (BENTO TILES) -->
+                <div class="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs">
+                    <div class="flex items-center justify-between mb-3.5 px-1">
+                        <div class="flex items-center gap-2">
+                            <i class="fas fa-graduation-cap text-sm text-[#0c7b93]"></i>
+                            <h3 class="font-extrabold text-xs sm:text-sm text-slate-800 uppercase tracking-wider">
+                                Mata Pelajaran & E-Learning (AI)
+                            </h3>
+                        </div>
+                        <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-[10px] font-bold text-slate-500 border border-slate-200/70"><?= count($subjects) ?> Mapel</span>
                     </div>
 
-                    <div class="grid grid-cols-4 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7 gap-y-5 sm:gap-y-6 gap-x-2 sm:gap-x-4 items-start justify-items-center">
+                    <div class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 sm:gap-3.5">
                         <?php foreach ($subjects as $s): ?>
-                        <div class="app-item flex flex-col items-center w-full text-center select-none cursor-pointer" data-title="<?= strtolower(htmlspecialchars($s['name'] . ' ' . $s['desc'])) ?>" onclick="showSubjectModal('<?= addslashes($s['name']) ?>', '<?= addslashes($s['desc']) ?>', '<?= $s['icon'] ?>', '<?= addslashes($s['param'] ?? $s['name']) ?>')">
-                            <div class="flex flex-col items-center w-full focus:outline-none group">
-                                <div class="android-icon relative w-14 h-14 sm:w-16 sm:h-16 rounded-[22px] sm:rounded-[24px] bg-gradient-to-br <?= $s['bg'] ?> text-white shadow-sm flex items-center justify-center text-xl sm:text-2xl border border-white/25">
-                                    <i class="<?= $s['icon'] ?>"></i>
-                                </div>
-                                <span class="text-[11px] sm:text-xs font-semibold text-slate-700 group-hover:text-[#0b8478] mt-2 tracking-tight text-center leading-tight line-clamp-2 max-w-[88px] sm:max-w-[105px] min-h-[28px] transition-colors">
-                                    <?= htmlspecialchars($s['name']) ?>
-                                </span>
+                        <div data-title="<?= strtolower(htmlspecialchars($s['name'] . ' ' . $s['desc'])) ?>"
+                             onclick="showSubjectModal('<?= addslashes($s['name']) ?>', '<?= addslashes($s['desc']) ?>', '<?= $s['icon'] ?>', '<?= addslashes($s['param'] ?? $s['name']) ?>')"
+                             class="app-item group cursor-pointer flex flex-col items-center justify-center text-center rounded-2xl p-3 sm:p-4 border bg-[#f3f9fc] hover:bg-[#e7f3f9] border-sky-100 hover:border-sky-300 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm select-none">
+                            <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-[#0c7b93] text-white shadow-xs flex items-center justify-center text-lg sm:text-xl mb-2.5 group-hover:scale-105 transition-transform duration-200">
+                                <i class="<?= $s['icon'] ?>"></i>
                             </div>
+                            <span class="text-[11px] sm:text-xs font-bold text-slate-700 group-hover:text-slate-900 leading-snug line-clamp-2">
+                                <?= htmlspecialchars($s['name']) ?>
+                            </span>
                         </div>
                         <?php endforeach; ?>
                     </div>

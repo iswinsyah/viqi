@@ -41,33 +41,24 @@ $ortu_nama = $_SESSION['orangtua_nama'] ?? 'Orang Tua / Wali';
     <?php include 'sidebar-orangtua.php'; ?>
     
     <div class="flex-1 flex flex-col h-screen overflow-hidden relative">
-        <!-- TOP HEADER RUANG ORANG TUA (HIJAU SAMPAI DI BAWAH SEARCH BAR) -->
-        <header class="bg-[#0b8478] text-white shadow-md z-20 flex-shrink-0 border-b border-teal-700/60">
-            <!-- BARIS ATAS: TITLE RUANG ORANG TUA & PROFIL -->
-            <div class="h-16 flex items-center justify-between px-4 sm:px-6">
-                <div class="flex items-center space-x-2">
-                    <h2 class="font-extrabold text-white text-base sm:text-lg tracking-tight flex items-center gap-2">
-                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-300 animate-pulse"></span>
+        <!-- TOP HEADER RUANG ORANG TUA (EMERALD DI HP, PUTIH BERSIH DI PC) -->
+        <header class="h-16 bg-[#095d47] md:bg-white text-white md:text-slate-900 border-b border-emerald-800/40 md:border-slate-200/80 shadow-xs flex items-center justify-between px-4 md:px-8 z-20 flex-shrink-0">
+            <div class="flex items-center space-x-3">
+                <button id="open-sidebar-orangtua" class="text-white/90 hover:text-white md:hidden p-2 rounded-xl hover:bg-white/10 transition focus:outline-none">
+                    <i class="fas fa-bars text-lg"></i>
+                </button>
+                <div>
+                    <h2 class="font-extrabold text-white md:text-slate-900 text-base md:text-lg tracking-tight leading-tight">
                         Ruang Orang Tua
                     </h2>
-                    <span class="hidden md:inline-block text-[11px] font-medium bg-teal-800/80 text-teal-200 px-2 py-0.5 rounded-full border border-teal-600/40">SADIGS 4.0</span>
-                </div>
-                <div class="flex items-center space-x-3">
-                    <div title="Wali Santri (<?= htmlspecialchars($ortu_nama) ?>)" class="flex items-center group">
-                        <div class="w-10 h-10 rounded-full bg-white text-[#0b8478] flex items-center justify-center font-black text-sm shadow-md border-2 border-white/90 overflow-hidden flex-shrink-0">
-                            <?= strtoupper(substr($ortu_nama, 0, 1)) ?>
-                        </div>
-                    </div>
+                    <p class="hidden md:block text-[11px] font-medium text-slate-400 leading-none mt-0.5">Dashboard / Ruang Orang Tua • SADIGS 4.0</p>
                 </div>
             </div>
-
-            <!-- BARIS BAWAH: SEARCH BAR LENGKAP -->
-            <div class="pb-4 px-4 sm:px-6">
-                <div class="relative w-full max-w-xl">
-                    <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                        <i class="fas fa-search text-xs"></i>
+            <div class="flex items-center space-x-3">
+                <div title="Wali Santri (<?= htmlspecialchars($ortu_nama) ?>)" class="flex items-center">
+                    <div class="w-9 h-9 rounded-full bg-emerald-500 md:bg-[#0b6f55] text-white flex items-center justify-center font-black text-sm shadow-sm border-2 border-white/40 md:border-emerald-100 overflow-hidden flex-shrink-0">
+                        <?= strtoupper(substr($ortu_nama, 0, 1)) ?>
                     </div>
-                    <input type="text" id="appSearchInput" placeholder="Cari ananda / layanan wali santri..." class="w-full pl-10 pr-4 py-2 bg-white text-slate-800 placeholder-slate-400 text-xs font-semibold rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-300 shadow-sm transition">
                 </div>
             </div>
         </header>
@@ -75,8 +66,14 @@ $ortu_nama = $_SESSION['orangtua_nama'] ?? 'Orang Tua / Wali';
         <?php include_once __DIR__ . '/includes/component-password-alarm.php'; ?>
 
         <!-- MAIN SCROLLABLE BODY -->
-        <main class="flex-1 overflow-x-hidden overflow-y-auto bg-slate-100 p-4 sm:p-6 lg:p-8 pb-24 md:pb-8">
-            <div class="max-w-6xl mx-auto space-y-6">
+        <main class="flex-1 overflow-x-hidden overflow-y-auto bg-[#f4f7f6] px-3.5 py-4 md:p-7 pb-24 md:pb-10">
+            <div class="max-w-6xl mx-auto space-y-4 md:space-y-5">
+
+                <!-- SEARCH BAR INSTAN -->
+                <div class="relative w-full">
+                    <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                    <input type="text" id="appSearchInput" placeholder="Cari ananda atau layanan wali santri..." class="w-full pl-11 pr-4 py-2.5 sm:py-3 rounded-2xl border border-slate-200/90 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#0b6f55] bg-white shadow-2xs transition">
+                </div>
 
                 <?php if ($is_super_admin): 
                     $all_santri_opt = [];
@@ -228,18 +225,17 @@ $ortu_nama = $_SESSION['orangtua_nama'] ?? 'Orang Tua / Wali';
                                     ];
                                     ?>
 
-                                    <div class="grid grid-cols-4 gap-y-4 gap-x-2 sm:gap-x-3 items-start justify-items-center">
+                                    <div class="grid grid-cols-3 sm:grid-cols-4 gap-2.5 sm:gap-3">
                                         <?php foreach ($menus_ananda as $m): ?>
-                                        <div class="flex flex-col items-center w-full text-center select-none">
-                                            <a href="<?= htmlspecialchars($m['href']) ?>" class="flex flex-col items-center w-full focus:outline-none group">
-                                                <div class="android-icon relative w-13 h-13 sm:w-14 sm:h-14 rounded-[20px] bg-gradient-to-br <?= $m['bg'] ?> text-white shadow-sm flex items-center justify-center text-lg sm:text-xl border border-white/25">
-                                                    <i class="<?= $m['icon'] ?>"></i>
-                                                </div>
-                                                <span class="text-[11px] font-semibold text-slate-700 group-hover:text-[#0b8478] mt-1.5 tracking-tight text-center leading-tight line-clamp-2 max-w-[80px] min-h-[26px] transition-colors">
-                                                    <?= htmlspecialchars($m['title']) ?>
-                                                </span>
-                                            </a>
-                                        </div>
+                                        <a href="<?= htmlspecialchars($m['href']) ?>"
+                                           class="group flex flex-col items-center justify-center text-center rounded-2xl p-3 border bg-[#f2fbf7] hover:bg-[#e6f7ef] border-emerald-100 hover:border-emerald-300 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm select-none focus:outline-none">
+                                            <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#0b8464] text-white shadow-xs flex items-center justify-center text-base sm:text-lg mb-2 group-hover:scale-105 transition-transform duration-200">
+                                                <i class="<?= $m['icon'] ?>"></i>
+                                            </div>
+                                            <span class="text-[11px] font-bold text-slate-700 group-hover:text-slate-900 leading-tight line-clamp-2">
+                                                <?= htmlspecialchars($m['title']) ?>
+                                            </span>
+                                        </a>
                                         <?php endforeach; ?>
                                     </div>
                                 </div>

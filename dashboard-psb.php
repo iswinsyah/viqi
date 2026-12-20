@@ -119,41 +119,36 @@ if ($qp) {
     <!-- MAIN CONTENT AREA -->
     <div class="flex-1 flex flex-col h-screen overflow-hidden relative">
         
-        <!-- HEADER TOP BAR -->
-        <header class="h-16 bg-white shadow-xs border-b border-slate-200 flex items-center justify-between px-4 sm:px-6 z-10 flex-shrink-0">
+        <!-- HEADER TOP BAR (EMERALD DI HP, PUTIH BERSIH DI PC) -->
+        <header class="h-16 bg-[#095d47] md:bg-white text-white md:text-slate-900 shadow-xs border-b border-emerald-800/40 md:border-slate-200/80 flex items-center justify-between px-4 md:px-8 z-10 flex-shrink-0">
             <div class="flex items-center gap-3">
-                <button id="open-sidebar" class="text-slate-500 hover:text-slate-700 focus:outline-none md:hidden p-1.5 rounded-lg hover:bg-slate-100">
-                    <i class="fas fa-bars text-xl"></i>
+                <button id="open-sidebar" class="text-white/90 hover:text-white focus:outline-none md:hidden p-2 rounded-xl hover:bg-white/10 transition">
+                    <i class="fas fa-bars text-lg"></i>
                 </button>
-                <div class="flex items-center gap-2">
-                    <div class="w-8 h-8 rounded-xl bg-teal-100 text-[#0b8478] flex items-center justify-center font-bold text-sm">
-                        <i class="fas fa-user-graduate"></i>
-                    </div>
-                    <div>
-                        <h2 class="font-black text-slate-800 text-sm sm:text-base leading-tight">Ruang PSB</h2>
-                        <p class="text-[10px] text-slate-500 font-medium">Penerimaan Santri Baru Online</p>
-                    </div>
+                <div>
+                    <h2 class="font-extrabold text-white md:text-slate-900 text-base md:text-lg tracking-tight leading-tight">Ruang PSB</h2>
+                    <p class="hidden md:block text-[11px] font-medium text-slate-400 leading-none mt-0.5">Dashboard / Penerimaan Santri Baru</p>
                 </div>
             </div>
             
             <div class="flex items-center gap-2.5">
-                <a href="daftar-spmb.html" target="_blank" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold transition flex items-center gap-1.5">
+                <a href="daftar-spmb.html" target="_blank" class="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/20 md:bg-emerald-50 md:hover:bg-emerald-100 md:text-[#0b6f55] md:border-emerald-200 text-xs font-bold transition flex items-center gap-1.5">
                     <i class="fas fa-external-link-alt text-[10px]"></i> <span class="hidden sm:inline">Formulir SPMB</span>
                 </a>
-                <a href="brosur.php" target="_blank" class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-xs font-bold transition flex items-center gap-1.5">
+                <a href="brosur.php" target="_blank" class="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/20 md:bg-amber-50 md:hover:bg-amber-100 md:text-amber-700 md:border-amber-200 text-xs font-bold transition flex items-center gap-1.5">
                     <i class="fas fa-book-open text-[10px]"></i> <span class="hidden sm:inline">Brosur Digital</span>
                 </a>
-                <div class="h-8 w-8 rounded-full bg-[#0b8478] flex items-center justify-center text-white font-bold text-xs shadow-xs">
+                <div class="h-9 w-9 rounded-full bg-emerald-500 md:bg-[#0b6f55] flex items-center justify-center text-white font-black text-xs shadow-sm border-2 border-white/40 md:border-emerald-100">
                     PSB
                 </div>
             </div>
         </header>
 
         <!-- MAIN SCROLLABLE CONTENT -->
-        <main class="flex-1 overflow-x-hidden overflow-y-auto bg-slate-50 p-4 sm:p-6 pb-20 md:pb-6 custom-scrollbar space-y-6">
+        <main class="flex-1 overflow-x-hidden overflow-y-auto bg-[#f4f7f6] p-4 sm:p-6 pb-24 md:pb-8 custom-scrollbar space-y-6">
             
             <!-- BANNER WELCOME & ACTIONS -->
-            <div class="bg-gradient-to-r from-teal-800 via-[#0b8478] to-emerald-800 rounded-3xl p-5 sm:p-7 text-white shadow-lg relative overflow-hidden">
+            <div class="bg-gradient-to-r from-[#0b6f55] via-[#095d47] to-[#074b39] rounded-3xl p-5 sm:p-7 text-white shadow-lg relative overflow-hidden">
                 <div class="absolute -right-8 -bottom-8 w-44 h-44 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
                 <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>

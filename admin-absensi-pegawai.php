@@ -740,53 +740,46 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
     $active_meta = $current_view_meta[$active_view];
     ?>
     <div class="flex-1 flex flex-col h-screen overflow-hidden relative">
-        <!-- TOP HEADER RUANG PEGAWAI (HIJAU SAMPAI DI BAWAH SEARCH BAR) -->
-        <header class="bg-[#0b8478] text-white shadow-md z-20 flex-shrink-0 border-b border-teal-700/60">
-            <!-- BARIS ATAS: TITLE RUANG PEGAWAI & PROFIL (TANPA HUMBURGER) -->
-            <div class="h-16 flex items-center justify-between px-4 sm:px-6">
-                <div class="flex items-center space-x-2">
-                    <h2 class="font-extrabold text-white text-base sm:text-lg tracking-tight flex items-center gap-2">
-                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-300 animate-pulse"></span>
+        <!-- TOP HEADER RUANG PEGAWAI (EMERALD DI HP, PUTIH BERSIH DI PC) -->
+        <header class="h-16 bg-[#095d47] md:bg-white text-white md:text-slate-900 border-b border-emerald-800/40 md:border-slate-200/80 shadow-xs flex items-center justify-between px-4 md:px-8 z-20 flex-shrink-0">
+            <div class="flex items-center space-x-3">
+                <button id="open-sidebar-hr" class="text-white/90 hover:text-white md:hidden p-2 rounded-xl hover:bg-white/10 transition focus:outline-none">
+                    <i class="fas fa-bars text-lg"></i>
+                </button>
+                <div>
+                    <h2 class="font-extrabold text-white md:text-slate-900 text-base md:text-lg tracking-tight leading-tight">
                         Ruang Pegawai
                     </h2>
-                    <span
-                        class="hidden md:inline-block text-[11px] font-medium bg-teal-800/80 text-teal-200 px-2 py-0.5 rounded-full border border-teal-600/40">SADIGS
-                        4.0</span>
-                </div>
-                <div class="flex items-center space-x-3">
-                    <a href="akunku.php" title="Halaman Akun (<?= htmlspecialchars($u_nama) ?>)"
-                        class="flex items-center group focus:outline-none">
-                        <div
-                            class="w-10 h-10 rounded-full bg-white text-[#0b8478] flex items-center justify-center font-black text-sm shadow-md border-2 border-white/90 overflow-hidden flex-shrink-0 group-hover:scale-105 transition-transform">
-                            <?php if (!empty($u_foto)): ?>
-                                <img src="<?= htmlspecialchars($u_foto) ?>" alt="Profil" class="w-full h-full object-cover">
-                            <?php else: ?>
-                                <i class="fas fa-user text-base text-[#0b8478]"></i>
-                            <?php endif; ?>
-                        </div>
-                    </a>
+                    <p class="hidden md:block text-[11px] font-medium text-slate-400 leading-none mt-0.5">Dashboard / Ruang Pegawai • SADIGS 4.0</p>
                 </div>
             </div>
-
-            <?php if ($active_view !== 'absensi'): ?>
-                <!-- BARIS BAWAH: SEARCH BAR DALAM AREA HEADER HIJAU -->
-                <div class="px-4 sm:px-6 pb-4 pt-1">
-                    <div class="max-w-6xl mx-auto">
-                        <div class="relative w-full">
-                            <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                            <input type="text" id="androidSearch" placeholder="Cari menu pegawai..."
-                                class="w-full pl-11 pr-4 py-2.5 md:py-3 rounded-2xl border border-teal-600/40 text-xs md:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-400 bg-white shadow-md transition placeholder:text-slate-400">
-                        </div>
+            <div class="flex items-center space-x-3">
+                <a href="akunku.php" title="Halaman Akun (<?= htmlspecialchars($u_nama) ?>)"
+                    class="flex items-center gap-2 group focus:outline-none">
+                    <div class="w-9 h-9 rounded-full bg-emerald-500 md:bg-[#0b6f55] text-white flex items-center justify-center font-black text-sm shadow-sm border-2 border-white/40 md:border-emerald-100 overflow-hidden flex-shrink-0 group-hover:scale-105 transition-transform">
+                        <?php if (!empty($u_foto)): ?>
+                            <img src="<?= htmlspecialchars($u_foto) ?>" alt="Profil" class="w-full h-full object-cover">
+                        <?php else: ?>
+                            <i class="fas fa-user text-sm"></i>
+                        <?php endif; ?>
                     </div>
-                </div>
-            <?php endif; ?>
+                </a>
+            </div>
         </header>
 
         <?php include_once __DIR__ . '/includes/component-password-alarm.php'; ?>
 
-        <main class="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 p-4 md:p-6 pb-24 md:pb-12">
+        <main class="flex-1 overflow-x-hidden overflow-y-auto bg-[#f4f7f6] px-3.5 py-4 md:p-7 pb-24 md:pb-12">
 
             <?php if ($active_view !== 'absensi'): ?>
+                <!-- SEARCH BAR INSTAN -->
+                <div class="max-w-6xl mx-auto mb-4">
+                    <div class="relative w-full">
+                        <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                        <input type="text" id="androidSearch" placeholder="Cari menu atau fitur pegawai..."
+                            class="w-full pl-11 pr-4 py-2.5 sm:py-3 rounded-2xl border border-slate-200/90 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0b6f55] bg-white shadow-2xs transition placeholder:text-slate-400">
+                    </div>
+                </div>
                 <!-- BANNER RINGKASAN CUT OFF & DISIPLIN PEGAWAI -->
                 <div class="max-w-6xl mx-auto mb-5 px-1">
                     <div
@@ -829,33 +822,24 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
                     </div>
                 </div>
 
-                <!-- CARD SECTIONS LAUNCHER (ANDROID SQUIRCLE ICON STYLE) -->
+                <!-- CARD SECTIONS LAUNCHER (BENTO TILE STYLE) -->
                 <div id="androidLauncher" class="max-w-6xl mx-auto mb-10 pt-1">
-                    <div class="app-section bg-white rounded-3xl p-4 sm:p-6 border border-slate-200/70 shadow-xs">
+                    <div class="app-section bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs">
 
-                        <!-- ANDROID SQUIRCLE ICON GRID (4 KOLOM DI HP, 6-7 KOLOM DI PC) -->
+                        <!-- BENTO TILE GRID (3 KOLOM DI HP, 4-6 KOLOM DI PC) -->
                         <?php if (!empty($active_meta['cards'])): ?>
-                            <div
-                                class="grid grid-cols-4 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7 gap-y-5 sm:gap-y-6 gap-x-2 sm:gap-x-4 items-start justify-items-center">
+                            <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
                                 <?php foreach ($active_meta['cards'] as $item): ?>
-                                    <div class="app-item flex flex-col items-center w-full text-center select-none"
-                                        data-title="<?= strtolower(htmlspecialchars($item['title'])) ?>">
-                                        <a href="<?= htmlspecialchars($item['href']) ?>"
-                                            class="flex flex-col items-center w-full focus:outline-none group">
-
-                                            <!-- SQUIRCLE ICON ANDROID -->
-                                            <div
-                                                class="android-icon relative w-14 h-14 sm:w-16 sm:h-16 rounded-[22px] sm:rounded-[24px] bg-gradient-to-br <?= $item['bg'] ?> text-white shadow-sm flex items-center justify-center text-xl sm:text-2xl border border-white/25">
-                                                <i class="<?= $item['icon'] ?>"></i>
-                                            </div>
-
-                                            <!-- CAPTION MENU -->
-                                            <span
-                                                class="text-[11px] sm:text-xs font-semibold text-slate-700 group-hover:text-[#0b8478] mt-2 tracking-tight text-center leading-tight line-clamp-2 max-w-[88px] sm:max-w-[105px] min-h-[28px] transition-colors">
-                                                <?= htmlspecialchars($item['title']) ?>
-                                            </span>
-                                        </a>
-                                    </div>
+                                    <a href="<?= htmlspecialchars($item['href']) ?>"
+                                        data-title="<?= strtolower(htmlspecialchars($item['title'])) ?>"
+                                        class="app-item group flex flex-col items-center justify-center text-center rounded-2xl p-3 sm:p-4 border bg-[#f2fbf7] hover:bg-[#e6f7ef] border-emerald-100 hover:border-emerald-300 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm select-none focus:outline-none">
+                                        <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-[#0b8464] text-white shadow-xs flex items-center justify-center text-lg sm:text-xl mb-2.5 group-hover:scale-105 transition-transform duration-200">
+                                            <i class="<?= $item['icon'] ?>"></i>
+                                        </div>
+                                        <span class="text-[11px] sm:text-xs font-bold text-slate-700 group-hover:text-slate-900 leading-snug line-clamp-2">
+                                            <?= htmlspecialchars($item['title']) ?>
+                                        </span>
+                                    </a>
                                 <?php endforeach; ?>
                             </div>
                         <?php else: ?>

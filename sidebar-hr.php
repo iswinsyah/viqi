@@ -562,56 +562,56 @@ if (!in_array($active_view, ['beranda', 'kbm', 'asrama'])) {
 <!-- SIDEBAR OVERLAY UNTUK MOBILE -->
 <div id="sidebar-overlay-hr" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 hidden md:hidden transition-opacity"></div>
 
-<!-- SIDEBAR RUANG ASATIDZ (#0b8478 TEAL THEME - SAMA DENGAN DASHBOARD) -->
-<aside id="sidebar-hr" class="bg-[#0b8478] text-white w-64 lg:w-72 flex-shrink-0 hidden md:flex flex-col z-50 transition-all duration-300 fixed md:sticky top-0 h-screen shadow-2xl border-r border-teal-700/50 left-0">
+<!-- SIDEBAR RUANG ASATIDZ (DEEP EMERALD THEME - SERAGAM DENGAN RUANG YAYASAN) -->
+<aside id="sidebar-hr" class="bg-gradient-to-b from-[#0b6f55] via-[#095d47] to-[#074b39] text-white w-64 lg:w-[270px] flex-shrink-0 hidden md:flex flex-col z-50 transition-all duration-300 fixed md:sticky top-0 h-screen shadow-2xl border-r border-emerald-900/40 left-0">
     
     <!-- SIDEBAR HEADER: BRAND LOGO SADIGS -->
-    <div class="p-6 border-b border-teal-700/60 flex items-center justify-between bg-teal-900/40 flex-shrink-0">
-        <a href="admin-absensi-pegawai.php" class="flex items-center space-x-3.5 group">
-            <div class="w-12 h-12 rounded-full bg-white flex items-center justify-center p-1.5 shadow-md flex-shrink-0 group-hover:scale-105 transition-transform">
-                <img src="upload/logo-villa-quran.png" alt="Logo Villa Quran" class="w-9 h-9 object-contain">
+    <div class="px-5 py-5 border-b border-white/10 flex items-center justify-between flex-shrink-0">
+        <a href="admin-absensi-pegawai.php" class="flex items-center space-x-3 group">
+            <div class="w-11 h-11 rounded-full bg-white flex items-center justify-center p-1.5 shadow-md flex-shrink-0 group-hover:scale-105 transition-transform">
+                <img src="upload/logo-villa-quran.png" alt="Logo Villa Quran" class="w-8 h-8 object-contain">
             </div>
             <div>
-                <h1 class="font-black text-2xl tracking-wide text-white leading-none">SADIGS</h1>
-                <p class="text-[11px] text-teal-100 font-light italic tracking-tight mt-0.5">PWA Ruang Pegawai</p>
+                <h1 class="font-black text-xl tracking-wide text-white leading-none">SADIGS</h1>
+                <p class="text-[11px] text-emerald-100/80 font-medium tracking-tight mt-1">PWA Ruang Pegawai</p>
             </div>
         </a>
-        <button id="close-sidebar-hr" class="md:hidden text-teal-200 hover:text-white p-1 rounded-lg focus:outline-none">
+        <button id="close-sidebar-hr" class="md:hidden text-emerald-200 hover:text-white p-1 rounded-lg focus:outline-none">
             <i class="fas fa-times text-lg"></i>
         </button>
     </div>
 
     <!-- SIDEBAR PROFILE CARD -->
-    <div class="px-5 py-4 border-b border-teal-700/40 bg-teal-900/30 flex-shrink-0">
-        <div class="flex items-center space-x-3">
-            <div class="w-11 h-11 rounded-full bg-white text-[#0b8478] flex items-center justify-center font-black text-base shadow-sm border-2 border-white/80 overflow-hidden flex-shrink-0">
+    <div class="px-4 py-3.5 border-b border-white/10 flex-shrink-0">
+        <div class="bg-white/10 backdrop-blur-xs border border-white/15 rounded-2xl p-3 flex items-center space-x-3">
+            <div class="w-11 h-11 rounded-full bg-white text-[#0b6f55] flex items-center justify-center font-black text-base shadow-sm border-2 border-emerald-200/70 overflow-hidden flex-shrink-0">
                 <?php if (!empty($u_foto)): ?>
                     <img src="<?= htmlspecialchars($u_foto) ?>" alt="Avatar" class="w-full h-full object-cover">
                 <?php else: ?>
-                    <i class="fas fa-user text-[#0b8478]"></i>
+                    <i class="fas fa-user text-[#0b6f55]"></i>
                 <?php endif; ?>
             </div>
-            <div class="overflow-hidden flex-1">
+            <div class="overflow-hidden flex-1 min-w-0">
                 <h4 class="font-bold text-xs text-white truncate leading-tight"><?= htmlspecialchars($u_nama) ?></h4>
-                <p class="text-[10px] text-teal-200 truncate mt-0.5">@<?= htmlspecialchars($u_user) ?></p>
-                <span class="inline-block px-2 py-0.5 bg-teal-800/80 rounded text-[9px] font-bold text-teal-100 border border-teal-600/50 mt-1 truncate max-w-full">
+                <span class="inline-block px-2 py-0.5 bg-emerald-400/20 text-emerald-100 rounded-full text-[9px] font-bold border border-emerald-300/30 mt-1 truncate max-w-full">
                     <?= htmlspecialchars($u_role) ?>
                 </span>
+                <p class="text-[10px] text-emerald-100/75 truncate mt-0.5">@<?= htmlspecialchars($u_user) ?></p>
             </div>
         </div>
     </div>
 
-    <!-- SIDEBAR NAVIGATION LINKS (4 MENU: BERANDA, KBM, ASRAMA, KELUAR) -->
-    <nav class="flex-1 overflow-y-auto p-4 space-y-1.5 text-xs no-scrollbar">
+    <!-- SIDEBAR NAVIGATION LINKS -->
+    <nav class="flex-1 overflow-y-auto px-3.5 py-4 space-y-1.5 text-xs no-scrollbar">
         <?php
         $is_compliance_locked = !empty($_SESSION['peraturan_compliance_locked']) && (date('Y-m-d') >= '2027-01-01');
         if ($is_compliance_locked):
         ?>
-        <a href="admin-ustadz.php?view=peraturan_role" class="flex items-center gap-3 px-3.5 py-3 rounded-xl bg-white text-[#0b8478] font-black shadow-md transition">
+        <a href="admin-ustadz.php?view=peraturan_role" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-white/15 border border-white/25 text-white font-bold shadow-xs transition">
             <i class="fas fa-file-contract w-4 text-center text-sm"></i>
             <span>Peraturan Pegawai (Wajib Setuju)</span>
         </a>
-        <a href="logout-ustadz.php" onclick="return confirm('Yakin ingin keluar dari sistem?');" class="flex items-center gap-3 px-3.5 py-3 rounded-xl text-teal-100 hover:bg-rose-700/60 hover:text-white font-bold transition">
+        <a href="logout-ustadz.php" onclick="return confirmLink(event, this, 'Yakin ingin keluar dari sistem?', {icon:'warning', confirmText:'Ya, Keluar', confirmColor:'#e11d48'});" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-emerald-100/85 hover:bg-rose-700/60 hover:text-white font-semibold transition">
             <i class="fas fa-arrow-right-from-bracket w-4 text-center text-sm"></i>
             <span>Keluar</span>
         </a>
@@ -622,46 +622,39 @@ if (!in_array($active_view, ['beranda', 'kbm', 'asrama'])) {
         }, $user_roles);
         $hr_is_yayasan = $is_super_admin
             || !empty($_SESSION['yayasan2_logged_in'])
-            || !empty(array_intersect(['super_admin', 'ketua_yayasan', 'sekretaris_yayasan', 'bendahara_yayasan', 'pengurus_yayasan'], $hr_norm_roles));
+            || !empty(array_intersect(['super_admin', 'ketua_yayasan', 'sekretaris_yayasan', 'bendahara_yayasan'], $hr_norm_roles));
         if ($hr_is_yayasan):
         ?>
-        <a href="yayasan2/index.php" class="flex items-center gap-3 px-3.5 py-3 rounded-xl bg-teal-900/50 text-amber-200 hover:bg-teal-800/80 hover:text-white font-extrabold border border-teal-600/40 transition">
+        <a href="yayasan2/index.php" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-white/10 text-amber-200 hover:bg-white/20 hover:text-white font-bold border border-white/15 transition">
             <i class="fas fa-landmark w-4 text-center text-sm"></i>
             <span>Ruang Yayasan</span>
         </a>
         <?php endif; ?>
-        <a href="admin-absensi-pegawai.php?view=beranda" class="flex items-center gap-3 px-3.5 py-3 rounded-xl <?= ($curr_file === 'admin-absensi-pegawai.php' && $active_view === 'beranda') ? 'bg-white text-[#0b8478] font-black shadow-md' : 'text-teal-100 hover:bg-teal-800/60 hover:text-white font-bold' ?> transition">
+        <a href="admin-absensi-pegawai.php?view=beranda" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl <?= ($curr_file === 'admin-absensi-pegawai.php' && $active_view === 'beranda') ? 'bg-white/15 border border-white/25 text-white font-bold shadow-xs' : 'text-emerald-100/85 hover:bg-white/10 hover:text-white font-semibold border border-transparent' ?> transition">
             <i class="fas fa-house w-4 text-center text-sm"></i>
             <span>Beranda</span>
         </a>
-        <a href="admin-absensi-pegawai.php?view=kbm" class="flex items-center gap-3 px-3.5 py-3 rounded-xl <?= ($curr_file === 'admin-absensi-pegawai.php' && $active_view === 'kbm') ? 'bg-white text-[#0b8478] font-black shadow-md' : 'text-teal-100 hover:bg-teal-800/60 hover:text-white font-bold' ?> transition">
+        <a href="admin-absensi-pegawai.php?view=kbm" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl <?= ($curr_file === 'admin-absensi-pegawai.php' && $active_view === 'kbm') ? 'bg-white/15 border border-white/25 text-white font-bold shadow-xs' : 'text-emerald-100/85 hover:bg-white/10 hover:text-white font-semibold border border-transparent' ?> transition">
             <i class="fas fa-graduation-cap w-4 text-center text-sm"></i>
             <span>KBM</span>
         </a>
-        <a href="admin-absensi-pegawai.php?view=asrama" class="flex items-center gap-3 px-3.5 py-3 rounded-xl <?= ($curr_file === 'admin-absensi-pegawai.php' && $active_view === 'asrama') ? 'bg-white text-[#0b8478] font-black shadow-md' : 'text-teal-100 hover:bg-teal-800/60 hover:text-white font-bold' ?> transition">
+        <a href="admin-absensi-pegawai.php?view=asrama" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl <?= ($curr_file === 'admin-absensi-pegawai.php' && $active_view === 'asrama') ? 'bg-white/15 border border-white/25 text-white font-bold shadow-xs' : 'text-emerald-100/85 hover:bg-white/10 hover:text-white font-semibold border border-transparent' ?> transition">
             <i class="fas fa-mosque w-4 text-center text-sm"></i>
             <span>Asrama</span>
-        </a>
-        <a href="logout-ustadz.php" onclick="return confirm('Yakin ingin keluar dari sistem?');" class="flex items-center gap-3 px-3.5 py-3 rounded-xl text-teal-100 hover:bg-rose-700/60 hover:text-white font-bold transition">
-            <i class="fas fa-arrow-right-from-bracket w-4 text-center text-sm"></i>
-            <span>Keluar</span>
         </a>
         <?php endif; ?>
     </nav>
 
     <!-- SIDEBAR FOOTER: KELUAR -->
-    <div class="p-4 border-t border-teal-700/60 flex-shrink-0">
-        <a href="logout-ustadz.php" onclick="return confirm('Yakin ingin keluar dari sistem?');" class="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl bg-rose-600/90 hover:bg-rose-600 text-white font-black text-xs shadow transition">
+    <div class="p-4 border-t border-white/10 flex-shrink-0">
+        <a href="logout-ustadz.php" onclick="return confirmLink(event, this, 'Yakin ingin keluar dari sistem?', {icon:'warning', confirmText:'Ya, Keluar', confirmColor:'#e11d48'});" class="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md transition">
             <i class="fas fa-arrow-right-from-bracket"></i> Keluar
         </a>
     </div>
 </aside>
 
-<!-- ========================================================= -->
 <!-- BOTTOM NAVIGATION BAR (HANYA MUNCUL DI MOBILE / md:hidden) -->
-<!-- 4 MENU: BERANDA, KBM, ASRAMA, KELUAR                       -->
-<!-- ========================================================= -->
-<nav class="md:hidden fixed bottom-0 inset-x-0 left-0 right-0 w-full m-0 h-16 bg-[#0b8478] border-t border-teal-700/60 shadow-[0_-4px_25px_rgba(0,0,0,0.25)] z-40 px-2 flex items-center justify-center" style="left:0; right:0; width:100vw; max-width:100%;">
+<nav class="md:hidden fixed bottom-0 inset-x-0 left-0 right-0 w-full m-0 min-h-16 bg-[#095d47] border-t border-white/15 shadow-[0_-4px_25px_rgba(0,0,0,0.25)] z-40 px-2 py-1.5 pb-safe flex items-center justify-center" style="left:0; right:0; width:100vw; max-width:100%;">
     <div class="w-full max-w-md mx-auto flex items-center justify-around">
         <?php if (!empty($is_compliance_locked)): ?>
         <a href="admin-ustadz.php?view=peraturan_role" class="flex flex-col items-center justify-center flex-1 py-1 text-white font-black text-xs transition">
