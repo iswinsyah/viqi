@@ -1,0 +1,35 @@
+User-agent: *
+Allow: /
+Allow: /index.html
+Allow: /artikel.php
+Allow: /artikel-detail.php
+Allow: /brosur.php
+Allow: /program.html
+Allow: /biaya.html
+Allow: /asrama.html
+Allow: /fasilitas.html
+Allow: /profil-pengajar.html
+Allow: /daftar-spmb.html
+Allow: /tes-kesiapan-anak.php
+
+# Blokir halaman internal aplikasi agar Googlebot fokus ke halaman publik & artikel SEO
+Disallow: /yayasan2/
+Disallow: /includes/
+Disallow: /scratch/
+Disallow: /admin-*.php
+Disallow: /login*.php
+Disallow: /logout*.php
+Disallow: /auth*.php
+Disallow: /api-*.php
+Disallow: /dashboard-*.php
+Disallow: /ruang-santri*.php
+Disallow: /orangtua-*.php
+Disallow: /santri-*.php
+Disallow: /proses-absen.php
+Disallow: /pdf-proxy.php
+Disallow: /cron-*.php
+Disallow: /update-lead-status.php
+Disallow: /simpan-*.php
+Disallow: /export-*.php
+
+Sitemap: https://villaquranbaronmalang.com/sitemap.php
