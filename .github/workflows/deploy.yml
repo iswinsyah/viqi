@@ -3,26 +3,38 @@ name: Auto Deploy to Hostinger
 on:
   push:
     branches:
-      - main 
+      - main
   workflow_dispatch:
 
 jobs:
   deploy:
     name: 🚀 Fast Deploy to Hostinger (villaquranindonesia.com)
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: 🚚 Checkout Repository
         uses: actions/checkout@v4
 
-      - name: ⚡ SFTP Sync (Port 65002)
-        uses: wlixcc/SFTP-Deploy-Action@v1.2.6
+      - name: ⚡ FTPS Sync (Port 21)
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          port: 65002
-          local_path: './'
-          remote_path: 'domains/villaquranindonesia.com/public_html'
-          sftpArgs: '-o ConnectTimeout=30'
-          rsyncArgs: '--exclude=.git --exclude=.github --exclude=.agents --exclude=node_modules --exclude=upload --exclude=uploads --exclude=fonts --exclude=*.mp3'
+          port: 21
+          protocol: ftps
+          local-dir: ./
+          server-dir: ./
+          exclude: |
+            **/.git*
+            **/.git*/**
+            .github/**
+            .agents/**
+            node_modules/**
+            upload/**
+            uploads/**
+            fonts/**
+            scratch/**
+            **/*.mp3
+            config-local.php
+            config-key.php
