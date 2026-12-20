@@ -12,11 +12,16 @@ if ($is_local_dev) {
     ini_set('display_errors', 0);
 }
 
-// Kredensial Database Hostinger
-$host     = "localhost";
-$username = "u829486010_viqi";
-$password = "Khilafet@1924";
-$database = "u829486010_viqi";
+// Muat kredensial dari config-local.php jika tersedia (file ini tidak di-track Git)
+if (file_exists(__DIR__ . '/config-local.php')) {
+    require_once __DIR__ . '/config-local.php';
+}
+
+// Kredensial Database (prioritas config-local.php / env, fallback sementara sampai config-local.php dipasang di Hostinger)
+$host     = defined('DB_HOST') ? DB_HOST : (getenv('DB_HOST') ?: "localhost");
+$username = defined('DB_USER') ? DB_USER : (getenv('DB_USER') ?: "u829486010_viqi");
+$password = defined('DB_PASS') ? DB_PASS : (getenv('DB_PASS') ?: "Khilafet@1924");
+$database = defined('DB_NAME') ? DB_NAME : (getenv('DB_NAME') ?: "u829486010_viqi");
 
 // Matikan mode strict exception PHP 8.1+ agar tidak Error 500 jika query gagal
 mysqli_report(MYSQLI_REPORT_OFF);

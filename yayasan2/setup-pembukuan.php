@@ -2,6 +2,12 @@
 // yayasan2/setup-pembukuan.php
 // Script inisialisasi database pembukuan terpusat Yayasan Villa Quran
 
+// Cegah eksekusi langsung via HTTP tanpa autentikasi (hanya boleh lewat include/CLI)
+if (PHP_SAPI !== 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
 require_once __DIR__ . '/../koneksi.php';
 
 // 1. Buat Tabel Master Lembaga

@@ -7,17 +7,20 @@
 ini_set('display_errors', 0);
 error_reporting(0);
 
+if (file_exists(__DIR__ . '/includes/core.php')) {
+    require_once __DIR__ . '/includes/core.php';
+}
 if (file_exists(__DIR__ . '/config-key.php')) {
     require_once __DIR__ . '/config-key.php';
 }
 
-// Atur CORS agar aman
-header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Headers: Content-Type");
-header("Access-Control-Allow-Methods: POST, OPTIONS");
-
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    exit(0);
+// Atur CORS same-origin & wajib autentikasi untuk akses HTTP langsung
+if (PHP_SAPI !== 'cli') {
+    apply_same_origin_cors('POST, OPTIONS');
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
+        exit(0);
+    }
+    require_api_auth(false);
 }
 
 header('Content-Type: application/json');

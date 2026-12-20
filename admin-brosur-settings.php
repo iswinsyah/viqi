@@ -6,38 +6,51 @@ ob_start();
 
 require_once 'auth.php';
 require_once 'koneksi.php';
+require_once __DIR__ . '/includes/core.php';
 
-// Handler AJAX Upload Gambar Sisipan (Instant Upload)
+// Handler AJAX Upload Gambar Sisipan (Instant Upload - Aman: tanpa SVG, cek MIME & maks 5MB)
 if (isset($_FILES['ajax_image_file']) && $_FILES['ajax_image_file']['error'] === UPLOAD_ERR_OK) {
     if (ob_get_length()) ob_clean();
     header('Content-Type: application/json; charset=utf-8');
-    $ext = strtolower(pathinfo($_FILES['ajax_image_file']['name'], PATHINFO_EXTENSION));
-    if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'svg', 'gif'])) {
+    $check = validate_uploaded_file($_FILES['ajax_image_file'], [
+        'jpg'  => ['image/jpeg'],
+        'jpeg' => ['image/jpeg'],
+        'png'  => ['image/png'],
+        'webp' => ['image/webp'],
+        'gif'  => ['image/gif'],
+    ], 5 * 1024 * 1024);
+    if ($check['ok']) {
         if (!is_dir('upload')) mkdir('upload', 0755, true);
-        $filename = 'upload/img_layer_' . time() . '_' . rand(1000, 9999) . '.' . $ext;
+        $filename = 'upload/img_layer_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $check['ext'];
         if (move_uploaded_file($_FILES['ajax_image_file']['tmp_name'], $filename)) {
             echo json_encode(['success' => true, 'url' => $filename]);
             exit;
         }
     }
-    echo json_encode(['success' => false, 'error' => 'Format file tidak didukung atau gagal upload.']);
+    echo json_encode(['success' => false, 'error' => $check['error'] ?? 'Format file tidak didukung atau gagal upload.']);
     exit;
 }
 
-// Handler AJAX Upload Video Sisipan (Instant Upload)
+// Handler AJAX Upload Video Sisipan (Instant Upload - cek MIME & maks 25MB)
 if (isset($_FILES['ajax_video_file']) && $_FILES['ajax_video_file']['error'] === UPLOAD_ERR_OK) {
     if (ob_get_length()) ob_clean();
     header('Content-Type: application/json; charset=utf-8');
-    $ext = strtolower(pathinfo($_FILES['ajax_video_file']['name'], PATHINFO_EXTENSION));
-    if (in_array($ext, ['mp4', 'webm', 'ogg', 'mov', 'mkv'])) {
+    $check = validate_uploaded_file($_FILES['ajax_video_file'], [
+        'mp4'  => ['video/mp4'],
+        'webm' => ['video/webm'],
+        'ogg'  => ['video/ogg', 'application/ogg'],
+        'mov'  => ['video/quicktime'],
+        'mkv'  => ['video/x-matroska', 'application/octet-stream'],
+    ], 25 * 1024 * 1024);
+    if ($check['ok']) {
         if (!is_dir('upload')) mkdir('upload', 0755, true);
-        $filename = 'upload/vid_layer_' . time() . '_' . rand(1000, 9999) . '.' . $ext;
+        $filename = 'upload/vid_layer_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $check['ext'];
         if (move_uploaded_file($_FILES['ajax_video_file']['tmp_name'], $filename)) {
             echo json_encode(['success' => true, 'url' => $filename]);
             exit;
         }
     }
-    echo json_encode(['success' => false, 'error' => 'Format file video tidak didukung atau gagal upload.']);
+    echo json_encode(['success' => false, 'error' => $check['error'] ?? 'Format file video tidak didukung atau gagal upload.']);
     exit;
 }
 

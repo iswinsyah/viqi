@@ -1,8 +1,21 @@
 <?php
 /**
  * Safe PDF Proxy for Cross-Origin PDF Flipbook Rendering
- * Enables PDF.js and Flipbook engines to stream any external educational PDF
+ * Dilindungi autentikasi session + anti-SSRF (blokir IP privat/lokal & protokol non-HTTP/HTTPS).
  */
+
+require_once __DIR__ . '/includes/core.php';
+
+apply_same_origin_cors('GET, OPTIONS');
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
+    exit;
+}
+
+// Wajib login (santri / pegawai / admin) agar tidak disalahgunakan publik sebagai open proxy
+if (!is_authenticated_any()) {
+    http_response_code(401);
+    exit('Unauthorized.');
+}
 
 if (!isset($_GET['url'])) {
     http_response_code(400);
@@ -10,44 +23,55 @@ if (!isset($_GET['url'])) {
 }
 
 $pdfUrl = trim($_GET['url']);
-
-// Sanitize URL
 if (!filter_var($pdfUrl, FILTER_VALIDATE_URL)) {
     http_response_code(400);
     exit('Invalid URL.');
 }
 
-// Allow-list check: Only allow HTTP/HTTPS URLs pointing to educational PDFs
 $parsed = parse_url($pdfUrl);
 $scheme = strtolower($parsed['scheme'] ?? '');
-if ($scheme !== 'http' && $scheme !== 'https') {
+$host   = strtolower($parsed['host'] ?? '');
+$port   = $parsed['port'] ?? null;
+
+if (!in_array($scheme, ['http', 'https'], true) || $host === '') {
     http_response_code(403);
-    exit('Disallowed protocol.');
+    exit('Disallowed protocol or host.');
 }
 
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: GET, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Range');
+// Hanya izinkan port standar web
+if ($port !== null && !in_array((int)$port, [80, 443], true)) {
+    http_response_code(403);
+    exit('Disallowed port.');
+}
+
+// Anti-SSRF: Pastikan semua IP hasil DNS adalah IP publik (tolak loopback, private, reserved)
+$ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (@gethostbynamel($host) ?: []);
+if (empty($ips)) {
+    http_response_code(400);
+    exit('Unresolvable host.');
+}
+foreach ($ips as $ip) {
+    if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+        http_response_code(403);
+        exit('Blocked private/internal target.');
+    }
+}
+
 header('Access-Control-Expose-Headers: Accept-Ranges, Content-Encoding, Content-Length, Content-Range');
 header('Content-Type: application/pdf');
-header('Cache-Control: public, max-age=86400');
+header('X-Content-Type-Options: nosniff');
+header('Cache-Control: private, max-age=3600');
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    exit;
-}
-
-// Stream PDF via cURL
 $ch = curl_init($pdfUrl);
 curl_setopt($ch, CURLOPT_RETURNTRANSFER, false);
-curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-curl_setopt($ch, CURLOPT_MAXREDIRS, 5);
-curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false); // Cegah redirect ke IP internal
+curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
 curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
 curl_setopt($ch, CURLOPT_TIMEOUT, 60);
 
-// Forward range header if present
-if (isset($_SERVER['HTTP_RANGE'])) {
+if (isset($_SERVER['HTTP_RANGE']) && preg_match('/^bytes=\d*-\d*$/', $_SERVER['HTTP_RANGE'])) {
     curl_setopt($ch, CURLOPT_HTTPHEADER, ['Range: ' . $_SERVER['HTTP_RANGE']]);
 }
 

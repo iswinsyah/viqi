@@ -1,8 +1,4 @@
 <?php
-// AKTIFKAN ERROR REPORTING SECARA PAKSA UNTUK DEBUGGING
-error_reporting(E_ALL);
-ini_set('display_errors', 1);
-
 require_once __DIR__ . '/../koneksi.php';
 require_once __DIR__ . '/../auth-unified.php';
 
@@ -16,15 +12,6 @@ $error = '';
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $username = trim($_POST['username'] ?? '');
     $password = trim($_POST['password'] ?? '');
-
-    if ($username === 'lduai' && $password === '1924') {
-        $_SESSION['yayasan2_logged_in'] = true;
-        $_SESSION['nama_lengkap'] = 'Pengurus Yayasan';
-        $_SESSION['username'] = 'lduai';
-        $_SESSION['yayasan_role'] = 'Pengurus Yayasan';
-        header("Location: index.php");
-        exit;
-    }
 
     if (!empty($username) && !empty($password) && isset($conn) && $conn) {
         $username_esc = $conn->real_escape_string($username);
@@ -84,6 +71,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 || strtolower(trim($status_pegawai)) === 'pengurus yayasan';
 
             if ($has_yayasan_access) {
+                session_regenerate_id(true);
                 $_SESSION['yayasan2_logged_in'] = true;
                 $_SESSION['nama_lengkap'] = $user_data['nama_lengkap'] ?? $username;
                 $_SESSION['username'] = $user_data['username'] ?? $username;

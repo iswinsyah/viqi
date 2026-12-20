@@ -4,15 +4,16 @@
 // Terhubung dengan database master_cp_kurikulum dan auto-sync ke master_silabus
 
 require_once __DIR__ . '/koneksi.php';
+require_once __DIR__ . '/includes/core.php';
 
-$is_direct_script = (isset($_SERVER['SCRIPT_FILENAME']) && basename($_SERVER['SCRIPT_FILENAME']) === 'api-cp-ai.php')
-    || (isset($_SERVER['PHP_SELF']) && basename($_SERVER['PHP_SELF']) === 'api-cp-ai.php');
+$is_direct_script = (PHP_SAPI !== 'cli') && (
+    (isset($_SERVER['SCRIPT_FILENAME']) && basename($_SERVER['SCRIPT_FILENAME']) === 'api-cp-ai.php')
+    || (isset($_SERVER['PHP_SELF']) && basename($_SERVER['PHP_SELF']) === 'api-cp-ai.php')
+);
 
 if ($is_direct_script) {
-    // Atur CORS & JSON header hanya jika file ini diakses langsung sebagai API endpoint
-    header("Access-Control-Allow-Origin: *");
-    header("Access-Control-Allow-Headers: Content-Type");
-    header("Access-Control-Allow-Methods: GET, POST, OPTIONS");
+    // Atur CORS same-origin & wajib login staff/admin jika diakses langsung sebagai API endpoint
+    apply_same_origin_cors('GET, POST, OPTIONS');
     header("Content-Type: application/json; charset=UTF-8");
     header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
     header("Pragma: no-cache");
@@ -21,6 +22,7 @@ if ($is_direct_script) {
     if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
         exit(0);
     }
+    require_api_auth(true);
 }
 
 // Inisialisasi Tabel Otomatis

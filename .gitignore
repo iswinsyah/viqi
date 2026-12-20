@@ -9,6 +9,9 @@ saved_communities.txt
 saved_seo.txt
 autopilot_status.txt
 config-key.php
+includes/config-key.php
+config-local.php
+.env
 scratch/
 agent_annual_cp_log.txt
 *.tmp

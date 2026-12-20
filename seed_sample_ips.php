@@ -1,5 +1,9 @@
 <?php
-// Function ensureIpsSampleSeeded - Menjamin kurikulum model sample IPS Fase D selalu tersedia di database (lokal & Hostinger)
+// Cegah eksekusi langsung via HTTP (hanya boleh lewat include/CLI)
+if (PHP_SAPI !== 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
+    http_response_code(403);
+    exit('Forbidden');
+}
 // Function ensureIpsSampleSeeded - Menjamin kurikulum model sample IPS Fase D selalu tersedia di database (lokal & Hostinger)
 function ensureIpsSampleSeeded($conn, $force = false) {
     if (!$conn) return;

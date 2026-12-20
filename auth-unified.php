@@ -83,6 +83,7 @@ function normalizeCanonicalRole($role) {
 function ensureAppUsersSchema() {
     global $conn;
     if (!$conn || !($conn instanceof mysqli)) return;
+    if (!empty($_SESSION['_app_users_schema_checked'])) return;
     try {
         @$conn->query("CREATE TABLE IF NOT EXISTS app_users (
             id INT AUTO_INCREMENT PRIMARY KEY,
@@ -96,16 +97,7 @@ function ensureAppUsersSchema() {
             status_aktif TINYINT(1) NOT NULL DEFAULT 1,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )");
-
-        // Seed default super admin users jika belum ada
-        $all_master_roles = 'super_admin,ketua_yayasan,sekretaris_yayasan,bendahara_yayasan,kepala_sekolah,tutor,musyrif,ustadz,walisantri,web,marketing';
-        $pass_winsyah = password_hash('Khilafet@1924', PASSWORD_DEFAULT);
-        $pass_viqi = password_hash('Bismillah99!', PASSWORD_DEFAULT);
-
-        @$conn->query("INSERT IGNORE INTO app_users (username, password, nama_lengkap, roles, user_type, ref_id, status_aktif) VALUES 
-            ('winsyah', '$pass_winsyah', 'Ustadz Winsyah (Super Admin)', '$all_master_roles', 'pegawai', 1, 1),
-            ('viqi', '$pass_viqi', 'Master Admin Viqi', '$all_master_roles', 'pegawai', 2, 1)
-        ");
+        $_SESSION['_app_users_schema_checked'] = true;
     } catch (Throwable $e) {
         // Abaikan error agar halaman tidak error 500
     }
