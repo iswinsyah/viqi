@@ -848,7 +848,8 @@ if (file_exists($daily_log_file)) {
 }
 
 $force_seo = ($force === 'seo');
-if (($current_hour >= '07' || $force_seo) && (!$daily_done || $force_seo)) {
+$is_publish_day = in_array((int)date('N'), [1, 3, 5], true); // Senin, Rabu, Jumat (3x/minggu agar fokus kualitas & anti-kanibal)
+if (($current_hour >= '07' || $force_seo) && (!$daily_done || $force_seo) && ($is_publish_day || $force_seo)) {
     logAgent("======= MEMULAI TUGAS HARIAN ($today) =======");
 
     // 0. MIKIR TREND HARIAN
@@ -928,6 +929,24 @@ Ketentuan:
     
     $prompt_hook_explorer_raw = file_exists(__DIR__ . '/prompt_hook_explorer.txt') ? file_get_contents(__DIR__ . '/prompt_hook_explorer.txt') : $prompt_hook_explorer_default;
     $prompt_hook_explorer = str_replace('{{TREND_SCOUT}}', $trend_macro, $prompt_hook_explorer_raw);
+
+    // Anti-Kanibalisme Keyword & Penyelarasan 4 Cluster Strategis + USP Solopreneur
+    $existing_titles = [];
+    $res_prev = $conn->query("SELECT judul, meta_keywords FROM artikel ORDER BY id DESC LIMIT 25");
+    if ($res_prev) {
+        while ($rp = $res_prev->fetch_assoc()) {
+            $existing_titles[] = '- ' . trim($rp['judul']) . (!empty($rp['meta_keywords']) ? ' [' . trim($rp['meta_keywords']) . ']' : '');
+        }
+    }
+    $anti_cannibal_block = "\n\nATURAN STRATEGIS TAMBAHAN (WAJIB DIPATUHI):\n"
+        . "1. ROTASI 4 CLUSTER KEYWORD & USP UNGGULAN VILLA QURAN:\n"
+        . "   - Cluster 1 (Utama): sekolah tahfidz malang, pesantren tahfidz setara smp sma malang, pesantren tahfidz batu malang\n"
+        . "   - Cluster 2 (USP Pembeda): pesantren digital marketing malang, pesantren content creator, pesantren solopreneur remaja\n"
+        . "   - Cluster 3 (Niat Daftar): biaya sekolah tahfidz malang 2026, pendaftaran sekolah tahfidz malang, pesantren tahfidz ijazah resmi\n"
+        . "   - Cluster 4 (Persona Orang Tua): solusi anak kecanduan gadget, parenting remaja Islami menuju kemandirian & solopreneur\n"
+        . "2. ANTI-KANIBALISME SEO: DILARANG memilih judul atau fokus keyword utama yang sama/mirip dengan 25 artikel yang sudah terbit berikut ini:\n"
+        . (!empty($existing_titles) ? implode("\n", $existing_titles) : '- (Belum ada artikel)');
+    $prompt_hook_explorer .= $anti_cannibal_block;
     
     $payloadExplorer = $leads;
     array_unshift($payloadExplorer, [

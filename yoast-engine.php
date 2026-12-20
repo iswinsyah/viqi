@@ -135,14 +135,27 @@ function analisaHeuristikYoast($konten, $judul, $keyword, $meta_desc) {
         'text' => $outbound_pass ? "Memiliki $outbound_count tautan keluar berotoritas tinggi (.go.id / Wikipedia)." : "Wajib memiliki minimal 2 link keluar mengarah ke web pemerintah (.go.id) atau Wikipedia."
     ];
 
-    // Internal Links (daftar-spmb / brosur / index)
+    // Internal Links (Halaman Pilar /, program.html, biaya.html, daftar-spmb, brosur)
     $internal_count = 0;
     $has_spmb_brosur = false;
     if (preg_match_all('/<a\s+[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)<\/a>/is', $konten, $m_in)) {
         foreach ($m_in[1] as $url) {
-            if (stripos($url, 'daftar-spmb') !== false || stripos($url, 'brosur.php') !== false || stripos($url, 'villaquran') !== false) {
+            if (
+                stripos($url, 'daftar-spmb') !== false
+                || stripos($url, 'brosur.php') !== false
+                || stripos($url, 'program.html') !== false
+                || stripos($url, 'biaya.html') !== false
+                || stripos($url, 'index.html') !== false
+                || stripos($url, 'villaquran') !== false
+            ) {
                 $internal_count++;
-                if (stripos($url, 'daftar-spmb') !== false || stripos($url, 'brosur.php') !== false) {
+                if (
+                    stripos($url, 'daftar-spmb') !== false
+                    || stripos($url, 'brosur.php') !== false
+                    || stripos($url, 'program.html') !== false
+                    || stripos($url, 'biaya.html') !== false
+                    || stripos($url, 'villaquran') !== false
+                ) {
                     $has_spmb_brosur = true;
                 }
             }
@@ -150,9 +163,9 @@ function analisaHeuristikYoast($konten, $judul, $keyword, $meta_desc) {
     }
     $internal_pass = ($internal_count >= 2 && $has_spmb_brosur);
     $checklist_seo[] = [
-        'name' => 'Tautan Internal Website (SPMB & Brosur)',
+        'name' => 'Tautan Internal SILO (Pilar, Program, Biaya, SPMB & Brosur)',
         'status' => $internal_pass ? 'pass' : ($internal_count > 0 ? 'warning' : 'fail'),
-        'text' => $internal_pass ? "Memiliki $internal_count tautan internal relevan (SPMB / Brosur Digital)." : "Wajib memiliki minimal 2 link internal (pendaftaran santri baru & brosur digital)."
+        'text' => $internal_pass ? "Memiliki $internal_count tautan internal SILO relevan." : "Wajib memiliki minimal 2 link internal (halaman utama Sekolah Tahfidz Malang, program/biaya, pendaftaran, atau brosur digital)."
     ];
 
     // Panjang Teks Konten (Minimal 450 Kata)
@@ -288,10 +301,11 @@ INSTRUKSI EDITING & PEMOLESAN WAJIB:
      • Web Pemerintah (contoh: <a href=\"https://kemenag.go.id\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-teal-600 underline\">Kementerian Agama</a> atau <a href=\"https://kemdikbud.go.id\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-teal-600 underline\">Kemendikbud</a>)
      • Wikipedia Indonesia (contoh: <a href=\"https://id.wikipedia.org/wiki/Pondok_Pesantren\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-teal-600 underline\">pondok pesantren</a> atau <a href=\"https://id.wikipedia.org/wiki/Hafiz\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-teal-600 underline\">penghafal Al-Qur'an</a>).
    - Pastikan kata kunci utama juga disebut secara alami di paragraf pertama ini.
-3. WAJIB DI PARAGRAF TERAKHIR (INTERNAL LINKS):
-   - Sisipkan tepat 2 link ke dalam website Villa Quran:
-     • Ke pendaftaran SPMB: <a href=\"daftar-spmb.html\" class=\"text-teal-700 font-bold underline\">pendaftaran santri baru</a> (atau frasa pendaftaran online).
-     • Ke brosur digital: <a href=\"brosur.php\" class=\"text-teal-700 font-bold underline\">brosur digital interaktif</a> (atau frasa rincian kurikulum & biaya).
+3. WAJIB INTERNAL LINKS SILO (PENGUAT RANKING HALAMAN UTAMA & KONVERSI):
+   - Di tengah artikel, sisipkan 1 link ke halaman utama: <a href=\"https://villaquranbaronmalang.com/\" class=\"text-teal-700 font-bold underline\">Sekolah Tahfidz Malang</a> (atau variasi naturalnya).
+   - Di paragraf penutup, sisipkan minimal 2 link ke dalam website Villa Quran:
+     • Ke program/biaya: <a href=\"program.html\" class=\"text-teal-700 font-bold underline\">kurikulum tahfidz &amp; solopreneur</a> atau <a href=\"biaya.html\" class=\"text-teal-700 font-bold underline\">biaya sekolah tahfidz Malang</a>.
+     • Ke pendaftaran / brosur digital: <a href=\"daftar-spmb.html\" class=\"text-teal-700 font-bold underline\">pendaftaran santri baru</a> atau <a href=\"brosur.php\" class=\"text-teal-700 font-bold underline\">brosur digital interaktif</a>.
 4. READABILITY / KETERBACAAN MAKSIMAL:
    - Pecah paragraf yang panjang menjadi paragraf pendek (maksimal 2-3 kalimat per paragraf).
    - Pastikan minimal 30% kalimat memiliki kata transisi mengalir (selain itu, oleh karena itu, misalnya, dengan demikian, di samping itu, namun, sehingga, terlebih lagi).
