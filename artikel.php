@@ -113,8 +113,8 @@ if ($result && $result->num_rows > 0) {
 
     <!-- PAGE HEADER -->
     <section class="bg-teal-700 text-white py-16 text-center px-4">
-        <h1 class="text-4xl font-extrabold mb-4">Blog & Inspirasi Tahfidz</h1>
-        <p class="text-lg text-teal-100 max-w-2xl mx-auto">Kabar terbaru, tips menghafal Al-Quran, dan materi parenting Islami.</p>
+        <h1 class="text-3xl md:text-4xl font-extrabold mb-4">Artikel Sekolah Tahfidz Malang, Parenting &amp; Solopreneur</h1>
+        <p class="text-lg text-teal-100 max-w-2xl mx-auto">Kabar terbaru, tips memilih <a href="index.html" class="underline font-bold text-white hover:text-amber-300">Sekolah Tahfidz Malang</a>, panduan parenting Islami, serta inspirasi santri Content Creator &amp; Digital Marketing.</p>
     </section>
 
     <main class="flex-grow max-w-7xl mx-auto px-4 py-12">
