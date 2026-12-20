@@ -164,72 +164,82 @@ $app_sections = [
     <!-- MAIN APP WRAPPER -->
     <div class="flex-1 flex flex-col h-screen overflow-hidden relative">
         
-        <!-- HEADER TOP BAR -->
-        <header class="h-16 bg-white border-b border-slate-200/80 shadow-xs flex items-center justify-between px-4 md:px-8 z-20 flex-shrink-0">
+        <!-- HEADER TOP BAR (EMERALD DI HP, PUTIH BERSIH DI PC) -->
+        <header class="h-16 bg-[#095d47] md:bg-white text-white md:text-slate-900 border-b border-emerald-800/40 md:border-slate-200/80 shadow-xs flex items-center justify-between px-4 md:px-8 z-20 flex-shrink-0">
             <div class="flex items-center space-x-3">
-                <button id="open-sidebar-yayasan2" class="text-slate-600 hover:text-[#0b8478] md:hidden p-2 rounded-xl hover:bg-slate-100 transition focus:outline-none" title="Buka Menu Ruangan">
-                    <i class="fas fa-bars text-xl"></i>
+                <button id="open-sidebar-yayasan2" class="text-white/90 hover:text-white md:hidden p-2 rounded-xl hover:bg-white/10 transition focus:outline-none" title="Buka Menu Ruangan">
+                    <i class="fas fa-bars text-lg"></i>
                 </button>
                 <div>
-                    <h2 class="font-extrabold text-slate-900 text-base md:text-lg tracking-tight flex items-center gap-2">
-                        <span class="w-2.5 h-2.5 rounded-full bg-[#0b8478] animate-pulse"></span>
+                    <h2 class="font-extrabold text-white md:text-slate-900 text-base md:text-lg tracking-tight leading-tight">
                         Ruang Yayasan
                     </h2>
+                    <p class="hidden md:block text-[11px] font-medium text-slate-400 leading-none mt-0.5">Dashboard / Ruang Yayasan</p>
                 </div>
             </div>
 
             <!-- ACTION CONTROLS -->
-            <div class="flex items-center space-x-3">
-                <a href="https://villaquranindonesia.com" target="_blank" class="text-xs text-[#0b8478] hover:text-teal-800 font-bold bg-teal-50 hover:bg-teal-100/70 border border-teal-200/60 px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 shadow-2xs">
-                    <i class="fas fa-globe"></i>
-                    <span class="hidden sm:inline">Website</span>
+            <div class="flex items-center space-x-2.5 sm:space-x-3">
+                <a href="https://villaquranindonesia.com" target="_blank" class="text-[11px] sm:text-xs font-bold bg-white/15 hover:bg-white/25 text-white border border-white/20 md:bg-white md:hover:bg-slate-50 md:text-slate-700 md:border-slate-200 px-3 py-1.5 rounded-full transition flex items-center gap-1.5 shadow-2xs">
+                    <i class="fas fa-globe md:text-[#0b6f55]"></i>
+                    <span>Website</span>
                 </a>
-                <div class="h-9 w-9 rounded-full bg-[#0b8478] text-white flex items-center justify-center font-black text-xs shadow-md border-2 border-white">
-                    <?= strtoupper(substr($y_nama, 0, 2)) ?>
+                <a href="monitoring-harian.php" title="Monitoring Harian" class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/10 hover:bg-white/20 text-white md:bg-slate-100 md:hover:bg-slate-200 md:text-slate-600 flex items-center justify-center transition relative">
+                    <i class="far fa-bell text-sm"></i>
+                    <span class="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-[#095d47] md:ring-white"></span>
+                </a>
+                <div class="flex items-center gap-1.5 pl-1">
+                    <div class="h-8 w-8 sm:h-9 sm:w-9 rounded-full bg-emerald-500 md:bg-[#0b6f55] text-white flex items-center justify-center font-black text-xs shadow-sm border-2 border-white/40 md:border-emerald-100">
+                        <?= strtoupper(substr($y_nama, 0, 2)) ?>
+                    </div>
+                    <i class="fas fa-chevron-down text-[10px] text-slate-400 hidden md:inline"></i>
                 </div>
             </div>
         </header>
 
         <!-- MAIN SCROLLABLE DASHBOARD -->
-        <main class="flex-1 overflow-x-hidden overflow-y-auto bg-slate-50/70 px-4 py-4 md:p-8 pb-24 md:pb-12">
-            <div class="max-w-6xl mx-auto space-y-4 md:space-y-6">
+        <main class="flex-1 overflow-x-hidden overflow-y-auto bg-[#f4f7f6] px-3.5 py-4 md:p-7 pb-24 md:pb-10">
+            <div class="max-w-6xl mx-auto space-y-4 md:space-y-5">
 
-                <!-- RINGKASAN EKSEKUTIF (4 KPI UTAMA) -->
-                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
-                    <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center gap-3.5">
-                        <div class="w-11 h-11 rounded-xl bg-teal-50 text-[#0b8478] flex items-center justify-center text-lg flex-shrink-0 border border-teal-100">
-                            <i class="fas fa-user-tie"></i>
+                <!-- RINGKASAN EKSEKUTIF (4 KPI UTAMA - HORIZONTAL DI HP, 4 KOLOM DI PC) -->
+                <div class="flex overflow-x-auto no-scrollbar gap-2.5 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:gap-4 pb-1 sm:pb-0">
+                    <div class="min-w-[135px] flex-1 bg-white rounded-2xl p-3 sm:p-4 border border-slate-200/80 shadow-2xs flex items-center justify-between gap-2.5">
+                        <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                            <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-emerald-50 text-[#0b6f55] flex items-center justify-center text-sm sm:text-lg flex-shrink-0 border border-emerald-100">
+                                <i class="fas fa-user-tie"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-[10px] sm:text-[11px] font-semibold text-slate-500 truncate">Total Asatidz</p>
+                                <p class="text-base sm:text-xl font-extrabold text-slate-900 leading-tight"><?= number_format($total_asatidz, 0, ',', '.') ?></p>
+                            </div>
                         </div>
-                        <div class="min-w-0">
-                            <p class="text-[11px] font-semibold text-slate-500 truncate">Total Asatidz</p>
-                            <p class="text-lg md:text-xl font-extrabold text-slate-900 leading-tight"><?= number_format($total_asatidz, 0, ',', '.') ?></p>
-                        </div>
+                        <i class="fas fa-arrow-trend-up text-emerald-500 text-xs hidden sm:block"></i>
                     </div>
-                    <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center gap-3.5">
-                        <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center text-lg flex-shrink-0 border border-blue-100">
+                    <div class="min-w-[135px] flex-1 bg-white rounded-2xl p-3 sm:p-4 border border-slate-200/80 shadow-2xs flex items-center gap-2.5 sm:gap-3">
+                        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center text-sm sm:text-lg flex-shrink-0 border border-sky-100">
                             <i class="fas fa-book-quran"></i>
                         </div>
                         <div class="min-w-0">
-                            <p class="text-[11px] font-semibold text-slate-500 truncate">Santri Aktif</p>
-                            <p class="text-lg md:text-xl font-extrabold text-slate-900 leading-tight"><?= number_format($total_santri, 0, ',', '.') ?></p>
+                            <p class="text-[10px] sm:text-[11px] font-semibold text-slate-500 truncate">Santri Aktif</p>
+                            <p class="text-base sm:text-xl font-extrabold text-slate-900 leading-tight"><?= number_format($total_santri, 0, ',', '.') ?></p>
                         </div>
                     </div>
-                    <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center gap-3.5">
-                        <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center text-lg flex-shrink-0 border border-amber-100">
+                    <div class="min-w-[135px] flex-1 bg-white rounded-2xl p-3 sm:p-4 border border-slate-200/80 shadow-2xs flex items-center gap-2.5 sm:gap-3">
+                        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-sm sm:text-lg flex-shrink-0 border border-amber-100">
                             <i class="fas fa-user-graduate"></i>
                         </div>
                         <div class="min-w-0">
-                            <p class="text-[11px] font-semibold text-slate-500 truncate">Pendaftar PSB</p>
-                            <p class="text-lg md:text-xl font-extrabold text-slate-900 leading-tight"><?= number_format($total_spmb, 0, ',', '.') ?></p>
+                            <p class="text-[10px] sm:text-[11px] font-semibold text-slate-500 truncate">Pendaftar PSB</p>
+                            <p class="text-base sm:text-xl font-extrabold text-slate-900 leading-tight"><?= number_format($total_spmb, 0, ',', '.') ?></p>
                         </div>
                     </div>
-                    <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center gap-3.5">
-                        <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-lg flex-shrink-0 border border-emerald-100">
+                    <div class="min-w-[155px] flex-1 bg-white rounded-2xl p-3 sm:p-4 border border-slate-200/80 shadow-2xs flex items-center gap-2.5 sm:gap-3">
+                        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-sm sm:text-lg flex-shrink-0 border border-emerald-100">
                             <i class="fas fa-wallet"></i>
                         </div>
                         <div class="min-w-0">
-                            <p class="text-[11px] font-semibold text-slate-500 truncate">Saldo Kas Lembaga</p>
-                            <p class="text-base md:text-lg font-extrabold text-slate-900 leading-tight truncate">Rp <?= number_format($saldo_kas, 0, ',', '.') ?></p>
+                            <p class="text-[10px] sm:text-[11px] font-semibold text-slate-500 truncate">Saldo Kas Lembaga</p>
+                            <p class="text-sm sm:text-lg font-extrabold text-slate-900 leading-tight truncate">Rp <?= number_format($saldo_kas, 0, ',', '.') ?></p>
                         </div>
                     </div>
                 </div>
@@ -237,56 +247,92 @@ $app_sections = [
                 <!-- SEARCH BAR INSTAN (CTRL+K / /) -->
                 <div class="relative w-full">
                     <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                    <input type="text" id="androidSearch" placeholder="Cari modul atau fitur yayasan... (tekan / atau Ctrl+K)" 
-                           class="w-full pl-11 pr-20 py-3 rounded-2xl border border-slate-200/90 text-xs md:text-sm focus:outline-none focus:ring-2 focus:ring-[#0b8478] bg-white shadow-xs transition">
+                    <input type="text" id="androidSearch" placeholder="Cari modul atau fitur yayasan..." 
+                           class="w-full pl-11 pr-20 py-2.5 sm:py-3 rounded-2xl border border-slate-200/90 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#0b6f55] bg-white shadow-2xs transition">
                     <button type="button" id="clearSearchBtn" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 hover:text-slate-700 px-2 py-1 rounded-lg">
                         <i class="fas fa-times"></i>
                     </button>
-                    <span id="searchShortcutHint" class="hidden sm:inline-flex items-center gap-1 absolute right-3 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[10px] font-bold border border-slate-200 pointer-events-none">Ctrl + K</span>
+                    <span id="searchShortcutHint" class="inline-flex items-center gap-1 absolute right-3 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[10px] font-bold border border-slate-200 pointer-events-none">Ctrl+K</span>
                 </div>
 
-                <!-- CARD SECTIONS (CLEAN CATEGORY-CODED LAUNCHER) -->
+                <!-- CARD SECTIONS (BENTO TILE LAUNCHER) -->
                 <?php
-                $category_badge_themes = [
-                    'Keuangan'                      => 'bg-emerald-50 text-emerald-700 border-emerald-200/80 group-hover:bg-emerald-600 group-hover:text-white group-hover:border-emerald-600',
-                    'SDM & Pegawai'                 => 'bg-blue-50 text-blue-700 border-blue-200/80 group-hover:bg-blue-600 group-hover:text-white group-hover:border-blue-600',
-                    'Kurikulum AI'                  => 'bg-purple-50 text-purple-700 border-purple-200/80 group-hover:bg-purple-600 group-hover:text-white group-hover:border-purple-600',
-                    'Santri & Asrama'               => 'bg-teal-50 text-[#0b8478] border-teal-200/80 group-hover:bg-[#0b8478] group-hover:text-white group-hover:border-[#0b8478]',
-                    'PSB (Penerimaan Santri Baru)'  => 'bg-amber-50 text-amber-700 border-amber-200/80 group-hover:bg-amber-600 group-hover:text-white group-hover:border-amber-600',
-                    'Ruang Web & Crew AI'           => 'bg-indigo-50 text-indigo-700 border-indigo-200/80 group-hover:bg-indigo-600 group-hover:text-white group-hover:border-indigo-600',
-                    'Tata Kelola'                   => 'bg-slate-100 text-slate-700 border-slate-200 group-hover:bg-slate-700 group-hover:text-white group-hover:border-slate-700',
+                $category_tile_themes = [
+                    'Keuangan' => [
+                        'tile' => 'bg-[#f2fbf7] hover:bg-[#e6f7ef] border-emerald-100 hover:border-emerald-300',
+                        'icon' => 'bg-[#0b8464] text-white',
+                        'header_icon' => 'text-[#0b8464]',
+                    ],
+                    'SDM & Pegawai' => [
+                        'tile' => 'bg-[#f3f9fc] hover:bg-[#e7f3f9] border-sky-100 hover:border-sky-300',
+                        'icon' => 'bg-[#0c7b93] text-white',
+                        'header_icon' => 'text-[#0c7b93]',
+                    ],
+                    'Kurikulum AI' => [
+                        'tile' => 'bg-[#f8f5fc] hover:bg-[#efe9fa] border-purple-100 hover:border-purple-300',
+                        'icon' => 'bg-purple-600 text-white',
+                        'header_icon' => 'text-purple-600',
+                    ],
+                    'Santri & Asrama' => [
+                        'tile' => 'bg-[#f2faf9] hover:bg-[#e5f5f3] border-teal-100 hover:border-teal-300',
+                        'icon' => 'bg-[#0b6f55] text-white',
+                        'header_icon' => 'text-[#0b6f55]',
+                    ],
+                    'PSB (Penerimaan Santri Baru)' => [
+                        'tile' => 'bg-[#fdfaf2] hover:bg-[#faf2df] border-amber-100 hover:border-amber-300',
+                        'icon' => 'bg-amber-600 text-white',
+                        'header_icon' => 'text-amber-600',
+                    ],
+                    'Ruang Web & Crew AI' => [
+                        'tile' => 'bg-[#f4f6fc] hover:bg-[#e8edfa] border-indigo-100 hover:border-indigo-300',
+                        'icon' => 'bg-indigo-600 text-white',
+                        'header_icon' => 'text-indigo-600',
+                    ],
+                    'Tata Kelola' => [
+                        'tile' => 'bg-slate-50 hover:bg-slate-100 border-slate-200/80 hover:border-slate-300',
+                        'icon' => 'bg-slate-700 text-white',
+                        'header_icon' => 'text-slate-700',
+                    ],
                 ];
                 ?>
-                <div id="androidLauncher" class="space-y-4 md:space-y-6">
+                <div id="androidLauncher" class="space-y-4 md:space-y-5">
                     <?php foreach ($app_sections as $sec): 
-                        $badge_cls = $category_badge_themes[$sec['category']] ?? 'bg-teal-50 text-[#0b8478] border-teal-200/80 group-hover:bg-[#0b8478] group-hover:text-white';
+                        $theme = $category_tile_themes[$sec['category']] ?? $category_tile_themes['Keuangan'];
+                        $item_count = count($sec['items']);
+                        $lg_cols = ($item_count === 7) ? 'lg:grid-cols-7' : (($item_count <= 4) ? 'lg:grid-cols-4' : 'lg:grid-cols-4');
                     ?>
-                    <div class="app-section bg-white rounded-3xl p-4 sm:p-6 border border-slate-200/80 shadow-xs">
+                    <div class="app-section bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs">
                         
                         <!-- SECTION HEADER -->
-                        <div class="flex items-center justify-between mb-4 px-1">
+                        <div class="flex items-center justify-between mb-3.5 px-1">
                             <div class="flex items-center gap-2">
-                                <i class="<?= $sec['icon'] ?> text-sm <?= $sec['color'] ?>"></i>
+                                <i class="<?= $sec['icon'] ?> text-sm <?= $theme['header_icon'] ?>"></i>
                                 <h3 class="font-extrabold text-xs sm:text-sm text-slate-800 uppercase tracking-wider">
                                     <?= htmlspecialchars($sec['category']) ?>
                                 </h3>
                             </div>
-                            <span class="text-[11px] font-semibold text-slate-400"><?= count($sec['items']) ?> modul</span>
+                            <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-[10px] font-bold text-slate-500 border border-slate-200/70"><?= $item_count ?> Modul</span>
                         </div>
 
-                        <!-- CLEAN SQUIRCLE ICON GRID -->
-                        <div class="grid grid-cols-4 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7 gap-y-5 sm:gap-y-6 gap-x-2 sm:gap-x-4 items-start justify-items-center">
-                            <?php foreach ($sec['items'] as $item): ?>
-                            <div class="app-item flex flex-col items-center w-full text-center select-none" data-title="<?= strtolower(htmlspecialchars($item['title'])) ?>">
-                                <a href="<?= htmlspecialchars($item['href']) ?>" class="flex flex-col items-center w-full focus:outline-none group">
-                                    <div class="android-icon relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl <?= $badge_cls ?> border shadow-2xs flex items-center justify-center text-xl sm:text-2xl transition-colors duration-200">
-                                        <i class="<?= $item['icon'] ?>"></i>
-                                    </div>
-                                    <span class="text-[11px] sm:text-xs font-semibold text-slate-700 group-hover:text-[#0b8478] mt-2 tracking-tight text-center leading-tight line-clamp-2 max-w-[88px] sm:max-w-[105px] min-h-[28px] transition-colors">
-                                        <?= htmlspecialchars($item['title']) ?>
-                                    </span>
-                                </a>
-                            </div>
+                        <!-- BENTO TILE GRID (3 KOLOM DI HP, 4-7 KOLOM DI PC) -->
+                        <div class="grid grid-cols-3 sm:grid-cols-4 <?= $lg_cols ?> gap-2.5 sm:gap-3.5">
+                            <?php foreach ($sec['items'] as $item): 
+                                $is_live = (strpos($item['href'], 'monitoring-harian.php') !== false);
+                            ?>
+                            <a href="<?= htmlspecialchars($item['href']) ?>" data-title="<?= strtolower(htmlspecialchars($item['title'])) ?>"
+                               class="app-item group relative flex flex-col items-center justify-center text-center rounded-2xl p-3 sm:p-4 border <?= $theme['tile'] ?> transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm select-none focus:outline-none">
+                                <?php if ($is_live): ?>
+                                <span class="absolute top-2 right-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[9px] font-extrabold">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Live
+                                </span>
+                                <?php endif; ?>
+                                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl <?= $theme['icon'] ?> shadow-xs flex items-center justify-center text-lg sm:text-xl mb-2.5 group-hover:scale-105 transition-transform duration-200">
+                                    <i class="<?= $item['icon'] ?>"></i>
+                                </div>
+                                <span class="text-[11px] sm:text-xs font-bold text-slate-700 group-hover:text-slate-900 leading-snug line-clamp-2">
+                                    <?= htmlspecialchars($item['title']) ?>
+                                </span>
+                            </a>
                             <?php endforeach; ?>
                         </div>
 
