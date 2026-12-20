@@ -56,34 +56,34 @@ $curr_file = basename($_SERVER['PHP_SELF']);
     <nav class="flex-1 overflow-y-auto p-4 space-y-1.5 text-xs no-scrollbar">
         <a href="index.php" class="flex items-center gap-3 px-3.5 py-3 rounded-xl <?= ($curr_file === 'index.php') ? 'bg-white text-[#0b8478] font-black shadow-md' : 'text-teal-100 hover:bg-teal-800/60 hover:text-white font-bold' ?> transition">
             <i class="fas fa-home w-4 text-center text-sm"></i>
-            <span>1. Home (Yayasan)</span>
+            <span>Home (Yayasan)</span>
         </a>
         <a href="../admin-absensi-pegawai.php" class="flex items-center gap-3 px-3.5 py-3 rounded-xl <?= ($curr_file === 'admin-absensi-pegawai.php' || $curr_file === 'admin-ustadz.php') ? 'bg-white text-[#0b8478] font-black shadow-md' : 'text-teal-100 hover:bg-teal-800/60 hover:text-white font-bold' ?> transition">
             <i class="fas fa-user-tie w-4 text-center text-sm"></i>
-            <span>2. Ruang Pegawai</span>
+            <span>Ruang Pegawai</span>
         </a>
         <a href="../ruang-santri.php" class="flex items-center gap-3 px-3.5 py-3 rounded-xl <?= ($curr_file === 'ruang-santri.php') ? 'bg-white text-[#0b8478] font-black shadow-md' : 'text-teal-100 hover:bg-teal-800/60 hover:text-white font-bold' ?> transition">
             <i class="fas fa-book-quran w-4 text-center text-sm"></i>
-            <span>3. Ruang Santri</span>
+            <span>Ruang Santri</span>
         </a>
         <a href="../dashboard-orangtua.php" class="flex items-center gap-3 px-3.5 py-3 rounded-xl <?= ($curr_file === 'dashboard-orangtua.php') ? 'bg-white text-[#0b8478] font-black shadow-md' : 'text-teal-100 hover:bg-teal-800/60 hover:text-white font-bold' ?> transition">
             <i class="fas fa-users w-4 text-center text-sm"></i>
-            <span>4. Ruang Orangtua</span>
+            <span>Ruang Orangtua</span>
         </a>
         <a href="../dashboard-psb.php" class="flex items-center gap-3 px-3.5 py-3 rounded-xl <?= ($curr_file === 'dashboard-psb.php' || $curr_file === 'admin-spmb.php') ? 'bg-white text-[#0b8478] font-black shadow-md' : 'text-teal-100 hover:bg-teal-800/60 hover:text-white font-bold' ?> transition">
             <i class="fas fa-user-graduate w-4 text-center text-sm"></i>
-            <span>5. Ruang PSB</span>
+            <span>Ruang PSB</span>
         </a>
         <a href="../dashboard-marketing.php" class="flex items-center gap-3 px-3.5 py-3 rounded-xl <?= ($curr_file === 'dashboard-marketing.php' || $curr_file === 'admin-ai-hub.php') ? 'bg-white text-[#0b8478] font-black shadow-md' : 'text-teal-100 hover:bg-teal-800/60 hover:text-white font-bold' ?> transition">
             <i class="fas fa-globe w-4 text-center text-sm"></i>
-            <span>6. Ruang Web & AI</span>
+            <span>Ruang Web & AI</span>
         </a>
     </nav>
 
     <!-- SIDEBAR FOOTER: KELUAR -->
     <div class="p-4 border-t border-teal-700/60 flex-shrink-0">
-        <a href="../logout-ustadz.php" onclick="return confirm('Yakin ingin keluar dari sistem?');" class="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl bg-rose-600/90 hover:bg-rose-600 text-white font-black text-xs shadow transition">
-            <i class="fas fa-arrow-right-from-bracket"></i> 7. Keluar
+        <a href="../logout-ustadz.php" onclick="return confirmLink(event, this, 'Yakin ingin keluar dari sistem?', {icon:'warning', confirmText:'Ya, Keluar', confirmColor:'#e11d48'});" class="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl bg-rose-600/90 hover:bg-rose-600 text-white font-black text-xs shadow transition">
+            <i class="fas fa-arrow-right-from-bracket"></i> Keluar
         </a>
     </div>
 </aside>
@@ -91,7 +91,7 @@ $curr_file = basename($_SERVER['PHP_SELF']);
 <!-- ========================================================= -->
 <!-- BOTTOM NAVIGATION BAR (HANYA MUNCUL DI MOBILE / md:hidden) -->
 <!-- ========================================================= -->
-<nav class="md:hidden fixed bottom-0 inset-x-0 left-0 right-0 w-full m-0 h-16 bg-[#0b8478] border-t border-teal-700/60 shadow-[0_-4px_25px_rgba(0,0,0,0.25)] z-40 px-2 flex items-center justify-center" style="left:0; right:0; width:100vw; max-width:100%;">
+<nav class="md:hidden fixed bottom-0 inset-x-0 left-0 right-0 w-full m-0 min-h-16 bg-[#0b8478] border-t border-teal-700/60 shadow-[0_-4px_25px_rgba(0,0,0,0.25)] z-40 px-2 py-1.5 pb-safe flex items-center justify-center" style="left:0; right:0; width:100vw; max-width:100%;">
     <div class="w-full max-w-md mx-auto flex items-center justify-around">
         <a href="index.php" class="flex flex-col items-center justify-center flex-1 py-1 <?= ($curr_file === 'index.php') ? 'text-white font-black' : 'text-teal-100 hover:text-white font-bold' ?> text-[10px] transition">
             <div class="w-9 h-7 rounded-full <?= ($curr_file === 'index.php') ? 'bg-white/20' : '' ?> flex items-center justify-center mb-0.5">
@@ -123,7 +123,7 @@ $curr_file = basename($_SERVER['PHP_SELF']);
             </div>
             <span class="text-white">PSB</span>
         </a>
-        <a href="../logout-ustadz.php" onclick="return confirm('Yakin ingin keluar dari sistem?');" class="flex flex-col items-center justify-center flex-1 py-1 text-teal-100 hover:text-rose-200 font-bold text-[10px] transition">
+        <a href="../logout-ustadz.php" onclick="return confirmLink(event, this, 'Yakin ingin keluar dari sistem?', {icon:'warning', confirmText:'Ya, Keluar', confirmColor:'#e11d48'});" class="flex flex-col items-center justify-center flex-1 py-1 text-teal-100 hover:text-rose-200 font-bold text-[10px] transition">
             <div class="w-9 h-7 rounded-full flex items-center justify-center mb-0.5">
                 <i class="fas fa-arrow-right-from-bracket text-base text-teal-100 hover:text-rose-200"></i>
             </div>

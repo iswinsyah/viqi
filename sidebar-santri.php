@@ -46,26 +46,26 @@ $s_id = $_SESSION['santri_id'] ?? 0;
         <!-- 1. BERANDA -->
         <a href="ruang-santri.php" class="flex items-center gap-3 px-3.5 py-3 rounded-xl <?= ($curr_active === 'dashboard_santri' || $curr_active === 'dashboard' || empty($curr_active)) ? 'bg-white text-[#0b8478] font-black shadow-md' : 'text-teal-100 hover:bg-teal-800/60 hover:text-white font-bold' ?> transition">
             <i class="fas fa-house w-4 text-center text-sm"></i>
-            <span>1. Beranda</span>
+            <span>Beranda</span>
         </a>
 
         <!-- 2. IBADAH HARIAN -->
         <a href="ruang-santri.php?view=ibadah_harian" class="flex items-center gap-3 px-3.5 py-3 rounded-xl <?= ($curr_active === 'ibadah_harian') ? 'bg-white text-[#0b8478] font-black shadow-md' : 'text-teal-100 hover:bg-teal-800/60 hover:text-white font-bold' ?> transition">
             <i class="fas fa-mosque w-4 text-center text-sm"></i>
-            <span>2. Ibadah Harian</span>
+            <span>Ibadah Harian</span>
         </a>
 
         <!-- 3. KALENDER AKADEMIK -->
         <a href="kalender-akademik.php" class="flex items-center gap-3 px-3.5 py-3 rounded-xl <?= ($curr_active === 'kalender_akademik') ? 'bg-white text-[#0b8478] font-black shadow-md' : 'text-teal-100 hover:bg-teal-800/60 hover:text-white font-bold' ?> transition">
             <i class="fas fa-calendar-alt w-4 text-center text-sm"></i>
-            <span>3. Kalender Akademik</span>
+            <span>Kalender Akademik</span>
         </a>
     </nav>
 
     <!-- SIDEBAR FOOTER: KELUAR -->
     <div class="p-4 border-t border-teal-700/60 flex-shrink-0">
-        <a href="dashboard.php?action=logout" onclick="return confirm('Yakin ingin keluar dari sistem?');" class="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl bg-rose-600/90 hover:bg-rose-600 text-white font-black text-xs shadow transition">
-            <i class="fas fa-arrow-right-from-bracket"></i> 4. Keluar
+        <a href="dashboard.php?action=logout" onclick="return confirmLink(event, this, 'Yakin ingin keluar dari sistem?', {icon:'warning', confirmText:'Ya, Keluar', confirmColor:'#e11d48'});" class="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl bg-rose-600/90 hover:bg-rose-600 text-white font-black text-xs shadow transition">
+            <i class="fas fa-arrow-right-from-bracket"></i> Keluar
         </a>
     </div>
 </aside>

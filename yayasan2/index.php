@@ -194,38 +194,94 @@ $app_sections = [
         <main class="flex-1 overflow-x-hidden overflow-y-auto bg-slate-50/70 px-4 py-4 md:p-8 pb-24 md:pb-12">
             <div class="max-w-6xl mx-auto space-y-4 md:space-y-6">
 
-                <!-- SEARCH BAR MINIMALIS (ALA ANDROID SEARCH) -->
-                <div class="relative w-full">
-                    <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                    <input type="text" id="androidSearch" placeholder="Cari aplikasi..." 
-                           class="w-full pl-11 pr-4 py-2.5 md:py-3 rounded-2xl border border-slate-200/90 text-xs md:text-sm focus:outline-none focus:ring-2 focus:ring-[#0b8478] bg-white shadow-xs transition">
+                <!-- RINGKASAN EKSEKUTIF (4 KPI UTAMA) -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center gap-3.5">
+                        <div class="w-11 h-11 rounded-xl bg-teal-50 text-[#0b8478] flex items-center justify-center text-lg flex-shrink-0 border border-teal-100">
+                            <i class="fas fa-user-tie"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-[11px] font-semibold text-slate-500 truncate">Total Asatidz</p>
+                            <p class="text-lg md:text-xl font-extrabold text-slate-900 leading-tight"><?= number_format($total_asatidz, 0, ',', '.') ?></p>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center gap-3.5">
+                        <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center text-lg flex-shrink-0 border border-blue-100">
+                            <i class="fas fa-book-quran"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-[11px] font-semibold text-slate-500 truncate">Santri Aktif</p>
+                            <p class="text-lg md:text-xl font-extrabold text-slate-900 leading-tight"><?= number_format($total_santri, 0, ',', '.') ?></p>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center gap-3.5">
+                        <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center text-lg flex-shrink-0 border border-amber-100">
+                            <i class="fas fa-user-graduate"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-[11px] font-semibold text-slate-500 truncate">Pendaftar PSB</p>
+                            <p class="text-lg md:text-xl font-extrabold text-slate-900 leading-tight"><?= number_format($total_spmb, 0, ',', '.') ?></p>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center gap-3.5">
+                        <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-lg flex-shrink-0 border border-emerald-100">
+                            <i class="fas fa-wallet"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-[11px] font-semibold text-slate-500 truncate">Saldo Kas Lembaga</p>
+                            <p class="text-base md:text-lg font-extrabold text-slate-900 leading-tight truncate">Rp <?= number_format($saldo_kas, 0, ',', '.') ?></p>
+                        </div>
+                    </div>
                 </div>
 
-                <!-- CARD SECTIONS (ANDROID APP LAUNCHER STYLE) -->
+                <!-- SEARCH BAR INSTAN (CTRL+K / /) -->
+                <div class="relative w-full">
+                    <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                    <input type="text" id="androidSearch" placeholder="Cari modul atau fitur yayasan... (tekan / atau Ctrl+K)" 
+                           class="w-full pl-11 pr-20 py-3 rounded-2xl border border-slate-200/90 text-xs md:text-sm focus:outline-none focus:ring-2 focus:ring-[#0b8478] bg-white shadow-xs transition">
+                    <button type="button" id="clearSearchBtn" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 hover:text-slate-700 px-2 py-1 rounded-lg">
+                        <i class="fas fa-times"></i>
+                    </button>
+                    <span id="searchShortcutHint" class="hidden sm:inline-flex items-center gap-1 absolute right-3 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[10px] font-bold border border-slate-200 pointer-events-none">Ctrl + K</span>
+                </div>
+
+                <!-- CARD SECTIONS (CLEAN CATEGORY-CODED LAUNCHER) -->
+                <?php
+                $category_badge_themes = [
+                    'Keuangan'                      => 'bg-emerald-50 text-emerald-700 border-emerald-200/80 group-hover:bg-emerald-600 group-hover:text-white group-hover:border-emerald-600',
+                    'SDM & Pegawai'                 => 'bg-blue-50 text-blue-700 border-blue-200/80 group-hover:bg-blue-600 group-hover:text-white group-hover:border-blue-600',
+                    'Kurikulum AI'                  => 'bg-purple-50 text-purple-700 border-purple-200/80 group-hover:bg-purple-600 group-hover:text-white group-hover:border-purple-600',
+                    'Santri & Asrama'               => 'bg-teal-50 text-[#0b8478] border-teal-200/80 group-hover:bg-[#0b8478] group-hover:text-white group-hover:border-[#0b8478]',
+                    'PSB (Penerimaan Santri Baru)'  => 'bg-amber-50 text-amber-700 border-amber-200/80 group-hover:bg-amber-600 group-hover:text-white group-hover:border-amber-600',
+                    'Ruang Web & Crew AI'           => 'bg-indigo-50 text-indigo-700 border-indigo-200/80 group-hover:bg-indigo-600 group-hover:text-white group-hover:border-indigo-600',
+                    'Tata Kelola'                   => 'bg-slate-100 text-slate-700 border-slate-200 group-hover:bg-slate-700 group-hover:text-white group-hover:border-slate-700',
+                ];
+                ?>
                 <div id="androidLauncher" class="space-y-4 md:space-y-6">
-                    <?php foreach ($app_sections as $sec): ?>
-                    <div class="app-section bg-white rounded-3xl p-4 sm:p-6 border border-slate-200/70 shadow-xs">
+                    <?php foreach ($app_sections as $sec): 
+                        $badge_cls = $category_badge_themes[$sec['category']] ?? 'bg-teal-50 text-[#0b8478] border-teal-200/80 group-hover:bg-[#0b8478] group-hover:text-white';
+                    ?>
+                    <div class="app-section bg-white rounded-3xl p-4 sm:p-6 border border-slate-200/80 shadow-xs">
                         
-                        <!-- SECTION HEADER (1-2 WORDS ONLY) -->
-                        <div class="flex items-center gap-2 mb-4 px-1">
-                            <i class="<?= $sec['icon'] ?> text-sm <?= $sec['color'] ?>"></i>
-                            <h3 class="font-extrabold text-xs sm:text-sm text-slate-700 uppercase tracking-wider">
-                                <?= htmlspecialchars($sec['category']) ?>
-                            </h3>
+                        <!-- SECTION HEADER -->
+                        <div class="flex items-center justify-between mb-4 px-1">
+                            <div class="flex items-center gap-2">
+                                <i class="<?= $sec['icon'] ?> text-sm <?= $sec['color'] ?>"></i>
+                                <h3 class="font-extrabold text-xs sm:text-sm text-slate-800 uppercase tracking-wider">
+                                    <?= htmlspecialchars($sec['category']) ?>
+                                </h3>
+                            </div>
+                            <span class="text-[11px] font-semibold text-slate-400"><?= count($sec['items']) ?> modul</span>
                         </div>
 
-                        <!-- ANDROID SQUIRCLE ICON GRID (4 KOLOM DI HP, 6-7 KOLOM DI PC) -->
+                        <!-- CLEAN SQUIRCLE ICON GRID -->
                         <div class="grid grid-cols-4 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7 gap-y-5 sm:gap-y-6 gap-x-2 sm:gap-x-4 items-start justify-items-center">
                             <?php foreach ($sec['items'] as $item): ?>
                             <div class="app-item flex flex-col items-center w-full text-center select-none" data-title="<?= strtolower(htmlspecialchars($item['title'])) ?>">
                                 <a href="<?= htmlspecialchars($item['href']) ?>" class="flex flex-col items-center w-full focus:outline-none group">
-                                    
-                                    <!-- SQUIRCLE ICON ANDROID -->
-                                    <div class="android-icon relative w-14 h-14 sm:w-16 sm:h-16 rounded-[22px] sm:rounded-[24px] bg-gradient-to-br <?= $item['bg'] ?> text-white shadow-sm flex items-center justify-center text-xl sm:text-2xl border border-white/25">
+                                    <div class="android-icon relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl <?= $badge_cls ?> border shadow-2xs flex items-center justify-center text-xl sm:text-2xl transition-colors duration-200">
                                         <i class="<?= $item['icon'] ?>"></i>
                                     </div>
-
-                                    <!-- CAPTION MENU -->
                                     <span class="text-[11px] sm:text-xs font-semibold text-slate-700 group-hover:text-[#0b8478] mt-2 tracking-tight text-center leading-tight line-clamp-2 max-w-[88px] sm:max-w-[105px] min-h-[28px] transition-colors">
                                         <?= htmlspecialchars($item['title']) ?>
                                     </span>
@@ -254,43 +310,61 @@ $app_sections = [
     <script>
     document.addEventListener('DOMContentLoaded', function() {
         const searchInput = document.getElementById('androidSearch');
+        const clearBtn = document.getElementById('clearSearchBtn');
+        const shortcutHint = document.getElementById('searchShortcutHint');
         const sections = document.querySelectorAll('.app-section');
         const emptyState = document.getElementById('noAppFound');
 
-        if (searchInput) {
-            searchInput.addEventListener('input', function() {
-                const query = this.value.toLowerCase().trim();
-                let totalVisible = 0;
+        function filterApps() {
+            if (!searchInput) return;
+            const query = searchInput.value.toLowerCase().trim();
+            if (clearBtn && shortcutHint) {
+                clearBtn.classList.toggle('hidden', query === '');
+                shortcutHint.classList.toggle('hidden', query !== '');
+            }
+            let totalVisible = 0;
 
-                sections.forEach(sec => {
-                    let secVisible = 0;
-                    const items = sec.querySelectorAll('.app-item');
+            sections.forEach(sec => {
+                let secVisible = 0;
+                const items = sec.querySelectorAll('.app-item');
 
-                    items.forEach(item => {
-                        const title = item.getAttribute('data-title') || '';
-                        if (!query || title.includes(query)) {
-                            item.classList.remove('hidden');
-                            secVisible++;
-                            totalVisible++;
-                        } else {
-                            item.classList.add('hidden');
-                        }
-                    });
-
-                    if (secVisible === 0 && query !== '') {
-                        sec.classList.add('hidden');
+                items.forEach(item => {
+                    const title = item.getAttribute('data-title') || '';
+                    if (!query || title.includes(query)) {
+                        item.classList.remove('hidden');
+                        secVisible++;
+                        totalVisible++;
                     } else {
-                        sec.classList.remove('hidden');
+                        item.classList.add('hidden');
                     }
                 });
 
-                if (emptyState) {
-                    if (totalVisible === 0) {
-                        emptyState.classList.remove('hidden');
-                    } else {
-                        emptyState.classList.add('hidden');
-                    }
+                sec.classList.toggle('hidden', secVisible === 0 && query !== '');
+            });
+
+            if (emptyState) {
+                emptyState.classList.toggle('hidden', totalVisible !== 0);
+            }
+        }
+
+        if (searchInput) {
+            searchInput.addEventListener('input', filterApps);
+            document.addEventListener('keydown', function(e) {
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+                    e.preventDefault();
+                    searchInput.focus();
+                    searchInput.select();
+                } else if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+                    e.preventDefault();
+                    searchInput.focus();
                 }
+            });
+        }
+        if (clearBtn && searchInput) {
+            clearBtn.addEventListener('click', function() {
+                searchInput.value = '';
+                filterApps();
+                searchInput.focus();
             });
         }
     });
