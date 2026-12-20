@@ -8,6 +8,7 @@ saved_trends_micro.txt
 saved_communities.txt
 saved_seo.txt
 autopilot_status.txt
+saved_used_pixabay_ids.json
 config-key.php
 includes/config-key.php
 config-local.php

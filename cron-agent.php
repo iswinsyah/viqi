@@ -578,55 +578,157 @@ function dapatkanGambarPixabay($keyword) {
     if (empty($pixabay_key)) {
         return '';
     }
-    
-    // Ambil kata kunci pencarian utama (sebelum koma)
-    $clean_keywords = explode(',', $keyword);
+
+    $clean_keywords = explode(',', (string)$keyword);
     $primary_keyword = trim($clean_keywords[0]);
-    if (empty($primary_keyword)) {
-        return '';
-    }
-    
-    // Tambahkan embel-embel bernuansa Islami jika belum ada kata kunci Islami/religius
+
+    // Bangun query aman bernuansa Islami (jika ada unsur orang/wanita/remaja, wajib sertakan hijab)
     $query_string = $primary_keyword;
-    if (!preg_match('/(muslim|islam|hijab|mosque|quran|ramadan|allah|indonesia)/i', $query_string)) {
-        $query_string .= " muslim islamic";
+    if (empty($query_string)) {
+        $query_string = 'quran islamic mosque';
+    } elseif (preg_match('/(woman|girl|female|mother|mom|parent|family|teen|student|child|youth)/i', $query_string)) {
+        if (!preg_match('/(hijab|muslimah)/i', $query_string)) {
+            $query_string .= ' hijab muslim';
+        }
+    } elseif (!preg_match('/(muslim|islam|hijab|mosque|quran|ramadan|allah|calligraphy)/i', $query_string)) {
+        $query_string .= ' islamic muslim';
     }
-    $query = urlencode($query_string);
-    
-    $url = "https://pixabay.com/api/?key=" . $pixabay_key . "&q=" . $query . "&image_type=photo&orientation=horizontal&safesearch=true&per_page=5";
-    
-    $ch = curl_init($url);
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_TIMEOUT, 15);
-    $response = curl_exec($ch);
-    curl_close($ch);
-    
-    if ($response) {
-        $data = json_decode($response, true);
-        if (isset($data['hits']) && count($data['hits']) > 0) {
-            // Ambil acak dari 5 teratas agar bervariasi
-            $idx = rand(0, min(count($data['hits']) - 1, 4));
-            $raw_url = $data['hits'][$idx]['webformatURL'] ?? '';
-            return unduhDanSimpanGambarLokal($raw_url);
-        } else {
-            // Fallback: Jika tidak ditemukan dengan query gabungan, cari dengan kata kunci umum Islami
-            $fallback_url = "https://pixabay.com/api/?key=" . $pixabay_key . "&q=" . urlencode("muslim islamic") . "&image_type=photo&orientation=horizontal&safesearch=true&per_page=5";
-            $ch = curl_init($fallback_url);
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 15);
-            $res_fallback = curl_exec($ch);
-            curl_close($ch);
-            
-            if ($res_fallback) {
-                $data_fallback = json_decode($res_fallback, true);
-                if (isset($data_fallback['hits']) && count($data_fallback['hits']) > 0) {
-                    $idx = rand(0, min(count($data_fallback['hits']) - 1, 4));
-                    $raw_url = $data_fallback['hits'][$idx]['webformatURL'] ?? '';
-                    return unduhDanSimpanGambarLokal($raw_url);
+
+    // Kolam query cadangan bernuansa Islami murni agar tidak terus-menerus mengulang 5 gambar yang sama
+    $islamic_pool_queries = [
+        'quran book islamic calligraphy',
+        'mosque architecture islamic',
+        'hijab muslimah reading quran',
+        'islamic prayer beads quran',
+        'muslim family hijab',
+        'islamic school learning book',
+        'ramadan lantern mosque',
+        'islamic geometric architecture',
+    ];
+    shuffle($islamic_pool_queries);
+    $queries_to_try = array_unique(array_merge([$query_string], array_slice($islamic_pool_queries, 0, 3)));
+
+    // Riwayat 60 Pixabay ID terakhir agar gambar tidak berulang dalam jangka dekat
+    $history_file = __DIR__ . '/saved_used_pixabay_ids.json';
+    $used_ids = [];
+    if (file_exists($history_file)) {
+        $decoded_hist = json_decode(file_get_contents($history_file), true);
+        if (is_array($decoded_hist)) {
+            $used_ids = array_map('intval', $decoded_hist);
+        }
+    }
+
+    // Filter ketat konten non-Islami & perempuan tidak berhijab
+    $blocked_tags = ['bikini', 'swimsuit', 'lingerie', 'sexy', 'alcohol', 'wine', 'beer', 'cocktail', 'church', 'cross', 'christmas', 'buddha', 'temple', 'hindu', 'yoga', 'bikini model', 'nightclub'];
+    $female_tags  = ['woman', 'women', 'girl', 'girls', 'lady', 'female', 'mother', 'mom', 'bride', 'portrait'];
+    $hijab_tags   = ['hijab', 'muslimah', 'niqab', 'abaya', 'headscarf', 'muslim', 'islam', 'islamic', 'ramadan', 'quran'];
+
+    $selectBestHit = function (array $hits, bool $allow_used = false) use ($used_ids, $blocked_tags, $female_tags, $hijab_tags) {
+        $candidates = [];
+        foreach ($hits as $hit) {
+            $pid  = (int)($hit['id'] ?? 0);
+            $url  = $hit['webformatURL'] ?? '';
+            $tags = strtolower((string)($hit['tags'] ?? ''));
+            if ($pid <= 0 || empty($url)) continue;
+
+            if (!$allow_used && in_array($pid, $used_ids, true)) {
+                continue;
+            }
+
+            // Tolak tag sensitif / agama lain
+            $is_blocked = false;
+            foreach ($blocked_tags as $bt) {
+                if (strpos($tags, $bt) !== false) {
+                    $is_blocked = true;
+                    break;
                 }
+            }
+            if ($is_blocked) continue;
+
+            // Jika foto menampilkan perempuan, wajib ada tag hijab/muslim/islamic
+            $has_female = false;
+            foreach ($female_tags as $ft) {
+                if (preg_match('/\b' . preg_quote($ft, '/') . '\b/', $tags)) {
+                    $has_female = true;
+                    break;
+                }
+            }
+            if ($has_female) {
+                $has_hijab = false;
+                foreach ($hijab_tags as $ht) {
+                    if (strpos($tags, $ht) !== false) {
+                        $has_hijab = true;
+                        break;
+                    }
+                }
+                if (!$has_hijab) continue;
+            }
+
+            $candidates[] = $hit;
+        }
+
+        if (empty($candidates)) return null;
+        return $candidates[array_rand($candidates)];
+    };
+
+    $chosen = null;
+    foreach ($queries_to_try as $q_try) {
+        $page = rand(1, 2);
+        $url = "https://pixabay.com/api/?key=" . $pixabay_key . "&q=" . urlencode($q_try) . "&image_type=photo&orientation=horizontal&safesearch=true&per_page=30&page=" . $page;
+        $ch = curl_init($url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+        $response = curl_exec($ch);
+        curl_close($ch);
+
+        if ($response) {
+            $data = json_decode($response, true);
+            $hits = $data['hits'] ?? [];
+            if (empty($hits) && $page > 1) {
+                // Coba halaman 1 jika halaman 2 kosong
+                $url1 = "https://pixabay.com/api/?key=" . $pixabay_key . "&q=" . urlencode($q_try) . "&image_type=photo&orientation=horizontal&safesearch=true&per_page=30&page=1";
+                $ch1 = curl_init($url1);
+                curl_setopt($ch1, CURLOPT_RETURNTRANSFER, true);
+                curl_setopt($ch1, CURLOPT_TIMEOUT, 15);
+                $resp1 = curl_exec($ch1);
+                curl_close($ch1);
+                $data1 = $resp1 ? json_decode($resp1, true) : [];
+                $hits = $data1['hits'] ?? [];
+            }
+
+            if (!empty($hits)) {
+                $chosen = $selectBestHit($hits, false);
+                if ($chosen) break;
             }
         }
     }
+
+    // Fallback darurat jika semua 60 ID terakhir sudah terpakai: ambil kandidat Islami aman dari pool utama
+    if (!$chosen) {
+        $url_fb = "https://pixabay.com/api/?key=" . $pixabay_key . "&q=" . urlencode("quran mosque calligraphy") . "&image_type=photo&orientation=horizontal&safesearch=true&per_page=30&page=1";
+        $ch_fb = curl_init($url_fb);
+        curl_setopt($ch_fb, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch_fb, CURLOPT_TIMEOUT, 15);
+        $resp_fb = curl_exec($ch_fb);
+        curl_close($ch_fb);
+        if ($resp_fb) {
+            $data_fb = json_decode($resp_fb, true);
+            if (!empty($data_fb['hits'])) {
+                $chosen = $selectBestHit($data_fb['hits'], true);
+            }
+        }
+    }
+
+    if ($chosen && !empty($chosen['webformatURL'])) {
+        $chosen_id = (int)$chosen['id'];
+        $used_ids[] = $chosen_id;
+        if (count($used_ids) > 60) {
+            $used_ids = array_slice($used_ids, -60);
+        }
+        @file_put_contents($history_file, json_encode(array_values(array_unique($used_ids))));
+        return unduhDanSimpanGambarLokal($chosen['webformatURL']);
+    }
+
     return '';
 }
 
