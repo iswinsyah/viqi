@@ -9,7 +9,15 @@ require_once __DIR__ . '/../core.php';
 
 class RankTrackerService {
     public static function ensureSchema(mysqli $conn): void {
+        run_once_schema_guard('seo_settings_schema', function () use ($conn) {
+            $conn->query("CREATE TABLE IF NOT EXISTS seo_settings (
+                setting_key VARCHAR(100) PRIMARY KEY,
+                setting_value TEXT NULL,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+            )");
+        });
         run_once_schema_guard('seo_keyword_tracker_schema', function () use ($conn) {
+
             $conn->query("CREATE TABLE IF NOT EXISTS seo_keyword_tracker (
                 id INT AUTO_INCREMENT PRIMARY KEY,
                 keyword VARCHAR(200) NOT NULL UNIQUE,
@@ -59,6 +67,13 @@ class RankTrackerService {
         $oldRank = (int)($row['google_rank'] ?? 0);
 
         $serperKey = defined('SERPER_API_KEY') ? trim((string)SERPER_API_KEY) : '';
+        if ($serperKey === '') {
+            if ($stK = db_query($conn, "SELECT setting_value FROM seo_settings WHERE setting_key = 'serper_api_key' LIMIT 1")) {
+                $rk = $stK->get_result()->fetch_assoc();
+                $serperKey = trim((string)($rk['setting_value'] ?? ''));
+                $stK->close();
+            }
+        }
         $newRank = $oldRank;
         $newPage = (int)($row['google_page'] ?? 0);
         $foundUrl = (string)($row['found_url'] ?? '');

@@ -48,7 +48,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['rank_action'])) {
         } elseif ($act === 'run_now') {
             $checked = RankTrackerService::runAllChecks($conn);
             $rank_notif = 'Pengecekan manual selesai untuk ' . count($checked) . ' kata kunci.';
+        } elseif ($act === 'save_serper_key') {
+            $sk = trim((string)($_POST['serper_api_key'] ?? ''));
+            if ($stS = db_query($conn, "INSERT INTO seo_settings (setting_key, setting_value) VALUES ('serper_api_key', ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)", "s", [$sk])) {
+                $stS->close();
+                $rank_notif = 'Serper API Key berhasil disimpan! Silakan klik Cek Manual Sekarang.';
+            }
         }
+    }
+}
+
+$has_serper_key = defined('SERPER_API_KEY') && trim((string)SERPER_API_KEY) !== '';
+if (!$has_serper_key) {
+    if ($stChkK = db_query($conn, "SELECT setting_value FROM seo_settings WHERE setting_key = 'serper_api_key' LIMIT 1")) {
+        $rChkK = $stChkK->get_result()->fetch_assoc();
+        $has_serper_key = !empty(trim((string)($rChkK['setting_value'] ?? '')));
+        $stChkK->close();
     }
 }
 
@@ -607,6 +622,15 @@ if ($q_posts) {
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2">
+                            <form method="POST" action="" class="flex items-center gap-1.5">
+                                <?= csrf_field() ?>
+                                <input type="hidden" name="rank_action" value="save_serper_key">
+                                <input type="password" name="serper_api_key" placeholder="<?= $has_serper_key ? 'API Key Serper Tersimpan (Ganti?)' : 'Tempel API Key Serper.dev...' ?>" class="px-3 py-2 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#0b6f55] w-44 sm:w-52">
+                                <button type="submit" class="px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold transition shadow-xs whitespace-nowrap" title="Simpan API Key Serper.dev">
+                                    <i class="fas fa-key"></i>
+                                </button>
+                            </form>
+
                             <form method="POST" action="" onsubmit="setButtonLoading(this.querySelector('button'), true, 'Mengecek...');">
                                 <?= csrf_field() ?>
                                 <input type="hidden" name="rank_action" value="run_now">
