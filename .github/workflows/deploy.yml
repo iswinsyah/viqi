@@ -1,40 +1,16 @@
-name: Auto Deploy to Hostinger
+# Auto-deploy ke Hostinger kini berjalan langsung melalui GitHub Webhook -> Hostinger hPanel Git.
+# Workflow ini diset manual (workflow_dispatch) agar tidak memicu error timeout firewall di tab Actions.
+name: Manual Deploy Check
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 jobs:
-  deploy:
-    name: 🚀 Fast Deploy to Hostinger (villaquranindonesia.com)
+  verify:
+    name: ✅ Verify Repository
     runs-on: ubuntu-latest
-    timeout-minutes: 10
     steps:
       - name: 🚚 Checkout Repository
         uses: actions/checkout@v4
-
-      - name: ⚡ FTPS Sync (Port 21)
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          port: 21
-          protocol: ftps
-          local-dir: ./
-          server-dir: ./
-          exclude: |
-            **/.git*
-            **/.git*/**
-            .github/**
-            .agents/**
-            node_modules/**
-            upload/**
-            uploads/**
-            fonts/**
-            scratch/**
-            **/*.mp3
-            config-local.php
-            config-key.php
+      - name: ✅ Repo Ready for Hostinger Git Webhook
+        run: echo "Auto-deploy handled by Hostinger Git Webhook on main."
