@@ -56,8 +56,7 @@ $active_menu = 'master_kelas';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Master Kelas | Panel Yayasan</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <?php require_once __DIR__ . '/../includes/ui-head.php'; ?>
 </head>
 <body class="bg-gray-100 font-sans antialiased text-gray-800 flex h-screen overflow-hidden">
     <?php include 'sidebar.php'; ?>

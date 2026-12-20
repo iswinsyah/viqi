@@ -54,7 +54,8 @@ if (isset($_FILES['ajax_video_file']) && $_FILES['ajax_video_file']['error'] ===
     exit;
 }
 
-// Pastikan baris pengaturan_brosur ada di database
+// Pastikan baris pengaturan_brosur ada di database (1x per versi deploy)
+run_once_schema_guard('pengaturan_brosur_schema', function () use ($conn) {
 $conn->query("CREATE TABLE IF NOT EXISTS pengaturan_brosur (
     id INT PRIMARY KEY DEFAULT 1,
     tahun_ajaran VARCHAR(100) DEFAULT '2026/2027',
@@ -168,6 +169,7 @@ foreach ($columns_to_check as $col => $type) {
         $conn->query("ALTER TABLE pengaturan_brosur ADD COLUMN $col $type");
     }
 }
+});
 
 // Pastikan tabel koleksi_background ada di database
 $conn->query("CREATE TABLE IF NOT EXISTS koleksi_background (

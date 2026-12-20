@@ -53,41 +53,38 @@ run_once_schema_guard('pengaturan_gaji_schema', function () use ($conn) {
 });
  
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_gaji'])) {
-    $gaji_c = (int)$_POST['gaji_grade_c'];
-    $gaji_b = (int)$_POST['gaji_grade_b'];
-    $gaji_a = (int)$_POST['gaji_grade_a'];
-    
-    $gaji_muda = (int)$_POST['gaji_pokok_muda'];
-    $insentif_muda = (int)$_POST['insentif_kpi_muda'];
-    $gaji_utama = (int)$_POST['gaji_pokok_utama'];
-    $insentif_utama = (int)$_POST['insentif_kpi_utama'];
-    
-    $tunj_kepsek_a = (int)$_POST['tunj_kepsek_a'];
-    $tunj_kepsek_b = (int)$_POST['tunj_kepsek_b'];
-    $tunj_kepsek_c = (int)$_POST['tunj_kepsek_c'];
-    
-    $tunj_mahad_a = (int)$_POST['tunj_mahad_a'];
-    $tunj_mahad_b = (int)$_POST['tunj_mahad_b'];
-    $tunj_mahad_c = (int)$_POST['tunj_mahad_c'];
-    
-    $tunj_asrama_a = (int)$_POST['tunj_asrama_a'];
-    $tunj_asrama_b = (int)$_POST['tunj_asrama_b'];
-    $tunj_asrama_c = (int)$_POST['tunj_asrama_c'];
- 
-    $tunj_admin_a = (int)$_POST['tunj_admin_a'];
-    $tunj_admin_b = (int)$_POST['tunj_admin_b'];
-    $tunj_admin_c = (int)$_POST['tunj_admin_c'];
- 
-    $conn->query("UPDATE pengaturan_gaji SET 
-        gaji_grade_c=$gaji_c, gaji_grade_b=$gaji_b, gaji_grade_a=$gaji_a,
-        gaji_pokok_muda=$gaji_muda, insentif_kpi_muda=$insentif_muda,
-        gaji_pokok_utama=$gaji_utama, insentif_kpi_utama=$insentif_utama,
-        tunj_kepsek_a=$tunj_kepsek_a, tunj_kepsek_b=$tunj_kepsek_b, tunj_kepsek_c=$tunj_kepsek_c,
-        tunj_mahad_a=$tunj_mahad_a, tunj_mahad_b=$tunj_mahad_b, tunj_mahad_c=$tunj_mahad_c,
-        tunj_asrama_a=$tunj_asrama_a, tunj_asrama_b=$tunj_asrama_b, tunj_asrama_c=$tunj_asrama_c,
-        tunj_admin_a=$tunj_admin_a, tunj_admin_b=$tunj_admin_b, tunj_admin_c=$tunj_admin_c
-        WHERE id=1");
-    $pesan_sukses = "Pengaturan Gaji & Tunjangan Pegawai berhasil diperbarui!";
+    if (!verify_csrf()) {
+        $pesan_error = "Sesi formulir tidak valid (CSRF). Silakan muat ulang halaman.";
+    } else {
+        $stmt = db_query(
+            $conn,
+            "UPDATE pengaturan_gaji SET 
+                gaji_grade_c=?, gaji_grade_b=?, gaji_grade_a=?,
+                gaji_pokok_muda=?, insentif_kpi_muda=?,
+                gaji_pokok_utama=?, insentif_kpi_utama=?,
+                tunj_kepsek_a=?, tunj_kepsek_b=?, tunj_kepsek_c=?,
+                tunj_mahad_a=?, tunj_mahad_b=?, tunj_mahad_c=?,
+                tunj_asrama_a=?, tunj_asrama_b=?, tunj_asrama_c=?,
+                tunj_admin_a=?, tunj_admin_b=?, tunj_admin_c=?
+                WHERE id=1",
+            str_repeat('i', 19),
+            [
+                (int)$_POST['gaji_grade_c'], (int)$_POST['gaji_grade_b'], (int)$_POST['gaji_grade_a'],
+                (int)$_POST['gaji_pokok_muda'], (int)$_POST['insentif_kpi_muda'],
+                (int)$_POST['gaji_pokok_utama'], (int)$_POST['insentif_kpi_utama'],
+                (int)$_POST['tunj_kepsek_a'], (int)$_POST['tunj_kepsek_b'], (int)$_POST['tunj_kepsek_c'],
+                (int)$_POST['tunj_mahad_a'], (int)$_POST['tunj_mahad_b'], (int)$_POST['tunj_mahad_c'],
+                (int)$_POST['tunj_asrama_a'], (int)$_POST['tunj_asrama_b'], (int)$_POST['tunj_asrama_c'],
+                (int)$_POST['tunj_admin_a'], (int)$_POST['tunj_admin_b'], (int)$_POST['tunj_admin_c'],
+            ]
+        );
+        if ($stmt) {
+            $stmt->close();
+            $pesan_sukses = "Pengaturan Gaji & Tunjangan Pegawai berhasil diperbarui!";
+        } else {
+            $pesan_error = "Gagal menyimpan pengaturan gaji.";
+        }
+    }
 }
  
 $res_gaji = $conn->query("SELECT * FROM pengaturan_gaji WHERE id=1");
@@ -124,8 +121,7 @@ $tunj_admin_c = $data_gaji['tunj_admin_c'] ?? 400000;
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Setting Gaji Pegawai | Panel Yayasan</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <?php require_once __DIR__ . '/../includes/ui-head.php'; ?>
 </head>
 <body class="bg-gray-100 font-sans antialiased text-gray-800 flex h-screen overflow-hidden">
     
@@ -149,8 +145,10 @@ $tunj_admin_c = $data_gaji['tunj_admin_c'] ?? 400000;
             </div>
 
             <?php if(isset($pesan_sukses)) echo "<div class='bg-emerald-100 border border-emerald-200 text-emerald-700 px-4 py-3 rounded-xl mb-6 shadow-sm flex items-center text-xs'><i class='fas fa-check-circle mr-2 text-base'></i> $pesan_sukses</div>"; ?>
+            <?php if(isset($pesan_error)) echo "<div class='bg-rose-100 border border-rose-200 text-rose-700 px-4 py-3 rounded-xl mb-6 shadow-sm flex items-center text-xs'><i class='fas fa-circle-exclamation mr-2 text-base'></i> $pesan_error</div>"; ?>
 
             <form action="" method="POST" class="space-y-6 max-w-4xl">
+                <?= csrf_field() ?>
                 <input type="hidden" name="update_gaji" value="1">
 
                 <!-- 1. INSENTIF USTADZ HONORER -->

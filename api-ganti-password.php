@@ -10,6 +10,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 require_once __DIR__ . '/koneksi.php';
+require_once __DIR__ . '/includes/core.php';
 
 header('Content-Type: application/json');
 
@@ -77,27 +78,23 @@ if (!empty($username) && strtolower($password_baru) === strtolower($username)) {
     exit;
 }
 
-// 3. Self-Healing Schema: Pastikan kolom is_default_password ada di semua tabel terkait
-@$conn->query("ALTER TABLE app_users ADD COLUMN is_default_password TINYINT(1) DEFAULT 1 AFTER status_aktif");
-@$conn->query("ALTER TABLE akun_ustadz ADD COLUMN is_default_password TINYINT(1) DEFAULT 1 AFTER status_pegawai");
-@$conn->query("ALTER TABLE buku_induk_santri ADD COLUMN is_default_password TINYINT(1) DEFAULT 1 AFTER password");
-@$conn->query("ALTER TABLE akun_orangtua ADD COLUMN is_default_password TINYINT(1) DEFAULT 1 AFTER password");
+// 3. Self-Healing Schema: Pastikan kolom is_default_password ada (1x per versi deploy)
+run_once_schema_guard('is_default_password_cols', function () use ($conn) {
+    @$conn->query("ALTER TABLE app_users ADD COLUMN is_default_password TINYINT(1) DEFAULT 1 AFTER status_aktif");
+    @$conn->query("ALTER TABLE akun_ustadz ADD COLUMN is_default_password TINYINT(1) DEFAULT 1 AFTER status_pegawai");
+    @$conn->query("ALTER TABLE buku_induk_santri ADD COLUMN is_default_password TINYINT(1) DEFAULT 1 AFTER password");
+    @$conn->query("ALTER TABLE akun_orangtua ADD COLUMN is_default_password TINYINT(1) DEFAULT 1 AFTER password");
+});
 
 // 4. Enkripsi Password Baru
 $hashed_password = password_hash($password_baru, PASSWORD_DEFAULT);
-$plain_password_escaped = $conn->real_escape_string($password_baru);
-$hash_escaped = $conn->real_escape_string($hashed_password);
-
 $success = false;
 
-// 5. Sinkronisasi Pembaruan Password ke Tabel Utama & Referensi
+// 5. Sinkronisasi Pembaruan Password ke Tabel Utama & Referensi (Prepared Statements)
 // A. Update di app_users
 if (isset($_SESSION['app_user_id'])) {
     $uid = (int)$_SESSION['app_user_id'];
-    $stmt_app = $conn->prepare("UPDATE app_users SET password = ?, is_default_password = 0 WHERE id = ?");
-    if ($stmt_app) {
-        $stmt_app->bind_param("si", $hashed_password, $uid);
-        $stmt_app->execute();
+    if ($stmt_app = db_query($conn, "UPDATE app_users SET password = ?, is_default_password = 0 WHERE id = ?", "si", [$hashed_password, $uid])) {
         $stmt_app->close();
         $success = true;
     }
@@ -106,43 +103,37 @@ if (isset($_SESSION['app_user_id'])) {
 // B. Update di akun_ustadz (untuk Pegawai / Asatidz / Guru / Musyrif)
 if (isset($_SESSION['ustadz_id']) || $user_type === 'pegawai') {
     $ust_id = isset($_SESSION['ustadz_id']) ? (int)$_SESSION['ustadz_id'] : $user_id;
-    $stmt_ust = $conn->prepare("UPDATE akun_ustadz SET password = ?, is_default_password = 0 WHERE id = ?");
-    if ($stmt_ust) {
-        $stmt_ust->bind_param("si", $plain_password_escaped, $ust_id);
-        $stmt_ust->execute();
+    if ($stmt_ust = db_query($conn, "UPDATE akun_ustadz SET password = ?, is_default_password = 0 WHERE id = ?", "si", [$password_baru, $ust_id])) {
         $stmt_ust->close();
         $success = true;
     }
-    // Update juga di app_users yang terhubung
-    $conn->query("UPDATE app_users SET password = '$hash_escaped', is_default_password = 0 WHERE (user_type = 'pegawai' AND ref_id = $ust_id) OR username = '" . $conn->real_escape_string($username) . "'");
+    if ($stmt_au = db_query($conn, "UPDATE app_users SET password = ?, is_default_password = 0 WHERE (user_type = 'pegawai' AND ref_id = ?) OR username = ?", "sis", [$hashed_password, $ust_id, $username])) {
+        $stmt_au->close();
+    }
 }
 
 // C. Update di buku_induk_santri (untuk Santri)
 if (isset($_SESSION['santri_id']) || $user_type === 'santri') {
     $s_id = isset($_SESSION['santri_id']) ? (int)$_SESSION['santri_id'] : $user_id;
-    $stmt_s = $conn->prepare("UPDATE buku_induk_santri SET password = ?, is_default_password = 0 WHERE id = ?");
-    if ($stmt_s) {
-        $stmt_s->bind_param("si", $plain_password_escaped, $s_id);
-        $stmt_s->execute();
+    if ($stmt_s = db_query($conn, "UPDATE buku_induk_santri SET password = ?, is_default_password = 0 WHERE id = ?", "si", [$password_baru, $s_id])) {
         $stmt_s->close();
         $success = true;
     }
-    // Update juga di app_users yang terhubung
-    $conn->query("UPDATE app_users SET password = '$hash_escaped', is_default_password = 0 WHERE (user_type = 'santri' AND ref_id = $s_id) OR username = '" . $conn->real_escape_string($username) . "'");
+    if ($stmt_as = db_query($conn, "UPDATE app_users SET password = ?, is_default_password = 0 WHERE (user_type = 'santri' AND ref_id = ?) OR username = ?", "sis", [$hashed_password, $s_id, $username])) {
+        $stmt_as->close();
+    }
 }
 
 // D. Update di akun_orangtua (untuk Wali Santri)
 if (isset($_SESSION['orangtua_id']) || $user_type === 'walisantri') {
     $o_id = isset($_SESSION['orangtua_id']) ? (int)$_SESSION['orangtua_id'] : $user_id;
-    $stmt_o = $conn->prepare("UPDATE akun_orangtua SET password = ?, is_default_password = 0 WHERE id = ?");
-    if ($stmt_o) {
-        $stmt_o->bind_param("si", $plain_password_escaped, $o_id);
-        $stmt_o->execute();
+    if ($stmt_o = db_query($conn, "UPDATE akun_orangtua SET password = ?, is_default_password = 0 WHERE id = ?", "si", [$password_baru, $o_id])) {
         $stmt_o->close();
         $success = true;
     }
-    // Update juga di app_users yang terhubung
-    $conn->query("UPDATE app_users SET password = '$hash_escaped', is_default_password = 0 WHERE (user_type = 'walisantri' AND ref_id = $o_id) OR username = '" . $conn->real_escape_string($username) . "'");
+    if ($stmt_ao = db_query($conn, "UPDATE app_users SET password = ?, is_default_password = 0 WHERE (user_type = 'walisantri' AND ref_id = ?) OR username = ?", "sis", [$hashed_password, $o_id, $username])) {
+        $stmt_ao->close();
+    }
 }
 
 if ($success) {
