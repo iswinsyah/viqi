@@ -13,6 +13,7 @@ includes/config-key.php
 config-local.php
 .env
 scratch/
+node_modules/
 agent_annual_cp_log.txt
 *.tmp
 *.log

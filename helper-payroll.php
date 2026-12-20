@@ -3,6 +3,7 @@
  * Helper Perhitungan Payroll & Evaluasi Prestasi Kerja Pegawai
  * Yayasan Villa Qur'an Baron Malang
  */
+require_once __DIR__ . '/includes/core.php';
 require_once __DIR__ . '/includes/services/AttendanceService.php';
 
 if (!function_exists('terbilang_rupiah')) {
@@ -36,42 +37,44 @@ if (!function_exists('terbilang_rupiah')) {
     }
 }
 
-// Migration tabel payroll_terkunci dan payroll_periode_lock
-@$conn->query("CREATE TABLE IF NOT EXISTS payroll_periode_lock (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    bulan INT NOT NULL,
-    tahun INT NOT NULL,
-    status_lock ENUM('locked', 'unlocked') DEFAULT 'locked',
-    locked_at DATETIME NOT NULL,
-    total_pegawai INT DEFAULT 0,
-    total_pengeluaran BIGINT DEFAULT 0,
-    catatan VARCHAR(255) DEFAULT NULL,
-    UNIQUE KEY (bulan, tahun)
-)");
+// Migration tabel payroll_terkunci dan payroll_periode_lock (1x per versi deploy)
+run_once_schema_guard('payroll_lock_schema', function () use ($conn) {
+    @$conn->query("CREATE TABLE IF NOT EXISTS payroll_periode_lock (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        bulan INT NOT NULL,
+        tahun INT NOT NULL,
+        status_lock ENUM('locked', 'unlocked') DEFAULT 'locked',
+        locked_at DATETIME NOT NULL,
+        total_pegawai INT DEFAULT 0,
+        total_pengeluaran BIGINT DEFAULT 0,
+        catatan VARCHAR(255) DEFAULT NULL,
+        UNIQUE KEY (bulan, tahun)
+    )");
 
-@$conn->query("CREATE TABLE IF NOT EXISTS payroll_terkunci (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    ustadz_id INT NOT NULL,
-    bulan INT NOT NULL,
-    tahun INT NOT NULL,
-    status_pegawai VARCHAR(50),
-    grade VARCHAR(5),
-    total_skor_kpi DECIMAL(5,2),
-    gaji_pokok INT DEFAULT 0,
-    tunjangan_total INT DEFAULT 0,
-    honor INT DEFAULT 0,
-    total_pertemuan INT DEFAULT 0,
-    sesi_lengkap_count INT DEFAULT 0,
-    sesi_parsial_count INT DEFAULT 0,
-    total_durasi_kbm_menit INT DEFAULT 0,
-    total_penerimaan INT DEFAULT 0,
-    total_potongan INT DEFAULT 0,
-    total_thp INT DEFAULT 0,
-    data_json LONGTEXT,
-    locked_at DATETIME,
-    UNIQUE KEY (ustadz_id, bulan, tahun),
-    KEY (bulan, tahun)
-)");
+    @$conn->query("CREATE TABLE IF NOT EXISTS payroll_terkunci (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        ustadz_id INT NOT NULL,
+        bulan INT NOT NULL,
+        tahun INT NOT NULL,
+        status_pegawai VARCHAR(50),
+        grade VARCHAR(5),
+        total_skor_kpi DECIMAL(5,2),
+        gaji_pokok INT DEFAULT 0,
+        tunjangan_total INT DEFAULT 0,
+        honor INT DEFAULT 0,
+        total_pertemuan INT DEFAULT 0,
+        sesi_lengkap_count INT DEFAULT 0,
+        sesi_parsial_count INT DEFAULT 0,
+        total_durasi_kbm_menit INT DEFAULT 0,
+        total_penerimaan INT DEFAULT 0,
+        total_potongan INT DEFAULT 0,
+        total_thp INT DEFAULT 0,
+        data_json LONGTEXT,
+        locked_at DATETIME,
+        UNIQUE KEY (ustadz_id, bulan, tahun),
+        KEY (bulan, tahun)
+    )");
+});
 
 if (!function_exists('cek_dan_kunci_payroll_otomatis')) {
     function cek_dan_kunci_payroll_otomatis($conn, $selected_month, $selected_year) {

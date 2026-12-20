@@ -16,9 +16,7 @@ $ortu_nama = $_SESSION['orangtua_nama'] ?? 'Orang Tua / Wali';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Ruang Orang Tua | SADIGS 4.0</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <?php require_once __DIR__ . '/includes/ui-head.php'; ?>
     <style>
         body { font-family: 'Plus Jakarta Sans', sans-serif; }
         .tap-highlight-transparent { -webkit-tap-highlight-color: transparent; }
@@ -55,12 +53,6 @@ $ortu_nama = $_SESSION['orangtua_nama'] ?? 'Orang Tua / Wali';
                     <span class="hidden md:inline-block text-[11px] font-medium bg-teal-800/80 text-teal-200 px-2 py-0.5 rounded-full border border-teal-600/40">SADIGS 4.0</span>
                 </div>
                 <div class="flex items-center space-x-3">
-                    <?php if (isset($_SESSION['is_impersonating']) || isset($_SESSION['yayasan_logged_in']) || isset($_SESSION['yayasan2_logged_in'])): ?>
-                    <a href="yayasan2/index.php" class="text-xs text-white hover:text-teal-100 font-bold bg-white/15 hover:bg-white/25 border border-white/20 px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 shadow-xs">
-                        <i class="fas fa-landmark text-teal-200"></i>
-                        <span class="hidden sm:inline">Ruang Yayasan</span>
-                    </a>
-                    <?php endif; ?>
                     <div title="Wali Santri (<?= htmlspecialchars($ortu_nama) ?>)" class="flex items-center group">
                         <div class="w-10 h-10 rounded-full bg-white text-[#0b8478] flex items-center justify-center font-black text-sm shadow-md border-2 border-white/90 overflow-hidden flex-shrink-0">
                             <?= strtoupper(substr($ortu_nama, 0, 1)) ?>

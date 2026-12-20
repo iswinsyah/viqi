@@ -2,53 +2,55 @@
 // Re-trigger deploy for Admin Sekolah tunjangan
 require_once 'auth.php';
 require_once '../koneksi.php';
+require_once __DIR__ . '/../includes/core.php';
 
 $active_menu = 'gaji_asatidz';
 
-// --- SETUP & SELF-HEALING PENGATURAN GAJI ---
-@$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN gaji_grade_c INT DEFAULT 20000");
-@$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN gaji_grade_b INT DEFAULT 22500");
-@$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN gaji_grade_a INT DEFAULT 25000");
-@$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN gaji_pokok_muda INT DEFAULT 2500000");
-@$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN gaji_pokok_utama INT DEFAULT 3500000");
-@$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN tunj_kepsek_a INT DEFAULT 1500000");
-@$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN tunj_kepsek_b INT DEFAULT 1000000");
-@$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN tunj_kepsek_c INT DEFAULT 500000");
-@$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN tunj_mahad_a INT DEFAULT 1500000");
-@$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN tunj_mahad_b INT DEFAULT 1000000");
-@$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN tunj_mahad_c INT DEFAULT 500000");
-@$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN tunj_asrama_a INT DEFAULT 1200000");
-@$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN tunj_asrama_b INT DEFAULT 800000");
-@$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN tunj_asrama_c INT DEFAULT 400000");
-@$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN tunj_admin_a INT DEFAULT 1000000");
-@$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN tunj_admin_b INT DEFAULT 700000");
-@$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN tunj_admin_c INT DEFAULT 400000");
-@$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN insentif_kpi_muda INT DEFAULT 100000");
-@$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN insentif_kpi_utama INT DEFAULT 500000");
- 
-$conn->query("CREATE TABLE IF NOT EXISTS pengaturan_gaji (
-    id INT PRIMARY KEY DEFAULT 1, 
-    gaji_grade_c INT DEFAULT 20000, 
-    gaji_grade_b INT DEFAULT 22500, 
-    gaji_grade_a INT DEFAULT 25000,
-    gaji_pokok_muda INT DEFAULT 2500000,
-    gaji_pokok_utama INT DEFAULT 3500000,
-    tunj_kepsek_a INT DEFAULT 1500000,
-    tunj_kepsek_b INT DEFAULT 1000000,
-    tunj_kepsek_c INT DEFAULT 500000,
-    tunj_mahad_a INT DEFAULT 1500000,
-    tunj_mahad_b INT DEFAULT 1000000,
-    tunj_mahad_c INT DEFAULT 500000,
-    tunj_asrama_a INT DEFAULT 1200000,
-    tunj_asrama_b INT DEFAULT 800000,
-    tunj_asrama_c INT DEFAULT 400000,
-    tunj_admin_a INT DEFAULT 1000000,
-    tunj_admin_b INT DEFAULT 700000,
-    tunj_admin_c INT DEFAULT 400000,
-    insentif_kpi_muda INT DEFAULT 100000,
-    insentif_kpi_utama INT DEFAULT 500000
-)");
-$conn->query("INSERT IGNORE INTO pengaturan_gaji (id) VALUES (1)");
+// --- SETUP & SELF-HEALING PENGATURAN GAJI (1x per versi deploy) ---
+run_once_schema_guard('pengaturan_gaji_schema', function () use ($conn) {
+    $conn->query("CREATE TABLE IF NOT EXISTS pengaturan_gaji (
+        id INT PRIMARY KEY DEFAULT 1, 
+        gaji_grade_c INT DEFAULT 20000, 
+        gaji_grade_b INT DEFAULT 22500, 
+        gaji_grade_a INT DEFAULT 25000,
+        gaji_pokok_muda INT DEFAULT 2500000,
+        gaji_pokok_utama INT DEFAULT 3500000,
+        tunj_kepsek_a INT DEFAULT 1500000,
+        tunj_kepsek_b INT DEFAULT 1000000,
+        tunj_kepsek_c INT DEFAULT 500000,
+        tunj_mahad_a INT DEFAULT 1500000,
+        tunj_mahad_b INT DEFAULT 1000000,
+        tunj_mahad_c INT DEFAULT 500000,
+        tunj_asrama_a INT DEFAULT 1200000,
+        tunj_asrama_b INT DEFAULT 800000,
+        tunj_asrama_c INT DEFAULT 400000,
+        tunj_admin_a INT DEFAULT 1000000,
+        tunj_admin_b INT DEFAULT 700000,
+        tunj_admin_c INT DEFAULT 400000,
+        insentif_kpi_muda INT DEFAULT 100000,
+        insentif_kpi_utama INT DEFAULT 500000
+    )");
+    @$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN gaji_grade_c INT DEFAULT 20000");
+    @$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN gaji_grade_b INT DEFAULT 22500");
+    @$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN gaji_grade_a INT DEFAULT 25000");
+    @$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN gaji_pokok_muda INT DEFAULT 2500000");
+    @$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN gaji_pokok_utama INT DEFAULT 3500000");
+    @$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN tunj_kepsek_a INT DEFAULT 1500000");
+    @$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN tunj_kepsek_b INT DEFAULT 1000000");
+    @$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN tunj_kepsek_c INT DEFAULT 500000");
+    @$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN tunj_mahad_a INT DEFAULT 1500000");
+    @$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN tunj_mahad_b INT DEFAULT 1000000");
+    @$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN tunj_mahad_c INT DEFAULT 500000");
+    @$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN tunj_asrama_a INT DEFAULT 1200000");
+    @$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN tunj_asrama_b INT DEFAULT 800000");
+    @$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN tunj_asrama_c INT DEFAULT 400000");
+    @$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN tunj_admin_a INT DEFAULT 1000000");
+    @$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN tunj_admin_b INT DEFAULT 700000");
+    @$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN tunj_admin_c INT DEFAULT 400000");
+    @$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN insentif_kpi_muda INT DEFAULT 100000");
+    @$conn->query("ALTER TABLE pengaturan_gaji ADD COLUMN insentif_kpi_utama INT DEFAULT 500000");
+    $conn->query("INSERT IGNORE INTO pengaturan_gaji (id) VALUES (1)");
+});
  
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_gaji'])) {
     $gaji_c = (int)$_POST['gaji_grade_c'];

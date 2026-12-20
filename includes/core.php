@@ -209,3 +209,29 @@ if (!function_exists('validate_uploaded_file')) {
         return ['ok' => true, 'ext' => $ext, 'mime' => $mime];
     }
 }
+
+if (!function_exists('run_once_schema_guard')) {
+    /**
+     * Jalankan DDL/migrasi ringan maksimal 1x per versi deploy di server
+     * agar MySQL tidak menerima ratusan CREATE/ALTER TABLE di setiap request.
+     */
+    function run_once_schema_guard(string $key, callable $fn, string $version = '20261220_v1'): void {
+        static $mem_cache = [];
+        $cache_key = $key . '_' . $version;
+        if (isset($mem_cache[$cache_key])) {
+            return;
+        }
+        $marker_dir = rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . 'sadigs_schema_guards';
+        $marker_file = $marker_dir . DIRECTORY_SEPARATOR . md5(__DIR__ . '|' . $cache_key) . '.done';
+        if (is_file($marker_file)) {
+            $mem_cache[$cache_key] = true;
+            return;
+        }
+        $fn();
+        if (!is_dir($marker_dir)) {
+            @mkdir($marker_dir, 0755, true);
+        }
+        @file_put_contents($marker_file, date('c'));
+        $mem_cache[$cache_key] = true;
+    }
+}

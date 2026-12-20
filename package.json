@@ -1,0 +1,24 @@
+{
+  "name": "viqi-2",
+  "version": "1.0.0",
+  "description": "",
+  "main": "cs-hasna-widget.js",
+  "scripts": {
+    "build:css": "tailwindcss -i ./assets/css/src.css -o ./assets/css/app.min.css --minify"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iswinsyah/viqi.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/iswinsyah/viqi/issues"
+  },
+  "homepage": "https://github.com/iswinsyah/viqi#readme",
+  "devDependencies": {
+    "tailwindcss": "^3.4.19"
+  }
+}

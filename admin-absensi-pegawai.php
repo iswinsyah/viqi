@@ -2,6 +2,7 @@
 date_default_timezone_set('Asia/Jakarta');
 require_once 'auth-ustadz.php';
 require_once 'koneksi.php';
+require_once __DIR__ . '/includes/core.php';
 
 $active_menu = 'absensi_pegawai';
 $ustadz_id = $_SESSION['ustadz_id'];
@@ -15,18 +16,20 @@ if (isset($_SESSION['ustadz_id']) && $_SESSION['ustadz_id'] == 9999) {
 
 require_once __DIR__ . '/includes/services/AttendanceService.php';
 
-// --- Jurnal Mengajar Table Initialization ---
-$conn->query("CREATE TABLE IF NOT EXISTS jurnal_mengajar (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    ustadz_id INT NULL,
-    tanggal DATE,
-    kelas VARCHAR(50),
-    mata_pelajaran VARCHAR(100),
-    materi TEXT,
-    absensi TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-)");
-@$conn->query("ALTER TABLE jurnal_mengajar ADD COLUMN ustadz_id INT NULL AFTER id");
+// --- Jurnal Mengajar Table Initialization (dijalankan 1x per versi deploy) ---
+run_once_schema_guard('jurnal_mengajar_schema', function () use ($conn) {
+    $conn->query("CREATE TABLE IF NOT EXISTS jurnal_mengajar (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        ustadz_id INT NULL,
+        tanggal DATE,
+        kelas VARCHAR(50),
+        mata_pelajaran VARCHAR(100),
+        materi TEXT,
+        absensi TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )");
+    @$conn->query("ALTER TABLE jurnal_mengajar ADD COLUMN ustadz_id INT NULL AFTER id");
+});
 
 // --- Handler Hapus Jurnal ---
 if (isset($_GET['hapus_jurnal_id'])) {
@@ -599,8 +602,7 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Ruang Pegawai | SADIGS Villa Quran</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <?php require_once __DIR__ . '/includes/ui-head.php'; ?>
     <!-- Library untuk scan QR Code -->
     <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
     <style>
@@ -991,9 +993,11 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
                                             class="text-[10px] text-white/80 font-mono"><?= date('d F Y', strtotime($latest_update['created_at'])) ?></span>
                                     </div>
                                     <h3 class="font-bold text-sm sm:text-base mt-1.5">
-                                        <?= htmlspecialchars($latest_update['judul']) ?></h3>
+                                        <?= htmlspecialchars($latest_update['judul']) ?>
+                                    </h3>
                                     <p class="text-xs text-white/90 mt-1 leading-relaxed whitespace-pre-wrap">
-                                        <?= htmlspecialchars($latest_update['konten']) ?></p>
+                                        <?= htmlspecialchars($latest_update['konten']) ?>
+                                    </p>
                                 </div>
                             </div>
                             <button onclick="dismissUpdateBanner(<?= $latest_update['id'] ?>)"
@@ -1061,7 +1065,8 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
                                             <p class="text-xs font-bold text-slate-800"><?= htmlspecialchars($j['nama_mapel']) ?>
                                             </p>
                                             <p class="text-[10px] text-gray-500 font-medium">Kelas:
-                                                <?= htmlspecialchars($j['nama_kelas']) ?></p>
+                                                <?= htmlspecialchars($j['nama_kelas']) ?>
+                                            </p>
                                         </div>
                                     </div>
                                 <?php endforeach; ?>
@@ -1651,9 +1656,11 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
                                         <div class="text-[10px] text-emerald-200 font-semibold mb-0.5 uppercase tracking-wide">
                                             Total Durasi Riil</div>
                                         <div class="text-xl font-black text-white"><?= $total_jam_kbm ?> Jam
-                                            <?= $sisa_menit_kbm ?> Mnt</div>
+                                            <?= $sisa_menit_kbm ?> Mnt
+                                        </div>
                                         <div class="text-[9px] text-emerald-200/70 mt-0.5">
-                                            <?= number_format($total_menit_kbm) ?> Menit Terakumulasi</div>
+                                            <?= number_format($total_menit_kbm) ?> Menit Terakumulasi
+                                        </div>
                                     </div>
                                     <div class="bg-white/10 backdrop-blur-xs rounded-xl p-3 border border-white/10">
                                         <div class="text-[10px] text-emerald-200 font-semibold mb-0.5 uppercase tracking-wide">
@@ -1728,7 +1735,8 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
                                                         </td>
                                                         <td class="px-3 py-3 text-center whitespace-nowrap">
                                                             <div class="font-bold text-slate-700 text-xs"><?= $jam_msk ?> s/d
-                                                                <?= $jam_plg ?></div>
+                                                                <?= $jam_plg ?>
+                                                            </div>
                                                         </td>
                                                         <td class="px-3 py-3 text-center whitespace-nowrap">
                                                             <span
@@ -1738,11 +1746,13 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
                                                         </td>
                                                         <td class="px-3 py-3 text-left">
                                                             <div class="font-semibold text-slate-700 text-[11px]">
-                                                                <?= htmlspecialchars($sesi['status_label'] ?? '-') ?></div>
+                                                                <?= htmlspecialchars($sesi['status_label'] ?? '-') ?>
+                                                            </div>
                                                             <?php if (!empty($sesi['keterangan'])): ?>
                                                                 <div class="text-[10px] text-slate-500 italic truncate max-w-xs"
                                                                     title="<?= htmlspecialchars($sesi['keterangan']) ?>">
-                                                                    <?= htmlspecialchars($sesi['keterangan']) ?></div>
+                                                                    <?= htmlspecialchars($sesi['keterangan']) ?>
+                                                                </div>
                                                             <?php endif; ?>
                                                         </td>
                                                     </tr>
@@ -2000,13 +2010,16 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
                                                                 class="text-rose-800 font-bold"><?= htmlspecialchars($st['kelas_sekarang']) ?></span>
                                                         </div>
                                                         <div class="text-[10px] text-gray-500">Kamar:
-                                                            <?= htmlspecialchars($st['kamar_asrama'] ?? 'Asrama') ?></div>
+                                                            <?= htmlspecialchars($st['kamar_asrama'] ?? 'Asrama') ?>
+                                                        </div>
                                                     </td>
                                                     <td class="px-3 py-3">
                                                         <div class="font-bold text-rose-800">
-                                                            <?= htmlspecialchars($st['gejala_keluhan']) ?></div>
+                                                            <?= htmlspecialchars($st['gejala_keluhan']) ?>
+                                                        </div>
                                                         <div class="text-[10px] text-amber-700 font-medium">
-                                                            <?= htmlspecialchars($st['status_kesehatan']) ?></div>
+                                                            <?= htmlspecialchars($st['status_kesehatan']) ?>
+                                                        </div>
                                                     </td>
                                                     <td class="px-3 py-3 font-semibold text-slate-700">
                                                         <div><?= htmlspecialchars($st['nama_musyrif'] ?? 'Musyrif') ?></div>
@@ -2049,7 +2062,8 @@ $persen_tepat_waktu_kbm = ($total_sesi_kbm > 0) ? round(($sesi_tepat_waktu_kbm /
                         <div class="px-6 py-4 border-b flex justify-between items-center bg-gray-50">
                             <h3
                                 class="font-bold text-gray-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
-                                <i class="fas fa-qrcode text-emerald-600"></i> Scan QR Ruang Kelas</h3>
+                                <i class="fas fa-qrcode text-emerald-600"></i> Scan QR Ruang Kelas
+                            </h3>
                             <button type="button" onclick="tutupScannerKelas()"
                                 class="text-gray-400 hover:text-red-500 text-lg">&times;</button>
                         </div>

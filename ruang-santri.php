@@ -1,43 +1,46 @@
 <?php
 require_once 'auth-santri.php';
 require_once 'koneksi.php';
+require_once __DIR__ . '/includes/core.php';
 $santri_id = $_SESSION['santri_id'];
 $santri_nama = $_SESSION['santri_nama'];
 $view = $_GET['view'] ?? 'default';
 
-// --- TABLE CREATION & MIGRATIONS FOR IBADAH HARIAN ---
-$conn->query("CREATE TABLE IF NOT EXISTS ibadah_harian_santri (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    santri_id INT NOT NULL,
-    tanggal DATE NOT NULL,
-    sholat_subuh ENUM('Jamaah di Masjid', 'Jamaah di Mushola Asrama', 'Munfarid', 'Udzur Syar\\'i') DEFAULT 'Munfarid',
-    sholat_dhuhur ENUM('Jamaah di Masjid', 'Jamaah di Mushola Asrama', 'Munfarid', 'Udzur Syar\\'i') DEFAULT 'Munfarid',
-    sholat_ashar ENUM('Jamaah di Masjid', 'Jamaah di Mushola Asrama', 'Munfarid', 'Udzur Syar\\'i') DEFAULT 'Munfarid',
-    sholat_maghrib ENUM('Jamaah di Masjid', 'Jamaah di Mushola Asrama', 'Munfarid', 'Udzur Syar\\'i') DEFAULT 'Munfarid',
-    sholat_isya ENUM('Jamaah di Masjid', 'Jamaah di Mushola Asrama', 'Munfarid', 'Udzur Syar\\'i') DEFAULT 'Munfarid',
-    sholat_tahajud TINYINT(1) DEFAULT 0,
-    sholat_witir TINYINT(1) DEFAULT 0,
-    sholat_qobliyah_subuh TINYINT(1) DEFAULT 0,
-    sholat_dhuha TINYINT(1) DEFAULT 0,
-    sholat_qobli_dhuhur TINYINT(1) DEFAULT 0,
-    sholat_bakdiyah_dhuhur TINYINT(1) DEFAULT 0,
-    sholat_qobliyah_ashar TINYINT(1) DEFAULT 0,
-    sholat_bakdiyah_maghrib TINYINT(1) DEFAULT 0,
-    sholat_qobliyah_isya TINYINT(1) DEFAULT 0,
-    sholat_bakdiyah_isya TINYINT(1) DEFAULT 0,
-    puasa_senin TINYINT(1) DEFAULT 0,
-    puasa_kamis TINYINT(1) DEFAULT 0,
-    is_haid TINYINT(1) DEFAULT 0,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    UNIQUE KEY (santri_id, tanggal)
-)");
+// --- TABLE CREATION & MIGRATIONS FOR IBADAH HARIAN (dijalankan 1x per versi deploy) ---
+run_once_schema_guard('ibadah_harian_santri_schema', function () use ($conn) {
+    $conn->query("CREATE TABLE IF NOT EXISTS ibadah_harian_santri (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        santri_id INT NOT NULL,
+        tanggal DATE NOT NULL,
+        sholat_subuh ENUM('Jamaah di Masjid', 'Jamaah di Mushola Asrama', 'Munfarid', 'Udzur Syar\\'i') DEFAULT 'Munfarid',
+        sholat_dhuhur ENUM('Jamaah di Masjid', 'Jamaah di Mushola Asrama', 'Munfarid', 'Udzur Syar\\'i') DEFAULT 'Munfarid',
+        sholat_ashar ENUM('Jamaah di Masjid', 'Jamaah di Mushola Asrama', 'Munfarid', 'Udzur Syar\\'i') DEFAULT 'Munfarid',
+        sholat_maghrib ENUM('Jamaah di Masjid', 'Jamaah di Mushola Asrama', 'Munfarid', 'Udzur Syar\\'i') DEFAULT 'Munfarid',
+        sholat_isya ENUM('Jamaah di Masjid', 'Jamaah di Mushola Asrama', 'Munfarid', 'Udzur Syar\\'i') DEFAULT 'Munfarid',
+        sholat_tahajud TINYINT(1) DEFAULT 0,
+        sholat_witir TINYINT(1) DEFAULT 0,
+        sholat_qobliyah_subuh TINYINT(1) DEFAULT 0,
+        sholat_dhuha TINYINT(1) DEFAULT 0,
+        sholat_qobli_dhuhur TINYINT(1) DEFAULT 0,
+        sholat_bakdiyah_dhuhur TINYINT(1) DEFAULT 0,
+        sholat_qobliyah_ashar TINYINT(1) DEFAULT 0,
+        sholat_bakdiyah_maghrib TINYINT(1) DEFAULT 0,
+        sholat_qobliyah_isya TINYINT(1) DEFAULT 0,
+        sholat_bakdiyah_isya TINYINT(1) DEFAULT 0,
+        puasa_senin TINYINT(1) DEFAULT 0,
+        puasa_kamis TINYINT(1) DEFAULT 0,
+        is_haid TINYINT(1) DEFAULT 0,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY (santri_id, tanggal)
+    )");
 
-@$conn->query("ALTER TABLE ibadah_harian_santri ADD COLUMN is_haid TINYINT(1) DEFAULT 0 AFTER puasa_kamis");
-@$conn->query("ALTER TABLE ibadah_harian_santri ADD COLUMN status_validasi ENUM('Pending', 'Disetujui', 'Ditolak') DEFAULT 'Pending' AFTER is_haid");
-@$conn->query("ALTER TABLE ibadah_harian_santri ADD COLUMN catatan_musyrif TEXT NULL AFTER status_validasi");
-@$conn->query("ALTER TABLE ibadah_harian_santri ADD COLUMN validated_by INT NULL AFTER catatan_musyrif");
-@$conn->query("ALTER TABLE ibadah_harian_santri ADD COLUMN validated_at DATETIME NULL AFTER validated_by");
+    @$conn->query("ALTER TABLE ibadah_harian_santri ADD COLUMN is_haid TINYINT(1) DEFAULT 0 AFTER puasa_kamis");
+    @$conn->query("ALTER TABLE ibadah_harian_santri ADD COLUMN status_validasi ENUM('Pending', 'Disetujui', 'Ditolak') DEFAULT 'Pending' AFTER is_haid");
+    @$conn->query("ALTER TABLE ibadah_harian_santri ADD COLUMN catatan_musyrif TEXT NULL AFTER status_validasi");
+    @$conn->query("ALTER TABLE ibadah_harian_santri ADD COLUMN validated_by INT NULL AFTER catatan_musyrif");
+    @$conn->query("ALTER TABLE ibadah_harian_santri ADD COLUMN validated_at DATETIME NULL AFTER validated_by");
+});
 
 // Fetch profile data santri
 $res_santri = $conn->query("SELECT * FROM buku_induk_santri WHERE id = $santri_id LIMIT 1");
@@ -247,9 +250,7 @@ if ($view === 'ibadah_harian') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Ruang Siswa / Santri | SADIGS 4.0</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <?php require_once __DIR__ . '/includes/ui-head.php'; ?>
     <style>
         body { font-family: 'Plus Jakarta Sans', sans-serif; }
         .tap-highlight-transparent { -webkit-tap-highlight-color: transparent; }
@@ -468,12 +469,6 @@ if ($view === 'ibadah_harian') {
                     <span class="hidden md:inline-block text-[11px] font-medium bg-teal-800/80 text-teal-200 px-2 py-0.5 rounded-full border border-teal-600/40">SADIGS 4.0</span>
                 </div>
                 <div class="flex items-center space-x-3">
-                    <?php if (isset($_SESSION['is_impersonating']) || isset($_SESSION['yayasan_logged_in']) || isset($_SESSION['yayasan2_logged_in'])): ?>
-                    <a href="yayasan2/index.php" class="text-xs text-white hover:text-teal-100 font-bold bg-white/15 hover:bg-white/25 border border-white/20 px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 shadow-xs">
-                        <i class="fas fa-landmark text-teal-200"></i>
-                        <span class="hidden sm:inline">Ruang Yayasan</span>
-                    </a>
-                    <?php endif; ?>
                     <a href="santri-profil.php" title="Profil Ananda (<?= htmlspecialchars($santri_nama) ?>)" class="flex items-center group focus:outline-none">
                         <div class="w-10 h-10 rounded-full bg-white text-[#0b8478] flex items-center justify-center font-black text-sm shadow-md border-2 border-white/90 overflow-hidden flex-shrink-0 group-hover:scale-105 transition-transform">
                             <?php if (!empty($foto_santri)): ?>

@@ -1,6 +1,7 @@
 <?php
 require_once 'auth-ustadz.php';
 require_once 'koneksi.php';
+require_once __DIR__ . '/includes/core.php';
 require_once __DIR__ . '/includes/services/WaNotificationService.php';
 if (file_exists(__DIR__ . '/config-key.php')) {
     require_once __DIR__ . '/config-key.php';
@@ -47,30 +48,32 @@ if ($q_dyn_loc && $q_dyn_loc->num_rows > 0) {
     }
 }
 
-// --- BUAT TABEL OTOMATIS ---
-$conn->query("CREATE TABLE IF NOT EXISTS absensi_pegawai (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    ustadz_id INT NOT NULL,
-    waktu_absen DATETIME NOT NULL,
-    jenis_absen VARCHAR(50) DEFAULT 'Harian',
-    status_kehadiran VARCHAR(20) DEFAULT 'Masuk',
-    koordinat_pegawai VARCHAR(100),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-)");
+// --- BUAT TABEL OTOMATIS (dijalankan 1x per versi deploy) ---
+run_once_schema_guard('absensi_pegawai_schema', function () use ($conn) {
+    $conn->query("CREATE TABLE IF NOT EXISTS absensi_pegawai (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        ustadz_id INT NOT NULL,
+        waktu_absen DATETIME NOT NULL,
+        jenis_absen VARCHAR(50) DEFAULT 'Harian',
+        status_kehadiran VARCHAR(20) DEFAULT 'Masuk',
+        koordinat_pegawai VARCHAR(100),
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )");
 
-// Self-healing: Tambahkan kolom status_kehadiran & shift jika belum ada
-@$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN status_kehadiran VARCHAR(20) DEFAULT 'Masuk' AFTER jenis_absen");
-@$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN shift VARCHAR(20) DEFAULT 'Shift 1' AFTER status_kehadiran");
-@$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN keterangan VARCHAR(255) DEFAULT NULL AFTER koordinat_pegawai");
-@$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN durasi_kerja VARCHAR(50) DEFAULT NULL AFTER keterangan");
-@$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN jadwal_id INT NULL AFTER shift");
-@$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN mapel_id INT NULL AFTER jadwal_id");
-@$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN kelas_id INT NULL AFTER mapel_id");
-@$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN jam_ke INT NULL AFTER kelas_id");
-@$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN nama_mapel VARCHAR(150) NULL AFTER jam_ke");
-@$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN nama_kelas VARCHAR(100) NULL AFTER nama_mapel");
-@$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN lokasi_tugas VARCHAR(255) DEFAULT NULL AFTER koordinat_pegawai");
-@$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN foto VARCHAR(255) DEFAULT NULL AFTER keterangan");
+    // Self-healing: Tambahkan kolom status_kehadiran & shift jika belum ada
+    @$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN status_kehadiran VARCHAR(20) DEFAULT 'Masuk' AFTER jenis_absen");
+    @$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN shift VARCHAR(20) DEFAULT 'Shift 1' AFTER status_kehadiran");
+    @$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN keterangan VARCHAR(255) DEFAULT NULL AFTER koordinat_pegawai");
+    @$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN durasi_kerja VARCHAR(50) DEFAULT NULL AFTER keterangan");
+    @$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN jadwal_id INT NULL AFTER shift");
+    @$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN mapel_id INT NULL AFTER jadwal_id");
+    @$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN kelas_id INT NULL AFTER mapel_id");
+    @$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN jam_ke INT NULL AFTER kelas_id");
+    @$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN nama_mapel VARCHAR(150) NULL AFTER jam_ke");
+    @$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN nama_kelas VARCHAR(100) NULL AFTER nama_mapel");
+    @$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN lokasi_tugas VARCHAR(255) DEFAULT NULL AFTER koordinat_pegawai");
+    @$conn->query("ALTER TABLE absensi_pegawai ADD COLUMN foto VARCHAR(255) DEFAULT NULL AFTER keterangan");
+});
 
 function json_response($status, $message, $data = [])
 {
