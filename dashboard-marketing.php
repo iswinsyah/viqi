@@ -615,6 +615,15 @@ if ($q_posts) {
                                 <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold">
                                     Auto 2x/Hari (07:00 &amp; 16:00 WIB)
                                 </span>
+                                <?php if ($has_serper_key): ?>
+                                <span class="px-2.5 py-0.5 rounded-full bg-teal-50 text-[#0b6f55] border border-teal-200 text-[10px] font-extrabold">
+                                    <i class="fas fa-circle-check mr-1"></i> API Serper Aktif
+                                </span>
+                                <?php else: ?>
+                                <span class="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-extrabold">
+                                    API Serper Belum Diset
+                                </span>
+                                <?php endif; ?>
                             </h2>
                             <p class="text-xs text-gray-500 mt-1">
                                 Dipantau otomatis oleh Agent SEO (AI Lokal / Google SERP API). Anda juga dapat menambah keyword baru atau memperbarui posisi incognito secara langsung.
