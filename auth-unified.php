@@ -420,7 +420,7 @@ function syncLegacySessions($user) {
         $_SESSION['ustadz_nama'] = $user['nama_lengkap'] ?? '';
         $_SESSION['ustadz_role'] = $user['roles'] ?? '';
         
-        if (empty($_SESSION['is_impersonating']) && hasAnyRole(['super_admin', 'ketua_yayasan', 'sekretaris_yayasan', 'bendahara_yayasan', 'web', 'marketing'])) {
+        if (empty($_SESSION['is_impersonating']) && hasAnyRole(['super_admin', 'ketua_yayasan', 'sekretaris_yayasan', 'bendahara_yayasan'])) {
             $_SESSION['admin_logged_in'] = true;
             $_SESSION['yayasan2_logged_in'] = true;
         } else {

@@ -19,8 +19,7 @@ function getRedirectDestinationByRole($user_data) {
         || in_array('super_admin', $roles) 
         || in_array('ketua_yayasan', $roles) 
         || in_array('sekretaris_yayasan', $roles) 
-        || in_array('bendahara_yayasan', $roles)
-        || in_array('pengurus_yayasan', $roles);
+        || in_array('bendahara_yayasan', $roles);
 
     if ($is_yayasan) {
         return 'yayasan2/index.php';
@@ -63,6 +62,8 @@ if (isset($_SESSION['app_user_id']) || isset($_SESSION['app_username'])) {
 $error = '';
 if (isset($_GET['blocked'])) {
     $error = "🚨 AKUN DINONAKTIFKAN: Akun Anda telah dimatikan oleh sistem karena terdeteksi melakukan manipulasi absensi (Fake GPS / ketidakjujuran). Akun HANYA BISA DIAKTIFKAN KEMBALI setelah Anda menghadap langsung kepada Ketua Yayasan.";
+} elseif (($_GET['error'] ?? '') === 'akses_ditolak') {
+    $error = "🔒 AKSES DITOLAK: Ruangan tersebut hanya dapat diakses oleh Ketua Yayasan, Sekretaris Yayasan, atau Bendahara Yayasan.";
 }
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {

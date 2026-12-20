@@ -40,7 +40,6 @@ if (!$has_yayasan_role) {
         'ketua_yayasan',
         'sekretaris_yayasan',
         'bendahara_yayasan',
-        'pengurus_yayasan',
     ];
 
     if (
