@@ -1,20 +1,25 @@
 <?php
 require_once 'koneksi.php';
+require_once __DIR__ . '/includes/core.php';
 $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 $sql = "SELECT * FROM artikel WHERE id = $id AND (status = 'publish' OR (status = 'jadwalkan' AND published_at <= NOW()))";
 $result = $conn->query($sql);
 
 if (!$result || $result->num_rows == 0) {
+    http_response_code(404);
     die("<h2 style='text-align:center; padding: 50px; font-family:sans-serif;'>Artikel tidak ditemukan atau telah dihapus. <br><a href='artikel.php'>Kembali ke Blog</a></h2>");
 }
 $art = $result->fetch_assoc();
 
-// Self-healing kolom views & tambah jumlah pembaca artikel
-$chk_v = $conn->query("SHOW COLUMNS FROM artikel LIKE 'views'");
-if ($chk_v && $chk_v->num_rows == 0) {
-    @$conn->query("ALTER TABLE artikel ADD COLUMN views INT DEFAULT 0 AFTER status");
-}
+// Self-healing kolom views (1x per versi deploy) & tambah jumlah pembaca artikel
+run_once_schema_guard('artikel_views_col', function () use ($conn) {
+    $chk_v = $conn->query("SHOW COLUMNS FROM artikel LIKE 'views'");
+    if ($chk_v && $chk_v->num_rows == 0) {
+        @$conn->query("ALTER TABLE artikel ADD COLUMN views INT DEFAULT 0 AFTER status");
+    }
+});
 @$conn->query("UPDATE artikel SET views = COALESCE(views, 0) + 1 WHERE id = $id");
+$canonical_url = 'https://' . ($_SERVER['HTTP_HOST'] ?? 'villaquranbaronmalang.com') . '/artikel-detail.php?id=' . $id;
 $imgUrl = !empty($art['gambar_cover']) ? $art['gambar_cover'] : 'https://images.unsplash.com/photo-1585036156171-384164a8c675?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80';
 // Pastikan og:image menggunakan URL absolut agar thumbnail muncul di Facebook & WhatsApp
 if (!empty($imgUrl) && strpos($imgUrl, 'http') !== 0) {
@@ -38,11 +43,13 @@ $seo_keywords = !empty($art['meta_keywords']) ? $art['meta_keywords'] : "pondok 
     <meta name="description" content="<?= htmlspecialchars($seo_desc) ?>">
     <meta name="keywords" content="<?= htmlspecialchars($seo_keywords) ?>">
     <meta name="author" content="Villa Quran Baron Malang">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="<?= htmlspecialchars($canonical_url) ?>">
     <!-- Open Graph Tags untuk memunculkan Thumbnail di WhatsApp & Facebook -->
     <meta property="og:title" content="<?= htmlspecialchars($seo_title) ?>">
     <meta property="og:description" content="<?= htmlspecialchars($seo_desc) ?>">
     <meta property="og:image" content="<?= htmlspecialchars($imgUrl) ?>">
-    <meta property="og:url" content="https://<?= $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'] ?>">
+    <meta property="og:url" content="<?= htmlspecialchars($canonical_url) ?>">
     <meta property="og:type" content="article">
     
     <!-- Twitter Card & Meta Tambahan agar Thumbnail Link menjadi BESAR saat dishare -->
@@ -50,8 +57,31 @@ $seo_keywords = !empty($art['meta_keywords']) ? $art['meta_keywords'] : "pondok 
     <meta name="twitter:title" content="<?= htmlspecialchars($seo_title) ?>">
     <meta name="twitter:description" content="<?= htmlspecialchars($seo_desc) ?>">
     <meta name="twitter:image" content="<?= htmlspecialchars($imgUrl) ?>">
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="assets/css/app.min.css">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script type="application/ld+json">
+    <?= json_encode([
+        '@context' => 'https://schema.org',
+        '@type' => 'Article',
+        'headline' => $art['judul'],
+        'description' => $seo_desc,
+        'image' => [$imgUrl],
+        'datePublished' => date('c', strtotime($tgl_rilis)),
+        'author' => [
+            '@type' => 'Organization',
+            'name' => !empty($art['penulis']) ? $art['penulis'] : 'Villa Quran Baron Malang',
+        ],
+        'publisher' => [
+            '@type' => 'EducationalOrganization',
+            'name' => 'Sekolah Tahfidz Villa Quran Baron Malang',
+            'url' => 'https://villaquranbaronmalang.com/',
+        ],
+        'mainEntityOfPage' => [
+            '@type' => 'WebPage',
+            '@id' => $canonical_url,
+        ],
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>
+    </script>
     <style>
         /* Style dasar untuk konten artikel yang panjang agar enak dibaca */
         .artikel-konten p { margin-bottom: 1.5em; line-height: 1.8; color: #374151; font-size: 1.125rem; }
@@ -118,8 +148,17 @@ $seo_keywords = !empty($art['meta_keywords']) ? $art['meta_keywords'] : "pondok 
     </header>
 
     <main class="flex-grow max-w-4xl mx-auto px-4 py-10 w-full">
+        <!-- Breadcrumb SILO Navigasi -->
+        <nav aria-label="Breadcrumb" class="text-xs text-gray-500 mb-4 flex items-center gap-2 flex-wrap">
+            <a href="index.html" class="hover:text-emerald-700 font-semibold">Sekolah Tahfidz Malang</a>
+            <span>/</span>
+            <a href="artikel.php" class="hover:text-emerald-700 font-semibold">Artikel</a>
+            <span>/</span>
+            <span class="text-gray-700 truncate max-w-xs sm:max-w-md"><?= htmlspecialchars($art['judul']) ?></span>
+        </nav>
+
         <article class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-            <img src="<?= $imgUrl ?>" alt="Cover" class="w-full h-64 md:h-96 object-cover">
+            <img src="<?= htmlspecialchars($imgUrl) ?>" alt="<?= htmlspecialchars($art['judul']) ?>" class="w-full h-64 md:h-96 object-cover">
             
             <div class="p-8 md:p-12">
                 <!-- Meta Data -->
@@ -144,7 +183,7 @@ $seo_keywords = !empty($art['meta_keywords']) ? $art['meta_keywords'] : "pondok 
                         <i class="fas fa-stop text-lg"></i>
                     </button>
                     <div class="hidden md:block">
-                        <h4 class="font-bold text-gray-800">Dengarkan Artikel</h4>
+                        <p class="font-bold text-gray-800">Dengarkan Artikel</p>
                         <p class="text-sm text-gray-500">Biarkan browser membacakan untuk Anda.</p>
                     </div>
                 </div>
@@ -152,6 +191,19 @@ $seo_keywords = !empty($art['meta_keywords']) ? $art['meta_keywords'] : "pondok 
                 <!-- Konten Murni HTML dari TinyMCE -->
                 <div class="artikel-konten">
                     <?= $art['konten'] ?>
+                </div>
+
+                <!-- Kotak SILO Internal Link Penguat Ranking Halaman Pilar -->
+                <div class="mt-10 p-6 rounded-2xl bg-emerald-50 border border-emerald-100">
+                    <h2 class="text-lg font-extrabold text-emerald-950 mb-2">Pelajari Program Unggulan Villa Quran Baron Malang</h2>
+                    <p class="text-sm text-gray-700 leading-relaxed mb-4">
+                        Ingin mengetahui lebih jauh tentang <a href="index.html" class="text-emerald-700 font-bold underline">Sekolah Tahfidz Malang</a> dengan sistem asrama nyaman ala villa dan ijazah kesetaraan SMP–SMA resmi negara?
+                    </p>
+                    <div class="flex flex-wrap gap-2.5 text-xs font-bold">
+                        <a href="program.html" class="px-4 py-2 rounded-xl bg-white text-emerald-800 border border-emerald-200 hover:bg-emerald-700 hover:text-white transition">Kurikulum Solopreneur &amp; Digital Marketing</a>
+                        <a href="biaya.html" class="px-4 py-2 rounded-xl bg-white text-emerald-800 border border-emerald-200 hover:bg-emerald-700 hover:text-white transition">Biaya Sekolah Tahfidz Malang</a>
+                        <a href="brosur.php" class="px-4 py-2 rounded-xl bg-emerald-700 text-white hover:bg-emerald-800 transition">Buka Brosur Digital</a>
+                    </div>
                 </div>
             </div>
         </article>
