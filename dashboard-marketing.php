@@ -45,6 +45,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['rank_action'])) {
                     $rank_notif = 'Posisi ranking berhasil diperbarui.';
                 }
             }
+        } elseif ($act === 'run_now') {
+            $checked = RankTrackerService::runAllChecks($conn);
+            $rank_notif = 'Pengecekan manual selesai untuk ' . count($checked) . ' kata kunci.';
         }
     }
 }
@@ -603,14 +606,24 @@ if ($q_posts) {
                             </p>
                         </div>
 
-                        <form method="POST" action="" class="flex items-center gap-2">
-                            <?= csrf_field() ?>
-                            <input type="hidden" name="rank_action" value="add_keyword">
-                            <input type="text" name="new_keyword" required placeholder="Tambah keyword baru..." class="px-3 py-2 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#0b6f55] w-48 sm:w-56">
-                            <button type="submit" class="px-3.5 py-2 rounded-xl bg-[#0b6f55] hover:bg-[#095d47] text-white text-xs font-bold transition shadow-xs whitespace-nowrap">
-                                <i class="fas fa-plus mr-1"></i> Tambah
-                            </button>
-                        </form>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <form method="POST" action="" onsubmit="setButtonLoading(this.querySelector('button'), true, 'Mengecek...');">
+                                <?= csrf_field() ?>
+                                <input type="hidden" name="rank_action" value="run_now">
+                                <button type="submit" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition shadow-xs whitespace-nowrap flex items-center gap-1.5">
+                                    <i class="fas fa-rotate"></i> Cek Manual Sekarang
+                                </button>
+                            </form>
+
+                            <form method="POST" action="" class="flex items-center gap-2">
+                                <?= csrf_field() ?>
+                                <input type="hidden" name="rank_action" value="add_keyword">
+                                <input type="text" name="new_keyword" required placeholder="Tambah keyword baru..." class="px-3 py-2 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#0b6f55] w-44 sm:w-52">
+                                <button type="submit" class="px-3.5 py-2 rounded-xl bg-[#0b6f55] hover:bg-[#095d47] text-white text-xs font-bold transition shadow-xs whitespace-nowrap">
+                                    <i class="fas fa-plus mr-1"></i> Tambah
+                                </button>
+                            </form>
+                        </div>
                     </div>
 
                     <?php if (!empty($rank_notif)): ?>
