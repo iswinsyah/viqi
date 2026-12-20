@@ -12,8 +12,10 @@ if ($result && $result->num_rows > 0) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kumpulan Artikel & Berita | Villa Quran Baron Malang</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <title>Artikel Sekolah Tahfidz Malang, Parenting & Solopreneur | Villa Quran Baron</title>
+    <meta name="description" content="Kumpulan artikel edukasi, tips memilih sekolah tahfidz di Malang, panduan parenting Islami, serta wawasan santri Content Creator, Digital Marketing, dan Solopreneur.">
+    <link rel="canonical" href="https://villaquranbaronmalang.com/artikel.php">
+    <link rel="stylesheet" href="assets/css/app.min.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800;900&family=Oswald:wght@400;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">

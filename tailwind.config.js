@@ -2,6 +2,7 @@
 module.exports = {
   content: [
     "./*.php",
+    "./*.html",
     "./yayasan2/*.php",
     "./includes/**/*.php",
     "./assets/js/*.js"
