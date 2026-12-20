@@ -1547,6 +1547,35 @@ if (($current_hour >= '07' || $force_yoast_old) && (!$yoast_old_done || $force_y
 }
 
 // =========================================================================================
+// AGENT PANTAU RANKING KEYWORD GOOGLE (OTOMATIS 2x SEHARI: 07:00 & 16:00 WIB)
+// =========================================================================================
+$rank_log_file = __DIR__ . '/agent_rank_tracker_log.txt';
+$rank_slot = '';
+if ((int)$current_hour >= 16) {
+    $rank_slot = 'sore';
+} elseif ((int)$current_hour >= 7) {
+    $rank_slot = 'pagi';
+}
+$rank_marker = "RANK_SUCCESS_{$today}_{$rank_slot}";
+$rank_done = ($rank_slot === '') || (file_exists($rank_log_file) && strpos(file_get_contents($rank_log_file), $rank_marker) !== false);
+$force_rank = ($force === 'rank');
+
+if ((!$rank_done && $rank_slot !== '') || $force_rank) {
+    logAgent("======= MEMULAI AGENT PANTAU RANKING KEYWORD ($today - Sesi " . ($rank_slot ?: 'manual') . ") =======");
+    pastikanKoneksiDb();
+    require_once __DIR__ . '/includes/services/RankTrackerService.php';
+    $rankResults = RankTrackerService::runAllChecks($conn);
+    logAgent("✅ Agent Rank Tracker selesai memantau " . count($rankResults) . " keyword.");
+    if ($rank_slot !== '') {
+        @file_put_contents($rank_log_file, $rank_marker . "\n", FILE_APPEND);
+    }
+    if ($force_rank) {
+        echo "<br><b>✅ Selesai memantau " . count($rankResults) . " keyword.</b><br>";
+        exit;
+    }
+}
+
+// =========================================================================================
 // AGENT COMMUNITY SCOUT MANDIRI (Tiap Hari, Jam 07:00)
 // =========================================================================================
 $community_done = false;

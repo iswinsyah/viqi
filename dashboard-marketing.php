@@ -1,8 +1,61 @@
 <?php
 require_once 'auth.php';
 require_once 'koneksi.php';
+require_once __DIR__ . '/includes/services/RankTrackerService.php';
 
 $active_menu = 'dashboard_marketing';
+
+// Inisialisasi & Handler Tabel Pantau Keyword Google (Auto 2x/hari via cron-agent.php)
+RankTrackerService::ensureSchema($conn);
+$rank_notif = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['rank_action'])) {
+    if (!verify_csrf()) {
+        $rank_notif = 'Sesi formulir tidak valid (CSRF). Silakan muat ulang halaman.';
+    } else {
+        $act = $_POST['rank_action'];
+        if ($act === 'add_keyword') {
+            $new_kw = trim((string)($_POST['new_keyword'] ?? ''));
+            if ($new_kw !== '') {
+                if ($st = db_query($conn, "INSERT IGNORE INTO seo_keyword_tracker (keyword, source_method) VALUES (?, 'Menunggu Cek Agent')", "s", [$new_kw])) {
+                    $st->close();
+                    $rank_notif = "Kata kunci '" . e($new_kw) . "' berhasil ditambahkan ke pantauan.";
+                }
+            }
+        } elseif ($act === 'delete_keyword') {
+            $del_id = (int)($_POST['keyword_id'] ?? 0);
+            if ($del_id > 0 && ($st = db_query($conn, "DELETE FROM seo_keyword_tracker WHERE id = ?", "i", [$del_id]))) {
+                $st->close();
+                $rank_notif = 'Kata kunci berhasil dihapus dari pantauan.';
+            }
+        } elseif ($act === 'manual_update') {
+            $upd_id   = (int)($_POST['keyword_id'] ?? 0);
+            $upd_rank = max(0, (int)($_POST['manual_rank'] ?? 0));
+            $upd_page = ($upd_rank > 0) ? (int)ceil($upd_rank / 10) : 0;
+            if ($upd_id > 0) {
+                $old_r = 0;
+                if ($stGet = db_query($conn, "SELECT google_rank FROM seo_keyword_tracker WHERE id = ? LIMIT 1", "i", [$upd_id])) {
+                    $rg = $stGet->get_result()->fetch_assoc();
+                    $old_r = (int)($rg['google_rank'] ?? 0);
+                    $stGet->close();
+                }
+                $now = date('Y-m-d H:i:s');
+                if ($stUpd = db_query($conn, "UPDATE seo_keyword_tracker SET prev_rank = ?, google_page = ?, google_rank = ?, source_method = 'Update Manual Incognito', last_checked_at = ? WHERE id = ?", "iiisi", [$old_r, $upd_page, $upd_rank, $now, $upd_id])) {
+                    $stUpd->close();
+                    $rank_notif = 'Posisi ranking berhasil diperbarui.';
+                }
+            }
+        }
+    }
+}
+
+$tracked_keywords = [];
+$res_kw_trk = $conn->query("SELECT * FROM seo_keyword_tracker ORDER BY id ASC");
+if ($res_kw_trk) {
+    while ($rk = $res_kw_trk->fetch_assoc()) {
+        $tracked_keywords[] = $rk;
+    }
+}
 
 // Self-healing kolom tambahan pada visitor_footprints dan artikel
 $chk_se = $conn->query("SHOW COLUMNS FROM visitor_footprints LIKE 'search_engine'");
@@ -532,6 +585,129 @@ if ($q_posts) {
                                 </table>
                             </div>
                         <?php endif; ?>
+                    </div>
+                </div>
+
+                <!-- PANTAU RANKING KEYWORD GOOGLE (AUTO 2x/HARI: 07:00 & 16:00 WIB) -->
+                <div class="bg-white rounded-2xl shadow-xs border border-gray-100 p-6">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
+                        <div>
+                            <h2 class="font-bold text-gray-900 text-base flex items-center gap-2">
+                                <i class="fas fa-ranking-star text-[#0b6f55]"></i> Pantau Posisi Keyword di Google
+                                <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold">
+                                    Auto 2x/Hari (07:00 &amp; 16:00 WIB)
+                                </span>
+                            </h2>
+                            <p class="text-xs text-gray-500 mt-1">
+                                Dipantau otomatis oleh Agent SEO (AI Lokal / Google SERP API). Anda juga dapat menambah keyword baru atau memperbarui posisi incognito secara langsung.
+                            </p>
+                        </div>
+
+                        <form method="POST" action="" class="flex items-center gap-2">
+                            <?= csrf_field() ?>
+                            <input type="hidden" name="rank_action" value="add_keyword">
+                            <input type="text" name="new_keyword" required placeholder="Tambah keyword baru..." class="px-3 py-2 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#0b6f55] w-48 sm:w-56">
+                            <button type="submit" class="px-3.5 py-2 rounded-xl bg-[#0b6f55] hover:bg-[#095d47] text-white text-xs font-bold transition shadow-xs whitespace-nowrap">
+                                <i class="fas fa-plus mr-1"></i> Tambah
+                            </button>
+                        </form>
+                    </div>
+
+                    <?php if (!empty($rank_notif)): ?>
+                    <div class="mb-4 px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
+                        <i class="fas fa-circle-check text-emerald-600"></i>
+                        <span><?= $rank_notif ?></span>
+                    </div>
+                    <?php endif; ?>
+
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-100 text-xs">
+                            <thead class="bg-gray-50 text-gray-600">
+                                <tr>
+                                    <th class="px-3 py-3 text-center font-bold w-12">No</th>
+                                    <th class="px-4 py-3 text-left font-bold">Kata Kunci yang Dipantau</th>
+                                    <th class="px-4 py-3 text-center font-bold">Posisi Halaman Google</th>
+                                    <th class="px-4 py-3 text-center font-bold">Posisi Ranking</th>
+                                    <th class="px-4 py-3 text-left font-bold">Status &amp; Terakhir Dicek</th>
+                                    <th class="px-3 py-3 text-right font-bold">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100">
+                                <?php if (empty($tracked_keywords)): ?>
+                                    <tr><td colspan="6" class="text-center py-6 text-gray-400 italic">Belum ada kata kunci yang dipantau.</td></tr>
+                                <?php else: foreach ($tracked_keywords as $idx => $tk):
+                                    $gPage = (int)($tk['google_page'] ?? 0);
+                                    $gRank = (int)($tk['google_rank'] ?? 0);
+                                    $pRank = (int)($tk['prev_rank'] ?? 0);
+                                    $diff  = ($pRank > 0 && $gRank > 0) ? ($pRank - $gRank) : 0;
+
+                                    if ($gPage === 1) {
+                                        $pageBadge = 'bg-emerald-100 text-emerald-800 border-emerald-200';
+                                    } elseif ($gPage >= 2 && $gPage <= 3) {
+                                        $pageBadge = 'bg-amber-50 text-amber-800 border-amber-200';
+                                    } elseif ($gPage > 3) {
+                                        $pageBadge = 'bg-sky-50 text-sky-700 border-sky-200';
+                                    } else {
+                                        $pageBadge = 'bg-gray-100 text-gray-500 border-gray-200';
+                                    }
+                                ?>
+                                <tr class="hover:bg-gray-50/80 transition">
+                                    <td class="px-3 py-3 text-center font-bold text-gray-400"><?= $idx + 1 ?></td>
+                                    <td class="px-4 py-3">
+                                        <div class="font-bold text-gray-900"><?= e($tk['keyword']) ?></div>
+                                        <?php if (!empty($tk['found_url'])): ?>
+                                            <a href="<?= e($tk['found_url']) ?>" target="_blank" class="text-[10px] text-[#0b6f55] hover:underline truncate block max-w-xs"><?= e($tk['found_url']) ?></a>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="px-4 py-3 text-center">
+                                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-extrabold border <?= $pageBadge ?>">
+                                            <?= $gPage > 0 ? 'Halaman ' . $gPage : 'Belum Terdata' ?>
+                                        </span>
+                                    </td>
+                                    <td class="px-4 py-3 text-center">
+                                        <?php if ($gRank > 0): ?>
+                                            <span class="font-black text-sm text-gray-900">#<?= $gRank ?></span>
+                                            <?php if ($diff > 0): ?>
+                                                <span class="ml-1 text-[10px] font-extrabold text-emerald-600">▲ +<?= $diff ?></span>
+                                            <?php elseif ($diff < 0): ?>
+                                                <span class="ml-1 text-[10px] font-extrabold text-rose-600">▼ <?= $diff ?></span>
+                                            <?php endif; ?>
+                                        <?php else: ?>
+                                            <span class="text-gray-400 font-semibold">-</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <div class="text-[11px] font-semibold text-gray-700"><?= e($tk['source_method'] ?? 'Menunggu Agent') ?></div>
+                                        <?php if (!empty($tk['notes'])): ?>
+                                            <div class="text-[10px] text-gray-500 line-clamp-1 max-w-xs" title="<?= e($tk['notes']) ?>"><?= e($tk['notes']) ?></div>
+                                        <?php endif; ?>
+                                        <div class="text-[10px] text-gray-400 mt-0.5">
+                                            <?= !empty($tk['last_checked_at']) ? date('d M Y H:i', strtotime($tk['last_checked_at'])) . ' WIB' : 'Menunggu jadwal 07:00 / 16:00' ?>
+                                        </div>
+                                    </td>
+                                    <td class="px-3 py-3 text-right whitespace-nowrap">
+                                        <form method="POST" action="" class="inline-flex items-center gap-1 mr-1">
+                                            <?= csrf_field() ?>
+                                            <input type="hidden" name="rank_action" value="manual_update">
+                                            <input type="hidden" name="keyword_id" value="<?= (int)$tk['id'] ?>">
+                                            <input type="number" name="manual_rank" min="0" max="200" value="<?= $gRank ?>" class="w-14 px-2 py-1 border border-gray-200 rounded-lg text-[11px] text-center font-bold" title="Isi urutan ranking (mis. 24)">
+                                            <button type="submit" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-600 text-[10px] font-bold transition" title="Simpan Ranking">
+                                                <i class="fas fa-check"></i>
+                                            </button>
+                                        </form>
+                                        <form method="POST" action="" class="inline" onsubmit="return confirm('Hapus kata kunci ini?');">
+                                            <?= csrf_field() ?>
+                                            <input type="hidden" name="rank_action" value="delete_keyword">
+                                            <input type="hidden" name="keyword_id" value="<?= (int)$tk['id'] ?>">
+                                            <button type="submit" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-600 hover:text-white text-rose-600 text-[10px] font-bold transition" title="Hapus">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                                <?php endforeach; endif; ?>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
 

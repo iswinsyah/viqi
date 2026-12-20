@@ -9,6 +9,7 @@ saved_communities.txt
 saved_seo.txt
 autopilot_status.txt
 saved_used_pixabay_ids.json
+agent_rank_tracker_log.txt
 config-key.php
 includes/config-key.php
 config-local.php
