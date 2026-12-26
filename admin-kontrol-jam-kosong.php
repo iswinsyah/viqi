@@ -590,6 +590,23 @@ foreach (['diknas', 'diniyah', 'solopreneur'] as $p) {
                             <span>Realisasi KBM:</span>
                             <span class="text-blue-700 font-extrabold"><?= $stats_pilar['diknas']['tot_jurnal'] ?> / <?= $stats_pilar['diknas']['tot_jadwal'] ?> JP (<?= $stats_pilar['diknas']['persentase'] ?>%)</span>
                         </div>
+                        <div class="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between gap-2 no-print">
+                            <a href="?tab=diknas&bulan=<?= $filter_bulan ?>&tahun=<?= $filter_tahun ?>" class="text-[11px] font-bold text-blue-700 hover:underline">
+                                Buka Tab Diknas &rarr;
+                            </a>
+                            <?php if (($is_kepsek || $is_super_admin) && !$is_diknas_valid): ?>
+                                <button type="button"
+                                        onclick="bukaModalValidasiFromBtn(this)"
+                                        data-kategori="diknas"
+                                        data-role="Kepala Sekolah"
+                                        data-jadwal="<?= (int)$stats_pilar['diknas']['tot_jadwal'] ?>"
+                                        data-terisi="<?= (int)$stats_pilar['diknas']['tot_jurnal'] ?>"
+                                        data-guru="<?= (int)$stats_pilar['diknas']['guru_aktif'] ?>"
+                                        class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-[11px] shadow-xs transition flex items-center gap-1 cursor-pointer">
+                                    <i class="fas fa-check-double"></i> Validasi
+                                </button>
+                            <?php endif; ?>
+                        </div>
                     </div>
 
                     <!-- 2. STATUS TAB DINIYAH (KEPALA MA'HAD) -->
@@ -626,6 +643,23 @@ foreach (['diknas', 'diniyah', 'solopreneur'] as $p) {
                             <span>Realisasi KBM:</span>
                             <span class="text-emerald-700 font-extrabold"><?= $stats_pilar['diniyah']['tot_jurnal'] ?> / <?= $stats_pilar['diniyah']['tot_jadwal'] ?> JP (<?= $stats_pilar['diniyah']['persentase'] ?>%)</span>
                         </div>
+                        <div class="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between gap-2 no-print">
+                            <a href="?tab=diniyah&bulan=<?= $filter_bulan ?>&tahun=<?= $filter_tahun ?>" class="text-[11px] font-bold text-emerald-700 hover:underline">
+                                Buka Tab Diniyah &rarr;
+                            </a>
+                            <?php if (($is_kepala_mahad || $is_super_admin) && !$is_diniyah_valid): ?>
+                                <button type="button"
+                                        onclick="bukaModalValidasiFromBtn(this)"
+                                        data-kategori="diniyah"
+                                        data-role="Kepala Ma'had"
+                                        data-jadwal="<?= (int)$stats_pilar['diniyah']['tot_jadwal'] ?>"
+                                        data-terisi="<?= (int)$stats_pilar['diniyah']['tot_jurnal'] ?>"
+                                        data-guru="<?= (int)$stats_pilar['diniyah']['guru_aktif'] ?>"
+                                        class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-[11px] shadow-xs transition flex items-center gap-1 cursor-pointer">
+                                    <i class="fas fa-check-double"></i> Validasi
+                                </button>
+                            <?php endif; ?>
+                        </div>
                     </div>
 
                     <!-- 3. STATUS TAB SOLOPRENEUR (KEPALA LDU) -->
@@ -661,6 +695,23 @@ foreach (['diknas', 'diniyah', 'solopreneur'] as $p) {
                         <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-slate-600">
                             <span>Realisasi KBM:</span>
                             <span class="text-amber-700 font-extrabold"><?= $stats_pilar['solopreneur']['tot_jurnal'] ?> / <?= $stats_pilar['solopreneur']['tot_jadwal'] ?> JP (<?= $stats_pilar['solopreneur']['persentase'] ?>%)</span>
+                        </div>
+                        <div class="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between gap-2 no-print">
+                            <a href="?tab=solopreneur&bulan=<?= $filter_bulan ?>&tahun=<?= $filter_tahun ?>" class="text-[11px] font-bold text-amber-700 hover:underline">
+                                Buka Tab Solopreneur &rarr;
+                            </a>
+                            <?php if (($is_kepala_ldu || $is_super_admin) && !$is_solo_valid): ?>
+                                <button type="button"
+                                        onclick="bukaModalValidasiFromBtn(this)"
+                                        data-kategori="solopreneur"
+                                        data-role="Kepala LDU"
+                                        data-jadwal="<?= (int)$stats_pilar['solopreneur']['tot_jadwal'] ?>"
+                                        data-terisi="<?= (int)$stats_pilar['solopreneur']['tot_jurnal'] ?>"
+                                        data-guru="<?= (int)$stats_pilar['solopreneur']['guru_aktif'] ?>"
+                                        class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg text-[11px] shadow-xs transition flex items-center gap-1 cursor-pointer">
+                                    <i class="fas fa-check-double"></i> Validasi
+                                </button>
+                            <?php endif; ?>
                         </div>
                     </div>
 
