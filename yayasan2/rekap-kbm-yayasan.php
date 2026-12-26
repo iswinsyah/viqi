@@ -126,8 +126,16 @@ function hitungRekapKbmRentang(mysqli $conn, string $start_date, string $end_dat
     }
 
     $rows_map = [];
-    $getRowKey = function (int $uid, string $mapel, string $kelas): string {
-        return $uid . '||' . mb_strtolower(trim($mapel)) . '||' . mb_strtolower(trim($kelas));
+    $normKelas = function (string $kelas): string {
+        $k = trim(preg_replace('/\s+/', ' ', $kelas));
+        $k = preg_replace('/^kelas\s+/i', '', $k);
+        return mb_strtolower(trim($k));
+    };
+    $normMapel = function (string $mapel): string {
+        return mb_strtolower(trim(preg_replace('/\s+/', ' ', $mapel)));
+    };
+    $getRowKey = function (int $uid, string $mapel, string $kelas) use ($normMapel, $normKelas): string {
+        return $uid . '||' . $normMapel($mapel) . '||' . $normKelas($kelas);
     };
 
     // 1. Target JP dari jadwal_pelajaran
@@ -358,18 +366,68 @@ if ($is_custom_mode) {
     }
 }
 
-// Summary Metrics
+// Summary Metrics & Ringkasan 1 Baris per Guru (agar tidak menumpuk)
 $total_jam_terjadwal = 0;
 $total_jam_sistem = 0;
 $total_jam_penyesuaian = 0;
 $total_jam_final = 0;
+$rekap_per_guru = [];
 
 foreach ($rekap_data as $row) {
     $total_jam_terjadwal += (int)$row['jam_terjadwal'];
     $total_jam_sistem += (int)$row['jam_sistem'];
     $total_jam_penyesuaian += (int)$row['jam_penyesuaian'];
     $total_jam_final += (int)$row['jam_final'];
+
+    $uid = (int)($row['ustadz_id'] ?? 0);
+    $g_key = $uid > 0 ? (string)$uid : mb_strtolower(trim($row['nama_tutor'] ?? 'guru'));
+    if (!isset($rekap_per_guru[$g_key])) {
+        $rekap_per_guru[$g_key] = [
+            'ustadz_id' => $uid,
+            'nama_tutor' => $row['nama_tutor'],
+            'mapel_map' => [],
+            'jam_terjadwal' => 0,
+            'jam_sistem' => 0,
+            'jam_penyesuaian' => 0,
+            'jam_final' => 0,
+            'scan_gps_note' => '',
+            'details' => []
+        ];
+    }
+
+    $m_nama = trim($row['mapel_nama'] ?? 'Mapel');
+    $k_nama = trim($row['kelas_nama'] ?? '');
+    if (!isset($rekap_per_guru[$g_key]['mapel_map'][$m_nama])) {
+        $rekap_per_guru[$g_key]['mapel_map'][$m_nama] = [];
+    }
+    if ($k_nama !== '' && !in_array($k_nama, $rekap_per_guru[$g_key]['mapel_map'][$m_nama], true)) {
+        $rekap_per_guru[$g_key]['mapel_map'][$m_nama][] = $k_nama;
+    }
+
+    $rekap_per_guru[$g_key]['jam_terjadwal'] += (int)$row['jam_terjadwal'];
+    $rekap_per_guru[$g_key]['jam_sistem'] += (int)$row['jam_sistem'];
+    $rekap_per_guru[$g_key]['jam_penyesuaian'] += (int)$row['jam_penyesuaian'];
+    $rekap_per_guru[$g_key]['jam_final'] += (int)$row['jam_final'];
+    $rekap_per_guru[$g_key]['details'][] = $row;
 }
+
+foreach ($rekap_per_guru as &$guru_row) {
+    $t_jp = $guru_row['jam_terjadwal'];
+    $f_jp = $guru_row['jam_final'];
+    $guru_row['persen_kehadiran'] = $t_jp > 0
+        ? min(100, round(($f_jp / $t_jp) * 100, 1))
+        : ($f_jp > 0 ? 100.0 : 0.0);
+
+    $ringkasan_mapel = [];
+    foreach ($guru_row['mapel_map'] as $m_name => $k_list) {
+        $ringkasan_mapel[] = !empty($k_list)
+            ? $m_name . ' (' . implode(', ', $k_list) . ')'
+            : $m_name;
+    }
+    $guru_row['ringkasan_mapel'] = implode(' • ', $ringkasan_mapel);
+}
+unset($guru_row);
+
 $overall_persen = $total_jam_terjadwal > 0 ? min(100, round(($total_jam_final / $total_jam_terjadwal) * 100, 2)) : 100.00;
 ?>
 <!DOCTYPE html>
@@ -606,42 +664,41 @@ $overall_persen = $total_jam_terjadwal > 0 ? min(100, round(($total_jam_final / 
                                 <tr class="border-b text-[10px] font-bold text-gray-400 uppercase tracking-wider bg-gray-50/50">
                                     <th class="px-3 py-3">No</th>
                                     <th class="px-4 py-3">Nama Tutor / Guru</th>
-                                    <th class="px-4 py-3">Mata Pelajaran & Kelas</th>
+                                    <th class="px-4 py-3">Mapel & Kelas Diampu</th>
                                     <th class="px-3 py-3 text-center">Target (JP)</th>
-                                    <th class="px-3 py-3 text-center bg-teal-50/50 text-teal-800"><?= $uses_live_data ? 'Jurnal (JP)' : 'Sistem (GPS)' ?></th>
+                                    <th class="px-3 py-3 text-center bg-teal-50/50 text-teal-800"><?= $uses_live_data ? 'Terlaksana (JP)' : 'Sistem (GPS)' ?></th>
                                     <th class="px-3 py-3 text-center bg-indigo-50/50 text-indigo-800"><?= $uses_live_data ? 'Inval / Kosong' : 'Penyesuaian' ?></th>
                                     <th class="px-3 py-3 text-center bg-emerald-50/50 text-emerald-800">Final (JP)</th>
                                     <th class="px-3 py-3 text-center">Kehadiran</th>
-                                    <th class="px-4 py-3"><?= $uses_live_data ? 'Catatan & Scan GPS' : 'Alasan Penyesuaian Kepsek' ?></th>
+                                    <th class="px-3 py-3 text-center no-print">Rincian</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <?php 
                                 $no = 1;
-                                foreach ($rekap_data as $r): 
+                                foreach ($rekap_per_guru as $g_idx => $g): 
                                 ?>
                                     <tr class="border-b hover:bg-gray-50/50 rekap-row">
                                         <td class="px-3 py-3 text-gray-400 font-bold"><?= $no++ ?></td>
-                                        <td class="px-4 py-3 font-bold text-gray-800"><?= htmlspecialchars($r['nama_tutor']) ?></td>
+                                        <td class="px-4 py-3 font-bold text-gray-800 whitespace-nowrap"><?= htmlspecialchars($g['nama_tutor']) ?></td>
                                         <td class="px-4 py-3 text-gray-600">
-                                            <span class="font-bold text-teal-700"><?= htmlspecialchars($r['mapel_nama']) ?></span>
-                                            <?php if (!empty($r['kelas_nama'])): ?>
-                                                <br><span class="text-[10px] text-gray-400"><?= htmlspecialchars($r['kelas_nama']) ?></span>
-                                            <?php endif; ?>
+                                            <span class="font-semibold text-teal-800"><?= htmlspecialchars($g['ringkasan_mapel'] ?: '-') ?></span>
                                         </td>
-                                        <td class="px-3 py-3 text-center font-semibold text-gray-600"><?= (int)$r['jam_terjadwal'] ?> JP</td>
-                                        <td class="px-3 py-3 text-center font-bold text-teal-700 bg-teal-50/30"><?= (int)$r['jam_sistem'] ?> JP</td>
-                                        <td class="px-3 py-3 text-center font-bold bg-indigo-50/30 <?= $r['jam_penyesuaian'] >= 0 ? 'text-indigo-600' : 'text-rose-600' ?>">
-                                            <?= ($r['jam_penyesuaian'] > 0 ? '+' : '') . (int)$r['jam_penyesuaian'] ?>
+                                        <td class="px-3 py-3 text-center font-semibold text-gray-600"><?= (int)$g['jam_terjadwal'] ?> JP</td>
+                                        <td class="px-3 py-3 text-center font-bold text-teal-700 bg-teal-50/30"><?= (int)$g['jam_sistem'] ?> JP</td>
+                                        <td class="px-3 py-3 text-center font-bold bg-indigo-50/30 <?= $g['jam_penyesuaian'] >= 0 ? 'text-indigo-600' : 'text-rose-600' ?>">
+                                            <?= ($g['jam_penyesuaian'] > 0 ? '+' : '') . (int)$g['jam_penyesuaian'] ?>
                                         </td>
-                                        <td class="px-3 py-3 text-center font-black text-emerald-700 bg-emerald-50/30"><?= (int)$r['jam_final'] ?> JP</td>
+                                        <td class="px-3 py-3 text-center font-black text-emerald-700 bg-emerald-50/30"><?= (int)$g['jam_final'] ?> JP</td>
                                         <td class="px-3 py-3 text-center">
-                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold <?= $r['persen_kehadiran'] >= 90 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800' ?>">
-                                                <?= $r['persen_kehadiran'] ?>%
+                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold <?= $g['persen_kehadiran'] >= 90 ? 'bg-emerald-100 text-emerald-800' : ($g['persen_kehadiran'] >= 70 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800') ?>">
+                                                <?= $g['persen_kehadiran'] ?>%
                                             </span>
                                         </td>
-                                        <td class="px-4 py-3 text-gray-600 text-[11px] italic">
-                                            <?= htmlspecialchars($r['alasan_penyesuaian'] ?: '-') ?>
+                                        <td class="px-3 py-3 text-center no-print">
+                                            <button type="button" onclick="bukaDetailGuru('<?= htmlspecialchars($g_idx, ENT_QUOTES) ?>')" class="px-2.5 py-1 bg-gray-100 hover:bg-teal-50 text-gray-700 hover:text-teal-700 font-bold rounded-lg text-[11px] border border-gray-200 transition inline-flex items-center gap-1 cursor-pointer">
+                                                <i class="fas fa-list-ul text-[10px]"></i> Detail (<?= count($g['details']) ?>)
+                                            </button>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -695,7 +752,75 @@ $overall_persen = $total_jam_terjadwal > 0 ? min(100, round(($total_jam_final / 
         </div>
     </div>
 
+    <!-- MODAL DETAIL PER GURU (RINCIAN MAPEL & KELAS) -->
+    <div id="modal-detail-guru" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[85vh] flex flex-col p-6">
+            <div class="flex items-center justify-between pb-3 border-b border-gray-100 mb-4 flex-shrink-0">
+                <div>
+                    <h3 class="font-bold text-gray-900 text-sm" id="detail-guru-nama">Rincian Mengajar Guru</h3>
+                    <p class="text-[11px] text-gray-500" id="detail-guru-periode">Periode: <?= htmlspecialchars($periode_label) ?></p>
+                </div>
+                <button type="button" onclick="tutupDetailGuru()" class="text-gray-400 hover:text-gray-600 text-xl font-bold">&times;</button>
+            </div>
+            <div class="overflow-y-auto flex-1">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="border-b text-[10px] font-bold text-gray-400 uppercase bg-gray-50">
+                            <th class="px-3 py-2">Mapel</th>
+                            <th class="px-3 py-2">Kelas</th>
+                            <th class="px-3 py-2 text-center">Target</th>
+                            <th class="px-3 py-2 text-center">Terlaksana</th>
+                            <th class="px-3 py-2 text-center">Final</th>
+                            <th class="px-3 py-2">Catatan</th>
+                        </tr>
+                    </thead>
+                    <tbody id="detail-guru-tbody"></tbody>
+                </table>
+            </div>
+            <div class="pt-4 border-t border-gray-100 flex justify-end mt-4 flex-shrink-0">
+                <button type="button" onclick="tutupDetailGuru()" class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl text-xs">Tutup</button>
+            </div>
+        </div>
+    </div>
+
     <script>
+        const rekapPerGuruMap = <?= json_encode($rekap_per_guru, JSON_INVALID_UTF8_SUBSTITUTE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?: '{}' ?>;
+
+        function bukaDetailGuru(gKey) {
+            const g = rekapPerGuruMap[gKey];
+            if (!g) return;
+            document.getElementById('detail-guru-nama').innerText = 'Rincian Mengajar: ' + g.nama_tutor;
+            const tbody = document.getElementById('detail-guru-tbody');
+            tbody.innerHTML = '';
+            (g.details || []).forEach(d => {
+                const tr = document.createElement('tr');
+                tr.className = 'border-b hover:bg-gray-50';
+                tr.innerHTML = `
+                    <td class="px-3 py-2 font-bold text-teal-700">${escapeHtml(d.mapel_nama || '-')}</td>
+                    <td class="px-3 py-2 text-gray-600">${escapeHtml(d.kelas_nama || '-')}</td>
+                    <td class="px-3 py-2 text-center font-semibold">${parseInt(d.jam_terjadwal || 0, 10)} JP</td>
+                    <td class="px-3 py-2 text-center font-bold text-teal-700">${parseInt(d.jam_sistem || 0, 10)} JP</td>
+                    <td class="px-3 py-2 text-center font-black text-emerald-700">${parseInt(d.jam_final || 0, 10)} JP</td>
+                    <td class="px-3 py-2 text-[11px] text-gray-500 italic">${escapeHtml(d.alasan_penyesuaian || '-')}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+            document.getElementById('modal-detail-guru').classList.remove('hidden');
+        }
+
+        function tutupDetailGuru() {
+            document.getElementById('modal-detail-guru').classList.add('hidden');
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         document.getElementById('open-sidebar-yayasan2').addEventListener('click', () => {
             const sidebar = document.getElementById('sidebar-yayasan2');
             const overlay = document.getElementById('sidebar-overlay-yayasan2');
