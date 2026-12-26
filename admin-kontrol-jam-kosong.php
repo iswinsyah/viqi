@@ -21,7 +21,7 @@ $norm_roles = array_map(function($r) {
 $is_super_admin = in_array('super_admin', $norm_roles) || (isset($_SESSION['ustadz_id']) && $_SESSION['ustadz_id'] == 9999);
 $is_yayasan = $is_super_admin || in_array('ketua_yayasan', $norm_roles) || in_array('sekretaris_yayasan', $norm_roles) || in_array('bendahara_yayasan', $norm_roles) || in_array('pengurus_yayasan', $norm_roles) || in_array('yayasan', $norm_roles) || in_array('yayasan2', $norm_roles);
 $is_kepsek = $is_super_admin || in_array('kepala_sekolah', $norm_roles) || in_array('admin_sekolah', $norm_roles);
-$is_kepala_mahad = $is_super_admin || in_array('kepala_mahad', $norm_roles) || in_array('kepala_asrama', $norm_roles) || in_array('kepala_asrama_rijal', $norm_roles) || in_array('kepala_asrama_nisa', $norm_roles);
+$is_kepala_mahad = $is_super_admin || in_array('kepala_mahad', $norm_roles) || in_array('kepala_mahadi', $norm_roles) || in_array('kepala_asrama', $norm_roles) || in_array('kepala_asrama_rijal', $norm_roles) || in_array('kepala_asrama_nisa', $norm_roles);
 $is_kepala_ldu = $is_super_admin || in_array('kepala_ldu', $norm_roles) || in_array('direktur_ldu', $norm_roles) || in_array('staff_ldu', $norm_roles);
 
 // Cek apakah punya akses ke modul Rekap Ajar
@@ -802,8 +802,14 @@ foreach (['diknas', 'diniyah', 'solopreneur'] as $p) {
                             <div class="flex items-center gap-2 no-print flex-shrink-0">
                                 <?php if ($is_kepala_mahad || $is_super_admin): ?>
                                     <?php if (!$is_diniyah_valid): ?>
-                                        <button onclick="bukaModalValidasi('diniyah', 'Kepala Ma\'had', <?= $stats_pilar['diniyah']['tot_jadwal'] ?>, <?= $stats_pilar['diniyah']['tot_jurnal'] ?>, <?= $stats_pilar['diniyah']['guru_aktif'] ?>)" 
-                                                class="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold px-4 py-2.5 rounded-xl text-xs shadow-md transition flex items-center gap-1.5">
+                                        <button type="button"
+                                                onclick="bukaModalValidasiFromBtn(this)"
+                                                data-kategori="diniyah"
+                                                data-role="Kepala Ma'had"
+                                                data-jadwal="<?= (int)$stats_pilar['diniyah']['tot_jadwal'] ?>"
+                                                data-terisi="<?= (int)$stats_pilar['diniyah']['tot_jurnal'] ?>"
+                                                data-guru="<?= (int)$stats_pilar['diniyah']['guru_aktif'] ?>"
+                                                class="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold px-4 py-2.5 rounded-xl text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer">
                                             <i class="fas fa-check-double"></i> Validasi Rekap Diniyah
                                         </button>
                                     <?php else: ?>
@@ -1057,7 +1063,7 @@ foreach (['diknas', 'diniyah', 'solopreneur'] as $p) {
                 </button>
             </div>
 
-            <form method="POST" action="admin-kontrol-jam-kosong.php?tab=<?= htmlspecialchars($current_tab) ?>&bulan=<?= $filter_bulan ?>&tahun=<?= $filter_tahun ?>" class="space-y-4">
+            <form method="POST" action="?tab=<?= urlencode($current_tab) ?>&bulan=<?= $filter_bulan ?>&tahun=<?= $filter_tahun ?>" class="space-y-4">
                 <input type="hidden" name="action" value="validasi_kategori">
                 <input type="hidden" name="kategori" id="form-val-kategori" value="">
                 <input type="hidden" name="total_jadwal" id="form-val-jadwal" value="0">
@@ -1187,7 +1193,17 @@ foreach (['diknas', 'diniyah', 'solopreneur'] as $p) {
     <!-- JAVASCRIPT LOGIC -->
     <!-- ======================================================== -->
     <script>
-        const allRekapData = <?= json_encode($rekap_data) ?>;
+        const allRekapData = <?= json_encode($rekap_data, JSON_INVALID_UTF8_SUBSTITUTE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?: '{}' ?>;
+
+        function bukaModalValidasiFromBtn(btn) {
+            bukaModalValidasi(
+                btn.dataset.kategori,
+                btn.dataset.role,
+                parseInt(btn.dataset.jadwal || '0', 10),
+                parseInt(btn.dataset.terisi || '0', 10),
+                parseInt(btn.dataset.guru || '0', 10)
+            );
+        }
 
         function bukaModalValidasi(kategori, roleLabel, totalJadwal, totalTerisi, totalGuru) {
             document.getElementById('form-val-kategori').value = kategori;
