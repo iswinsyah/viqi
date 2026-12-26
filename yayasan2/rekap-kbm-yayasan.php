@@ -138,7 +138,8 @@ function hitungRekapKbmRentang(mysqli $conn, string $start_date, string $end_dat
         return $uid . '||' . $normMapel($mapel) . '||' . $normKelas($kelas);
     };
 
-    // 1. Target JP dari jadwal_pelajaran
+    // 1. Target Pertemuan dari jadwal_pelajaran (1 hari + 1 kelas + 1 mapel = 1 sesi/pertemuan, setara jurnal_mengajar)
+    $seen_jadwal_sesi = [];
     $sql_jadwal = "SELECT j.ustadz_id, j.hari, u.nama AS nama_tutor,
                           COALESCE(m.nama_mapel, 'Mapel') AS mapel_nama,
                           COALESCE(k.nama_kelas, '') AS kelas_nama
@@ -147,6 +148,7 @@ function hitungRekapKbmRentang(mysqli $conn, string $start_date, string $end_dat
                    LEFT JOIN master_mapel m ON j.mapel_id = m.id
                    LEFT JOIN master_kelas k ON j.kelas_id = k.id
                    WHERE j.ustadz_id IS NOT NULL AND j.ustadz_id > 0
+                     AND (m.status_aktif = 1 OR m.id IS NULL)
                      AND (m.metode_belajar IS NULL OR m.metode_belajar != 'ai_agentic')";
     $res_j = $conn->query($sql_jadwal);
     if ($res_j) {
@@ -165,6 +167,7 @@ function hitungRekapKbmRentang(mysqli $conn, string $start_date, string $end_dat
                     'mapel_nama' => $mapel,
                     'kelas_nama' => $kelas,
                     'jam_terjadwal' => 0,
+                    'slot_jp_terjadwal' => 0,
                     'jam_sistem' => 0,
                     'jam_penyesuaian' => 0,
                     'jam_final' => 0,
@@ -174,7 +177,14 @@ function hitungRekapKbmRentang(mysqli $conn, string $start_date, string $end_dat
                     'alasan_penyesuaian' => ''
                 ];
             }
-            $rows_map[$key]['jam_terjadwal'] += $multiplier;
+
+            // Total slot jam_ke sebagai referensi, dan hitung unik per hari untuk Target Pertemuan
+            $rows_map[$key]['slot_jp_terjadwal'] += $multiplier;
+            $sesi_key = $key . '||' . mb_strtolower($hari);
+            if (!isset($seen_jadwal_sesi[$sesi_key])) {
+                $seen_jadwal_sesi[$sesi_key] = true;
+                $rows_map[$key]['jam_terjadwal'] += $multiplier;
+            }
         }
     }
 
@@ -606,13 +616,13 @@ $overall_persen = $total_jam_terjadwal > 0 ? min(100, round(($total_jam_final / 
             <!-- STATISTIC SUMMARY CARDS -->
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                 <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4">
-                    <span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">Target Jam Terjadwal</span>
-                    <div class="text-2xl font-black text-gray-800 mt-1"><?= $total_jam_terjadwal ?> <span class="text-xs font-normal text-gray-400">JP</span></div>
-                    <span class="text-[10px] text-gray-400">Total jam kurikulum</span>
+                    <span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider block"><?= $uses_live_data ? 'Target Pertemuan' : 'Target Jam Terjadwal' ?></span>
+                    <div class="text-2xl font-black text-gray-800 mt-1"><?= $total_jam_terjadwal ?> <span class="text-xs font-normal text-gray-400"><?= $uses_live_data ? 'Sesi' : 'JP' ?></span></div>
+                    <span class="text-[10px] text-gray-400"><?= $uses_live_data ? '1 sesi/hari/kelas/mapel (mapel aktif)' : 'Total jam kurikulum' ?></span>
                 </div>
                 <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4">
                     <span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider block"><?= $uses_live_data ? 'Realisasi Jurnal Ajar' : 'Realisasi Sistem GPS' ?></span>
-                    <div class="text-2xl font-black text-teal-600 mt-1"><?= $total_jam_sistem ?> <span class="text-xs font-normal text-gray-400">JP</span></div>
+                    <div class="text-2xl font-black text-teal-600 mt-1"><?= $total_jam_sistem ?> <span class="text-xs font-normal text-gray-400"><?= $uses_live_data ? 'Sesi' : 'JP' ?></span></div>
                     <span class="text-[10px] text-gray-400"><?= $uses_live_data ? 'Total scan GPS guru: ' . $total_scan_gps_custom . 'x' : 'Data mentah absensi tutor' ?></span>
                 </div>
                 <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4">
@@ -665,10 +675,10 @@ $overall_persen = $total_jam_terjadwal > 0 ? min(100, round(($total_jam_final / 
                                     <th class="px-3 py-3">No</th>
                                     <th class="px-4 py-3">Nama Tutor / Guru</th>
                                     <th class="px-4 py-3">Mapel & Kelas Diampu</th>
-                                    <th class="px-3 py-3 text-center">Target (JP)</th>
-                                    <th class="px-3 py-3 text-center bg-teal-50/50 text-teal-800"><?= $uses_live_data ? 'Terlaksana (JP)' : 'Sistem (GPS)' ?></th>
+                                    <th class="px-3 py-3 text-center"><?= $uses_live_data ? 'Target (Sesi)' : 'Target (JP)' ?></th>
+                                    <th class="px-3 py-3 text-center bg-teal-50/50 text-teal-800"><?= $uses_live_data ? 'Terlaksana (Sesi)' : 'Sistem (GPS)' ?></th>
                                     <th class="px-3 py-3 text-center bg-indigo-50/50 text-indigo-800"><?= $uses_live_data ? 'Inval / Kosong' : 'Penyesuaian' ?></th>
-                                    <th class="px-3 py-3 text-center bg-emerald-50/50 text-emerald-800">Final (JP)</th>
+                                    <th class="px-3 py-3 text-center bg-emerald-50/50 text-emerald-800"><?= $uses_live_data ? 'Final (Sesi)' : 'Final (JP)' ?></th>
                                     <th class="px-3 py-3 text-center">Kehadiran</th>
                                     <th class="px-3 py-3 text-center no-print">Rincian</th>
                                 </tr>
