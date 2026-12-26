@@ -8,15 +8,45 @@ $active_menu = 'rekap_kbm_yayasan';
 $y_nama = $_SESSION['nama_lengkap'] ?? ($_SESSION['yayasan_user'] ?? 'Ketua Yayasan');
 $current_ustadz_id = isset($_SESSION['ustadz_id']) ? (int)$_SESSION['ustadz_id'] : (isset($_SESSION['app_user_id']) ? (int)$_SESSION['app_user_id'] : 0);
 
-// Period Selection
+// Period & Custom Date Range Selection
+$mode = ($_GET['mode'] ?? '') === 'custom' ? 'custom' : 'bulanan';
+if (isset($_GET['start_date']) || isset($_GET['end_date'])) {
+    $mode = 'custom';
+}
+
 $selected_period = $_GET['periode'] ?? date('Y-m');
+if (!preg_match('/^\d{4}-\d{2}$/', $selected_period)) {
+    $selected_period = date('Y-m');
+}
 list($selected_year, $selected_month) = explode('-', $selected_period);
 $selected_month = (int)$selected_month;
 $selected_year = (int)$selected_year;
 
-$start_date = "$selected_year-" . str_pad($selected_month, 2, '0', STR_PAD_LEFT) . "-01";
-$last_day = date('t', strtotime($start_date));
-$end_date = "$selected_year-" . str_pad($selected_month, 2, '0', STR_PAD_LEFT) . "-$last_day";
+if ($mode === 'custom') {
+    $raw_start = $_GET['start_date'] ?? date('Y-m-01');
+    $raw_end   = $_GET['end_date'] ?? date('Y-m-d');
+    $start_date = preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw_start) ? $raw_start : date('Y-m-01');
+    $end_date   = preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw_end) ? $raw_end : date('Y-m-d');
+    if (strtotime($start_date) > strtotime($end_date)) {
+        $tmp_date = $start_date;
+        $start_date = $end_date;
+        $end_date = $tmp_date;
+    }
+} else {
+    $start_date = "$selected_year-" . str_pad($selected_month, 2, '0', STR_PAD_LEFT) . "-01";
+    $last_day = date('t', strtotime($start_date));
+    $end_date = "$selected_year-" . str_pad($selected_month, 2, '0', STR_PAD_LEFT) . "-$last_day";
+}
+
+$is_custom_mode = ($mode === 'custom');
+$periode_label = $is_custom_mode
+    ? date('d M Y', strtotime($start_date)) . ' s/d ' . date('d M Y', strtotime($end_date))
+    : date('F Y', strtotime($start_date));
+$jumlah_hari_rentang = (int)floor((strtotime($end_date) - strtotime($start_date)) / 86400) + 1;
+
+// Preset Cut-off 27-26 untuk shortcut filter custom
+$cutoff_end_default = date('Y-m-26');
+$cutoff_start_default = date('Y-m-27', strtotime('-1 month', strtotime($cutoff_end_default)));
 
 // --- AJAX HANDLER FOR YAYASAN REVIEW ---
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
@@ -56,25 +86,219 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     }
 }
 
-// Fetch Master Header Laporan
-$res_laporan = $conn->query("SELECT l.*, u.nama as nama_kepsek 
-    FROM laporan_kbm_bulanan l 
-    LEFT JOIN akun_ustadz u ON l.kepala_sekolah_id = u.id 
-    WHERE l.periode = '$selected_period'");
-$laporan_header = $res_laporan ? $res_laporan->fetch_assoc() : null;
-
-// Fetch Detail Laporan
+$laporan_header = null;
 $rekap_data = [];
-if ($laporan_header) {
-    $lap_id = $laporan_header['id'];
-    $res_det = $conn->query("SELECT d.*, u.nama as nama_tutor 
-        FROM laporan_kbm_detail d 
-        JOIN akun_ustadz u ON d.ustadz_id = u.id 
-        WHERE d.laporan_id = $lap_id 
-        ORDER BY u.nama ASC, d.mapel_nama ASC");
-    if ($res_det) {
-        while ($r = $res_det->fetch_assoc()) {
-            $rekap_data[] = $r;
+$total_scan_gps_custom = 0;
+
+if ($is_custom_mode) {
+    // Hitung jumlah masing-masing hari dalam rentang tanggal custom
+    $hari_count = ['Senin' => 0, 'Selasa' => 0, 'Rabu' => 0, 'Kamis' => 0, 'Jumat' => 0, 'Sabtu' => 0, 'Ahad' => 0];
+    $map_day_en_id = [
+        'Monday' => 'Senin', 'Tuesday' => 'Selasa', 'Wednesday' => 'Rabu',
+        'Thursday' => 'Kamis', 'Friday' => 'Jumat', 'Saturday' => 'Sabtu', 'Sunday' => 'Ahad'
+    ];
+    $curr_ts = strtotime($start_date);
+    $end_ts  = strtotime($end_date);
+    while ($curr_ts <= $end_ts) {
+        $day_en = date('l', $curr_ts);
+        if (isset($map_day_en_id[$day_en])) {
+            $hari_count[$map_day_en_id[$day_en]]++;
+        }
+        $curr_ts = strtotime('+1 day', $curr_ts);
+    }
+
+    $rows_map = [];
+    $getRowKey = function (int $uid, string $mapel, string $kelas): string {
+        return $uid . '||' . mb_strtolower(trim($mapel)) . '||' . mb_strtolower(trim($kelas));
+    };
+
+    // 1. Target JP dari jadwal_pelajaran
+    $sql_jadwal = "SELECT j.ustadz_id, j.hari, u.nama AS nama_tutor,
+                          COALESCE(m.nama_mapel, 'Mapel') AS mapel_nama,
+                          COALESCE(k.nama_kelas, '') AS kelas_nama
+                   FROM jadwal_pelajaran j
+                   JOIN akun_ustadz u ON j.ustadz_id = u.id
+                   LEFT JOIN master_mapel m ON j.mapel_id = m.id
+                   LEFT JOIN master_kelas k ON j.kelas_id = k.id
+                   WHERE j.ustadz_id IS NOT NULL AND j.ustadz_id > 0
+                     AND (m.metode_belajar IS NULL OR m.metode_belajar != 'ai_agentic')";
+    $res_j = $conn->query($sql_jadwal);
+    if ($res_j) {
+        while ($j = $res_j->fetch_assoc()) {
+            $uid = (int)$j['ustadz_id'];
+            $mapel = trim($j['mapel_nama']);
+            $kelas = trim($j['kelas_nama']);
+            $hari = trim($j['hari']);
+            $multiplier = $hari_count[$hari] ?? 0;
+            $key = $getRowKey($uid, $mapel, $kelas);
+
+            if (!isset($rows_map[$key])) {
+                $rows_map[$key] = [
+                    'ustadz_id' => $uid,
+                    'nama_tutor' => $j['nama_tutor'],
+                    'mapel_nama' => $mapel,
+                    'kelas_nama' => $kelas,
+                    'jam_terjadwal' => 0,
+                    'jam_sistem' => 0,
+                    'jam_penyesuaian' => 0,
+                    'jam_final' => 0,
+                    'jam_kosong' => 0,
+                    'jam_inval' => 0,
+                    'persen_kehadiran' => 0,
+                    'alasan_penyesuaian' => ''
+                ];
+            }
+            $rows_map[$key]['jam_terjadwal'] += $multiplier;
+        }
+    }
+
+    // 2. Realisasi Mengajar dari jurnal_mengajar pada rentang tanggal
+    if ($stmt_jm = $conn->prepare("SELECT jm.ustadz_id, jm.mata_pelajaran, jm.kelas, u.nama AS nama_tutor
+                                   FROM jurnal_mengajar jm
+                                   JOIN akun_ustadz u ON jm.ustadz_id = u.id
+                                   WHERE jm.tanggal BETWEEN ? AND ?")) {
+        $stmt_jm->bind_param('ss', $start_date, $end_date);
+        $stmt_jm->execute();
+        $res_jm = $stmt_jm->get_result();
+        while ($jm = $res_jm->fetch_assoc()) {
+            $uid = (int)$jm['ustadz_id'];
+            $mapel = trim($jm['mata_pelajaran'] ?: 'Mapel');
+            $kelas = trim($jm['kelas'] ?? '');
+            $key = $getRowKey($uid, $mapel, $kelas);
+
+            if (!isset($rows_map[$key])) {
+                $rows_map[$key] = [
+                    'ustadz_id' => $uid,
+                    'nama_tutor' => $jm['nama_tutor'],
+                    'mapel_nama' => $mapel,
+                    'kelas_nama' => $kelas,
+                    'jam_terjadwal' => 0,
+                    'jam_sistem' => 0,
+                    'jam_penyesuaian' => 0,
+                    'jam_final' => 0,
+                    'jam_kosong' => 0,
+                    'jam_inval' => 0,
+                    'persen_kehadiran' => 0,
+                    'alasan_penyesuaian' => ''
+                ];
+            }
+            $rows_map[$key]['jam_sistem']++;
+            $rows_map[$key]['jam_final']++;
+        }
+        $stmt_jm->close();
+    }
+
+    // 3. Scan GPS Mengajar dari absensi_pegawai pada rentang tanggal (per ustadz)
+    $gps_per_ustadz = [];
+    if ($stmt_gps = $conn->prepare("SELECT ustadz_id, COUNT(*) AS jml
+                                    FROM absensi_pegawai
+                                    WHERE DATE(waktu_absen) BETWEEN ? AND ?
+                                      AND jenis_absen = 'Mengajar'
+                                      AND status_kehadiran IN ('Masuk', 'Hadir', 'Pulang')
+                                    GROUP BY ustadz_id")) {
+        $stmt_gps->bind_param('ss', $start_date, $end_date);
+        $stmt_gps->execute();
+        $res_gps = $stmt_gps->get_result();
+        while ($g = $res_gps->fetch_assoc()) {
+            $gps_per_ustadz[(int)$g['ustadz_id']] = (int)$g['jml'];
+            $total_scan_gps_custom += (int)$g['jml'];
+        }
+        $stmt_gps->close();
+    }
+
+    // 4. Log Jam Kosong & Inval dari kontrol_jam_kosong
+    if ($stmt_kjk = $conn->prepare("SELECT k.guru_utama_id, k.guru_pengganti_id, k.mapel, k.kelas, k.status_kontrol,
+                                           u1.nama AS nama_utama, u2.nama AS nama_pengganti
+                                    FROM kontrol_jam_kosong k
+                                    JOIN akun_ustadz u1 ON k.guru_utama_id = u1.id
+                                    LEFT JOIN akun_ustadz u2 ON k.guru_pengganti_id = u2.id
+                                    WHERE k.tanggal BETWEEN ? AND ? AND k.status_kontrol != 'Batal'")) {
+        $stmt_kjk->bind_param('ss', $start_date, $end_date);
+        $stmt_kjk->execute();
+        $res_kjk = $stmt_kjk->get_result();
+        while ($k = $res_kjk->fetch_assoc()) {
+            $mapel = trim($k['mapel'] ?: 'Mapel');
+            $kelas = trim($k['kelas'] ?? '');
+            $u_utama = (int)$k['guru_utama_id'];
+            $key_u = $getRowKey($u_utama, $mapel, $kelas);
+            if (isset($rows_map[$key_u])) {
+                $rows_map[$key_u]['jam_kosong']++;
+            }
+
+            $u_inval = (int)($k['guru_pengganti_id'] ?? 0);
+            if ($u_inval > 0 && $k['status_kontrol'] === 'Terisi') {
+                $key_p = $getRowKey($u_inval, $mapel, $kelas);
+                if (!isset($rows_map[$key_p])) {
+                    $rows_map[$key_p] = [
+                        'ustadz_id' => $u_inval,
+                        'nama_tutor' => $k['nama_pengganti'] ?? 'Guru Pengganti',
+                        'mapel_nama' => $mapel,
+                        'kelas_nama' => $kelas,
+                        'jam_terjadwal' => 0,
+                        'jam_sistem' => 0,
+                        'jam_penyesuaian' => 0,
+                        'jam_final' => 0,
+                        'jam_kosong' => 0,
+                        'jam_inval' => 0,
+                        'persen_kehadiran' => 0,
+                        'alasan_penyesuaian' => ''
+                    ];
+                }
+                $rows_map[$key_p]['jam_inval']++;
+            }
+        }
+        $stmt_kjk->close();
+    }
+
+    foreach ($rows_map as &$item) {
+        $item['jam_penyesuaian'] = $item['jam_inval'] - $item['jam_kosong'];
+        $target = (int)$item['jam_terjadwal'];
+        $final = (int)$item['jam_final'];
+        $item['persen_kehadiran'] = $target > 0
+            ? min(100, round(($final / $target) * 100, 1))
+            : ($final > 0 ? 100.0 : 0.0);
+
+        $notes = [];
+        if ($item['jam_inval'] > 0) $notes[] = 'Inval +' . $item['jam_inval'] . ' JP';
+        if ($item['jam_kosong'] > 0) $notes[] = 'Kosong -' . $item['jam_kosong'] . ' JP';
+        $scan_u = $gps_per_ustadz[$item['ustadz_id']] ?? 0;
+        if ($scan_u > 0) $notes[] = 'Scan GPS Guru: ' . $scan_u . 'x';
+        $item['alasan_penyesuaian'] = !empty($notes) ? implode(' • ', $notes) : '-';
+    }
+    unset($item);
+
+    $rekap_data = array_values($rows_map);
+    usort($rekap_data, function ($a, $b) {
+        $cmp = strcmp($a['nama_tutor'], $b['nama_tutor']);
+        if ($cmp !== 0) return $cmp;
+        return strcmp($a['mapel_nama'], $b['mapel_nama']);
+    });
+} else {
+    // Fetch Master Header Laporan Bulanan Resmi
+    $stmt_lap = $conn->prepare("SELECT l.*, u.nama as nama_kepsek 
+        FROM laporan_kbm_bulanan l 
+        LEFT JOIN akun_ustadz u ON l.kepala_sekolah_id = u.id 
+        WHERE l.periode = ?");
+    if ($stmt_lap) {
+        $stmt_lap->bind_param('s', $selected_period);
+        $stmt_lap->execute();
+        $res_laporan = $stmt_lap->get_result();
+        $laporan_header = $res_laporan ? $res_laporan->fetch_assoc() : null;
+        $stmt_lap->close();
+    }
+
+    // Fetch Detail Laporan
+    if ($laporan_header) {
+        $lap_id = (int)$laporan_header['id'];
+        $res_det = $conn->query("SELECT d.*, u.nama as nama_tutor 
+            FROM laporan_kbm_detail d 
+            JOIN akun_ustadz u ON d.ustadz_id = u.id 
+            WHERE d.laporan_id = $lap_id 
+            ORDER BY u.nama ASC, d.mapel_nama ASC");
+        if ($res_det) {
+            while ($r = $res_det->fetch_assoc()) {
+                $rekap_data[] = $r;
+            }
         }
     }
 }
@@ -122,23 +346,80 @@ $overall_persen = $total_jam_terjadwal > 0 ? min(100, round(($total_jam_final / 
         </header>
 
         <main class="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 p-6 text-left">
-            <!-- Header Title & Month Filter -->
-            <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <!-- Header Title & Period / Custom Date Filter -->
+            <div class="mb-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                 <div>
                     <h1 class="text-2xl font-bold text-gray-900 flex items-center gap-2.5">
                         <i class="fas fa-clipboard-check text-teal-600"></i>
                         <span>Laporan Rekapitulasi KBM Sekolah</span>
                     </h1>
-                    <p class="text-xs text-gray-500 mt-1">Laporan resmi hasil verifikasi Kepala Sekolah mengenai keterlaksanaan jam mengajar, absensi, dan materi KBM bulanan.</p>
+                    <p class="text-xs text-gray-500 mt-1">Laporan keterlaksanaan jam mengajar, absensi, dan materi KBM per bulan resmi maupun rentang tanggal custom.</p>
                 </div>
-                <!-- Period Filter -->
-                <form method="GET" class="flex items-center gap-2">
-                    <input type="month" name="periode" value="<?= $selected_period ?>" onchange="this.form.submit()" class="px-4 py-2 bg-white border border-gray-300 rounded-xl text-xs font-bold text-gray-700 focus:outline-none focus:ring-2 focus:ring-teal-500 shadow-xs">
-                </form>
+                <!-- Period & Custom Date Range Filter -->
+                <div class="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                    <div class="inline-flex bg-white border border-gray-200 rounded-xl p-1 shadow-xs self-start sm:self-auto">
+                        <a href="?mode=bulanan&periode=<?= urlencode($selected_period) ?>"
+                           class="px-3 py-1.5 rounded-lg text-xs font-bold transition <?= !$is_custom_mode ? 'bg-teal-600 text-white shadow-xs' : 'text-gray-600 hover:bg-gray-100' ?>">
+                            <i class="fas fa-calendar-alt mr-1"></i> Bulanan
+                        </a>
+                        <a href="?mode=custom&start_date=<?= urlencode($start_date) ?>&end_date=<?= urlencode($end_date) ?>"
+                           class="px-3 py-1.5 rounded-lg text-xs font-bold transition <?= $is_custom_mode ? 'bg-teal-600 text-white shadow-xs' : 'text-gray-600 hover:bg-gray-100' ?>">
+                            <i class="fas fa-calendar-week mr-1"></i> Custom Tanggal
+                        </a>
+                    </div>
+
+                    <?php if (!$is_custom_mode): ?>
+                        <form method="GET" class="flex items-center gap-2">
+                            <input type="hidden" name="mode" value="bulanan">
+                            <input type="month" name="periode" value="<?= htmlspecialchars($selected_period) ?>" onchange="this.form.submit()" class="px-4 py-2 bg-white border border-gray-300 rounded-xl text-xs font-bold text-gray-700 focus:outline-none focus:ring-2 focus:ring-teal-500 shadow-xs">
+                        </form>
+                    <?php else: ?>
+                        <form method="GET" class="flex flex-wrap items-center gap-2 bg-white border border-gray-200 rounded-xl p-1.5 shadow-xs">
+                            <input type="hidden" name="mode" value="custom">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[10px] font-bold text-gray-400 uppercase pl-1.5">Dari</span>
+                                <input type="date" name="start_date" value="<?= htmlspecialchars($start_date) ?>" required class="px-2.5 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-xs font-bold text-gray-700 focus:outline-none focus:ring-2 focus:ring-teal-500">
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[10px] font-bold text-gray-400 uppercase">s/d</span>
+                                <input type="date" name="end_date" value="<?= htmlspecialchars($end_date) ?>" required class="px-2.5 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-xs font-bold text-gray-700 focus:outline-none focus:ring-2 focus:ring-teal-500">
+                            </div>
+                            <button type="submit" class="px-3.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-lg text-xs transition flex items-center gap-1">
+                                <i class="fas fa-filter"></i> Tampilkan
+                            </button>
+                        </form>
+                    <?php endif; ?>
+                </div>
             </div>
 
+            <?php if ($is_custom_mode): ?>
+                <!-- Quick Presets for Custom Mode -->
+                <div class="mb-4 flex flex-wrap items-center gap-2 text-[11px]">
+                    <span class="font-bold text-gray-400 uppercase tracking-wider mr-1">Preset Cepat:</span>
+                    <a href="?mode=custom&start_date=<?= date('Y-m-d', strtotime('-6 days')) ?>&end_date=<?= date('Y-m-d') ?>" class="px-2.5 py-1 bg-white hover:bg-teal-50 border border-gray-200 hover:border-teal-300 rounded-lg font-semibold text-gray-600 hover:text-teal-700 transition">7 Hari Terakhir</a>
+                    <a href="?mode=custom&start_date=<?= date('Y-m-d', strtotime('-29 days')) ?>&end_date=<?= date('Y-m-d') ?>" class="px-2.5 py-1 bg-white hover:bg-teal-50 border border-gray-200 hover:border-teal-300 rounded-lg font-semibold text-gray-600 hover:text-teal-700 transition">30 Hari Terakhir</a>
+                    <a href="?mode=custom&start_date=<?= date('Y-m-01') ?>&end_date=<?= date('Y-m-d') ?>" class="px-2.5 py-1 bg-white hover:bg-teal-50 border border-gray-200 hover:border-teal-300 rounded-lg font-semibold text-gray-600 hover:text-teal-700 transition">Bulan Ini (s/d Hari Ini)</a>
+                    <a href="?mode=custom&start_date=<?= htmlspecialchars($cutoff_start_default) ?>&end_date=<?= htmlspecialchars($cutoff_end_default) ?>" class="px-2.5 py-1 bg-white hover:bg-teal-50 border border-gray-200 hover:border-teal-300 rounded-lg font-semibold text-gray-600 hover:text-teal-700 transition">Cut-off (27–26)</a>
+                </div>
+            <?php endif; ?>
+
             <!-- STATUS BANNER -->
-            <?php if (!$laporan_header || $laporan_header['status'] === 'draft'): ?>
+            <?php if ($is_custom_mode): ?>
+                <div class="bg-sky-50 border border-sky-200 rounded-2xl p-5 mb-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-12 h-12 rounded-2xl bg-sky-600 text-white flex items-center justify-center font-bold text-xl shadow-xs flex-shrink-0">
+                            <i class="fas fa-calendar-day"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-sm text-sky-900">MODE RENTANG TANGGAL CUSTOM (DATA REAL-TIME)</h3>
+                            <p class="text-xs text-sky-700 mt-0.5">
+                                Menampilkan rekap langsung dari jadwal, jurnal mengajar, scan GPS, dan kontrol jam kosong untuk periode <b><?= htmlspecialchars($periode_label) ?></b> (<b><?= $jumlah_hari_rentang ?> hari</b>).
+                            </p>
+                        </div>
+                    </div>
+                    <span class="px-3 py-1 bg-sky-200 text-sky-900 text-[10px] font-black rounded-lg uppercase self-start md:self-center">Live Query</span>
+                </div>
+            <?php elseif (!$laporan_header || $laporan_header['status'] === 'draft'): ?>
                 <div class="bg-amber-50 border border-amber-200 rounded-2xl p-5 mb-6 shadow-sm flex items-center justify-between">
                     <div class="flex items-center gap-3.5">
                         <div class="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center font-bold text-xl shadow-xs">
@@ -207,16 +488,16 @@ $overall_persen = $total_jam_terjadwal > 0 ? min(100, round(($total_jam_final / 
                     <span class="text-[10px] text-gray-400">Total jam kurikulum</span>
                 </div>
                 <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4">
-                    <span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">Realisasi Sistem GPS</span>
+                    <span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider block"><?= $is_custom_mode ? 'Realisasi Jurnal Ajar' : 'Realisasi Sistem GPS' ?></span>
                     <div class="text-2xl font-black text-teal-600 mt-1"><?= $total_jam_sistem ?> <span class="text-xs font-normal text-gray-400">JP</span></div>
-                    <span class="text-[10px] text-gray-400">Data mentah absensi tutor</span>
+                    <span class="text-[10px] text-gray-400"><?= $is_custom_mode ? 'Total scan GPS guru: ' . $total_scan_gps_custom . 'x' : 'Data mentah absensi tutor' ?></span>
                 </div>
                 <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4">
-                    <span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">Penyesuaian Kepsek</span>
+                    <span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider block"><?= $is_custom_mode ? 'Inval / Jam Kosong' : 'Penyesuaian Kepsek' ?></span>
                     <div class="text-2xl font-black <?= $total_jam_penyesuaian >= 0 ? 'text-indigo-600' : 'text-rose-600' ?> mt-1">
                         <?= ($total_jam_penyesuaian > 0 ? '+' : '') . $total_jam_penyesuaian ?> <span class="text-xs font-normal text-gray-400">JP</span>
                     </div>
-                    <span class="text-[10px] text-gray-400">Adjustment berita acara</span>
+                    <span class="text-[10px] text-gray-400"><?= $is_custom_mode ? 'Selisih guru pengganti vs kosong' : 'Adjustment berita acara' ?></span>
                 </div>
                 <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4">
                     <span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">Tingkat Keaktifan KBM</span>
@@ -229,17 +510,23 @@ $overall_persen = $total_jam_terjadwal > 0 ? min(100, round(($total_jam_final / 
 
             <!-- TABLE REKAP DATA -->
             <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 mb-6">
-                <div class="flex items-center justify-between mb-4 pb-3 border-b border-gray-100">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-gray-100">
                     <div>
                         <h2 class="font-bold text-gray-800 text-sm flex items-center gap-2">
                             <i class="fas fa-list-check text-teal-600"></i>
                             <span>Tabel Rekapitulasi Mengajar & Pertemuan KBM</span>
                         </h2>
-                        <p class="text-[11px] text-gray-400">Periode: <b><?= date('F Y', strtotime($start_date)) ?></b></p>
+                        <p class="text-[11px] text-gray-400">Periode: <b><?= htmlspecialchars($periode_label) ?></b></p>
                     </div>
-                    <button onclick="cetakLaporanYayasan()" class="px-3.5 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl text-xs transition flex items-center gap-1">
-                        <i class="fas fa-print"></i> Cetak Rekap
-                    </button>
+                    <div class="flex items-center gap-2">
+                        <div class="relative">
+                            <i class="fas fa-search text-gray-400 text-xs absolute left-3 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="filter-rekap-table" oninput="filterTabelRekap()" placeholder="Cari guru / mapel / kelas..." class="pl-8 pr-3 py-1.5 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-700 focus:outline-none focus:ring-2 focus:ring-teal-500 w-48 sm:w-56">
+                        </div>
+                        <button onclick="cetakLaporanYayasan()" class="px-3.5 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl text-xs transition flex items-center gap-1">
+                            <i class="fas fa-print"></i> Cetak Rekap
+                        </button>
+                    </div>
                 </div>
 
                 <?php if (empty($rekap_data)): ?>
@@ -256,11 +543,11 @@ $overall_persen = $total_jam_terjadwal > 0 ? min(100, round(($total_jam_final / 
                                     <th class="px-4 py-3">Nama Tutor / Guru</th>
                                     <th class="px-4 py-3">Mata Pelajaran & Kelas</th>
                                     <th class="px-3 py-3 text-center">Target (JP)</th>
-                                    <th class="px-3 py-3 text-center bg-teal-50/50 text-teal-800">Sistem (GPS)</th>
-                                    <th class="px-3 py-3 text-center bg-indigo-50/50 text-indigo-800">Penyesuaian</th>
+                                    <th class="px-3 py-3 text-center bg-teal-50/50 text-teal-800"><?= $is_custom_mode ? 'Jurnal (JP)' : 'Sistem (GPS)' ?></th>
+                                    <th class="px-3 py-3 text-center bg-indigo-50/50 text-indigo-800"><?= $is_custom_mode ? 'Inval / Kosong' : 'Penyesuaian' ?></th>
                                     <th class="px-3 py-3 text-center bg-emerald-50/50 text-emerald-800">Final (JP)</th>
                                     <th class="px-3 py-3 text-center">Kehadiran</th>
-                                    <th class="px-4 py-3">Alasan Penyesuaian Kepsek</th>
+                                    <th class="px-4 py-3"><?= $is_custom_mode ? 'Catatan & Scan GPS' : 'Alasan Penyesuaian Kepsek' ?></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -268,7 +555,7 @@ $overall_persen = $total_jam_terjadwal > 0 ? min(100, round(($total_jam_final / 
                                 $no = 1;
                                 foreach ($rekap_data as $r): 
                                 ?>
-                                    <tr class="border-b hover:bg-gray-50/50">
+                                    <tr class="border-b hover:bg-gray-50/50 rekap-row">
                                         <td class="px-3 py-3 text-gray-400 font-bold"><?= $no++ ?></td>
                                         <td class="px-4 py-3 font-bold text-gray-800"><?= htmlspecialchars($r['nama_tutor']) ?></td>
                                         <td class="px-4 py-3 text-gray-600">
@@ -410,6 +697,14 @@ $overall_persen = $total_jam_terjadwal > 0 ? min(100, round(($total_jam_final / 
 
         function cetakLaporanYayasan() {
             window.print();
+        }
+
+        function filterTabelRekap() {
+            const q = (document.getElementById('filter-rekap-table')?.value || '').toLowerCase().trim();
+            document.querySelectorAll('.rekap-row').forEach(row => {
+                const text = row.textContent.toLowerCase();
+                row.style.display = text.includes(q) ? '' : 'none';
+            });
         }
     </script>
 </body>
