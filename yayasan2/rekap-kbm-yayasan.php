@@ -1,6 +1,7 @@
 <?php
 require_once 'auth.php';
 require_once '../koneksi.php';
+require_once '../includes/services/AttendanceService.php';
 
 $active_menu = 'rekap_kbm_yayasan';
 
@@ -33,9 +34,9 @@ if ($mode === 'custom') {
         $end_date = $tmp_date;
     }
 } else {
-    $start_date = "$selected_year-" . str_pad($selected_month, 2, '0', STR_PAD_LEFT) . "-01";
-    $last_day = date('t', strtotime($start_date));
-    $end_date = "$selected_year-" . str_pad($selected_month, 2, '0', STR_PAD_LEFT) . "-$last_day";
+    $cutoffInfo = AttendanceService::getCutoffRange($selected_month, $selected_year);
+    $start_date = $cutoffInfo['start_date'];
+    $end_date   = $cutoffInfo['end_date'];
 }
 
 $is_custom_mode = ($mode === 'custom');
@@ -56,10 +57,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     if ($action === 'approve_yayasan') {
         $periode = $conn->real_escape_string($_POST['periode'] ?? $selected_period);
         $catatan_yayasan = $conn->real_escape_string($_POST['catatan_yayasan'] ?? '');
+        $kepsek_id = $current_ustadz_id;
 
-        $sql = "UPDATE laporan_kbm_bulanan 
-                SET status = 'disetujui_yayasan', catatan_yayasan = '$catatan_yayasan', tanggal_review_yayasan = NOW() 
-                WHERE periode = '$periode'";
+        // Pastikan tabel laporan_kbm_bulanan ada & upsert status disetujui_yayasan
+        $conn->query("CREATE TABLE IF NOT EXISTS laporan_kbm_bulanan (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            periode VARCHAR(7) NOT NULL UNIQUE,
+            kepala_sekolah_id INT NULL,
+            status ENUM('draft','dikirim','disetujui_yayasan') DEFAULT 'draft',
+            catatan_umum_kepsek TEXT NULL,
+            catatan_yayasan TEXT NULL,
+            tanggal_validasi_kepsek DATETIME NULL,
+            tanggal_review_yayasan DATETIME NULL,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        )");
+
+        $sql = "INSERT INTO laporan_kbm_bulanan (periode, kepala_sekolah_id, status, catatan_yayasan, tanggal_review_yayasan)
+                VALUES ('$periode', $kepsek_id, 'disetujui_yayasan', '$catatan_yayasan', NOW())
+                ON DUPLICATE KEY UPDATE
+                status = 'disetujui_yayasan', catatan_yayasan = '$catatan_yayasan', tanggal_review_yayasan = NOW()";
         
         if ($conn->query($sql)) {
             echo json_encode(['status' => 'success', 'message' => '✅ Laporan Rekap KBM berhasil disetujui dan disahkan oleh Yayasan!']);
@@ -73,12 +89,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         $periode = $conn->real_escape_string($_POST['periode'] ?? $selected_period);
         $catatan_yayasan = $conn->real_escape_string($_POST['catatan_yayasan'] ?? '');
 
-        $sql = "UPDATE laporan_kbm_bulanan 
+        $ok1 = $conn->query("UPDATE validasi_rekap_ajar 
+                SET status_validasi = 'draft', catatan_validasi = CONCAT(COALESCE(catatan_validasi, ''), ' [Revisi Yayasan: $catatan_yayasan]') 
+                WHERE periode = '$periode'");
+        @$conn->query("UPDATE laporan_kbm_bulanan 
                 SET status = 'draft', catatan_yayasan = '$catatan_yayasan' 
-                WHERE periode = '$periode'";
+                WHERE periode = '$periode'");
         
-        if ($conn->query($sql)) {
-            echo json_encode(['status' => 'success', 'message' => 'Laporan KBM dikembalikan ke Kepala Sekolah untuk diperbaiki.']);
+        if ($ok1) {
+            echo json_encode(['status' => 'success', 'message' => 'Laporan KBM dikembalikan ke Kepala Sekolah / Pimpinan untuk diperbaiki.']);
         } else {
             echo json_encode(['status' => 'error', 'message' => 'Gagal mengembalikan laporan: ' . $conn->error]);
         }
@@ -86,12 +105,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     }
 }
 
-$laporan_header = null;
-$rekap_data = [];
-$total_scan_gps_custom = 0;
-
-if ($is_custom_mode) {
-    // Hitung jumlah masing-masing hari dalam rentang tanggal custom
+/**
+ * Hitung rekap KBM live dari jadwal_pelajaran, jurnal_mengajar, absensi_pegawai, dan kontrol_jam_kosong
+ * untuk rentang tanggal tertentu ($start_date s/d $end_date).
+ */
+function hitungRekapKbmRentang(mysqli $conn, string $start_date, string $end_date): array {
     $hari_count = ['Senin' => 0, 'Selasa' => 0, 'Rabu' => 0, 'Kamis' => 0, 'Jumat' => 0, 'Sabtu' => 0, 'Ahad' => 0];
     $map_day_en_id = [
         'Monday' => 'Senin', 'Tuesday' => 'Selasa', 'Wednesday' => 'Rabu',
@@ -190,6 +208,7 @@ if ($is_custom_mode) {
 
     // 3. Scan GPS Mengajar dari absensi_pegawai pada rentang tanggal (per ustadz)
     $gps_per_ustadz = [];
+    $total_scan_gps = 0;
     if ($stmt_gps = $conn->prepare("SELECT ustadz_id, COUNT(*) AS jml
                                     FROM absensi_pegawai
                                     WHERE DATE(waktu_absen) BETWEEN ? AND ?
@@ -201,7 +220,7 @@ if ($is_custom_mode) {
         $res_gps = $stmt_gps->get_result();
         while ($g = $res_gps->fetch_assoc()) {
             $gps_per_ustadz[(int)$g['ustadz_id']] = (int)$g['jml'];
-            $total_scan_gps_custom += (int)$g['jml'];
+            $total_scan_gps += (int)$g['jml'];
         }
         $stmt_gps->close();
     }
@@ -267,19 +286,48 @@ if ($is_custom_mode) {
     }
     unset($item);
 
-    $rekap_data = array_values($rows_map);
-    usort($rekap_data, function ($a, $b) {
+    $rows = array_values($rows_map);
+    usort($rows, function ($a, $b) {
         $cmp = strcmp($a['nama_tutor'], $b['nama_tutor']);
         if ($cmp !== 0) return $cmp;
         return strcmp($a['mapel_nama'], $b['mapel_nama']);
     });
+
+    return ['rows' => $rows, 'total_scan_gps' => $total_scan_gps];
+}
+
+$laporan_header = null;
+$rekap_data = [];
+$total_scan_gps_custom = 0;
+$validasi_pilar = [];
+$validated_list = [];
+$uses_live_data = false;
+
+if ($is_custom_mode) {
+    $computed = hitungRekapKbmRentang($conn, $start_date, $end_date);
+    $rekap_data = $computed['rows'];
+    $total_scan_gps_custom = $computed['total_scan_gps'];
+    $uses_live_data = true;
 } else {
-    // Fetch Master Header Laporan Bulanan Resmi
-    $stmt_lap = $conn->prepare("SELECT l.*, u.nama as nama_kepsek 
+    // 1. Cek status validasi dari validasi_rekap_ajar (sumber utama validasi Kepsek / Pimpinan di admin-kontrol-jam-kosong.php)
+    if ($stmt_v = $conn->prepare("SELECT * FROM validasi_rekap_ajar WHERE periode = ?")) {
+        $stmt_v->bind_param('s', $selected_period);
+        $stmt_v->execute();
+        $res_v = $stmt_v->get_result();
+        while ($vr = $res_v->fetch_assoc()) {
+            $validasi_pilar[$vr['kategori']] = $vr;
+            if (($vr['status_validasi'] ?? '') === 'validated') {
+                $validated_list[] = $vr;
+            }
+        }
+        $stmt_v->close();
+    }
+
+    // 2. Cek Master Header Laporan Bulanan (jika sudah pernah di-ACC Yayasan / ada catatan)
+    if ($stmt_lap = $conn->prepare("SELECT l.*, u.nama as nama_kepsek 
         FROM laporan_kbm_bulanan l 
         LEFT JOIN akun_ustadz u ON l.kepala_sekolah_id = u.id 
-        WHERE l.periode = ?");
-    if ($stmt_lap) {
+        WHERE l.periode = ?")) {
         $stmt_lap->bind_param('s', $selected_period);
         $stmt_lap->execute();
         $res_laporan = $stmt_lap->get_result();
@@ -287,7 +335,7 @@ if ($is_custom_mode) {
         $stmt_lap->close();
     }
 
-    // Fetch Detail Laporan
+    // 3. Jika ada detail tersimpan di laporan_kbm_detail gunakan itu, jika kosong hitung live untuk periode cut-off bulan tsb
     if ($laporan_header) {
         $lap_id = (int)$laporan_header['id'];
         $res_det = $conn->query("SELECT d.*, u.nama as nama_tutor 
@@ -300,6 +348,13 @@ if ($is_custom_mode) {
                 $rekap_data[] = $r;
             }
         }
+    }
+
+    if (empty($rekap_data)) {
+        $computed = hitungRekapKbmRentang($conn, $start_date, $end_date);
+        $rekap_data = $computed['rows'];
+        $total_scan_gps_custom = $computed['total_scan_gps'];
+        $uses_live_data = true;
     }
 }
 
@@ -419,42 +474,10 @@ $overall_persen = $total_jam_terjadwal > 0 ? min(100, round(($total_jam_final / 
                     </div>
                     <span class="px-3 py-1 bg-sky-200 text-sky-900 text-[10px] font-black rounded-lg uppercase self-start md:self-center">Live Query</span>
                 </div>
-            <?php elseif (!$laporan_header || $laporan_header['status'] === 'draft'): ?>
-                <div class="bg-amber-50 border border-amber-200 rounded-2xl p-5 mb-6 shadow-sm flex items-center justify-between">
-                    <div class="flex items-center gap-3.5">
-                        <div class="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center font-bold text-xl shadow-xs">
-                            <i class="fas fa-clock"></i>
-                        </div>
-                        <div>
-                            <h3 class="font-bold text-sm text-amber-900">MENUNGGU VALIDASI KEPALA SEKOLAH</h3>
-                            <p class="text-xs text-amber-700 mt-0.5">Laporan periode <b><?= date('F Y', strtotime($start_date)) ?></b> saat ini masih dalam proses penyesuaian/draf oleh Kepala Sekolah dan belum dikirimkan ke Yayasan.</p>
-                        </div>
-                    </div>
-                    <span class="px-3 py-1 bg-amber-200 text-amber-900 text-[10px] font-black rounded-lg uppercase">Status: Draf</span>
-                </div>
-            <?php elseif ($laporan_header['status'] === 'dikirim'): ?>
-                <div class="bg-teal-50 border border-teal-200 rounded-2xl p-5 mb-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div class="flex items-center gap-3.5">
-                        <div class="w-12 h-12 rounded-2xl bg-teal-600 text-white flex items-center justify-center font-bold text-xl shadow-xs">
-                            <i class="fas fa-envelope-open-text"></i>
-                        </div>
-                        <div>
-                            <h3 class="font-bold text-sm text-teal-900">LAPORAN KBM RESMI TELAH MASUK DARI KEPALA SEKOLAH</h3>
-                            <p class="text-xs text-teal-700 mt-0.5">
-                                Divalidasi oleh: <b><?= htmlspecialchars($laporan_header['nama_kepsek'] ?? 'Kepala Sekolah') ?></b> • Waktu Kirim: <b><?= date('d M Y H:i', strtotime($laporan_header['tanggal_validasi_kepsek'])) ?></b>
-                            </p>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <button onclick="bukaModalAccYayasan()" class="px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white font-black rounded-xl text-xs transition shadow-sm flex items-center gap-1.5">
-                            <i class="fas fa-check-circle"></i> Sahkan & Setujui Laporan
-                        </button>
-                    </div>
-                </div>
-            <?php elseif ($laporan_header['status'] === 'disetujui_yayasan'): ?>
+            <?php elseif ($laporan_header && $laporan_header['status'] === 'disetujui_yayasan'): ?>
                 <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 mb-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div class="flex items-center gap-3.5">
-                        <div class="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center font-bold text-xl shadow-xs">
+                        <div class="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center font-bold text-xl shadow-xs flex-shrink-0">
                             <i class="fas fa-certificate"></i>
                         </div>
                         <div>
@@ -463,7 +486,7 @@ $overall_persen = $total_jam_terjadwal > 0 ? min(100, round(($total_jam_final / 
                                 <span class="px-2 py-0.5 bg-emerald-200 text-emerald-900 text-[10px] font-black rounded-md uppercase">Resmi ACC</span>
                             </div>
                             <p class="text-xs text-emerald-700 mt-0.5">
-                                Kepala Sekolah: <b><?= htmlspecialchars($laporan_header['nama_kepsek'] ?? 'Kepala Sekolah') ?></b> • Tanggal Pengesahan: <b><?= date('d M Y H:i', strtotime($laporan_header['tanggal_review_yayasan'] ?? $laporan_header['updated_at'])) ?></b>
+                                Periode Cut-Off: <b><?= date('d M Y', strtotime($start_date)) ?> s/d <?= date('d M Y', strtotime($end_date)) ?></b> • Tanggal Pengesahan: <b><?= date('d M Y H:i', strtotime($laporan_header['tanggal_review_yayasan'] ?? $laporan_header['updated_at'])) ?></b>
                             </p>
                             <?php if (!empty($laporan_header['catatan_yayasan'])): ?>
                                 <p class="text-xs text-emerald-800 bg-emerald-100/70 rounded-xl p-2.5 mt-2 italic border border-emerald-200">
@@ -478,6 +501,48 @@ $overall_persen = $total_jam_terjadwal > 0 ? min(100, round(($total_jam_final / 
                         </button>
                     </div>
                 </div>
+            <?php elseif (!empty($validated_list) || ($laporan_header && $laporan_header['status'] === 'dikirim')): ?>
+                <div class="bg-teal-50 border border-teal-200 rounded-2xl p-5 mb-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-12 h-12 rounded-2xl bg-teal-600 text-white flex items-center justify-center font-bold text-xl shadow-xs flex-shrink-0">
+                            <i class="fas fa-envelope-open-text"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-sm text-teal-900">LAPORAN KBM RESMI TELAH DIVALIDASI PIMPINAN / KEPALA SEKOLAH</h3>
+                            <p class="text-xs text-teal-700 mt-0.5">
+                                Periode Cut-Off: <b><?= date('d M Y', strtotime($start_date)) ?> s/d <?= date('d M Y', strtotime($end_date)) ?></b>
+                            </p>
+                            <?php if (!empty($validated_list)): ?>
+                                <div class="flex flex-wrap gap-1.5 mt-2">
+                                    <?php foreach ($validated_list as $vl): ?>
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-800 border border-teal-200">
+                                            <i class="fas fa-check-circle"></i>
+                                            <?= htmlspecialchars(ucfirst($vl['kategori'])) ?>: <?= htmlspecialchars($vl['validator_nama'] ?: $vl['validator_role']) ?> (<?= date('d M H:i', strtotime($vl['validated_at'])) ?>)
+                                        </span>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="bukaModalAccYayasan()" class="px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white font-black rounded-xl text-xs transition shadow-sm flex items-center gap-1.5">
+                            <i class="fas fa-check-circle"></i> Sahkan & Setujui Laporan
+                        </button>
+                    </div>
+                </div>
+            <?php else: ?>
+                <div class="bg-amber-50 border border-amber-200 rounded-2xl p-5 mb-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center font-bold text-xl shadow-xs flex-shrink-0">
+                            <i class="fas fa-clock"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-sm text-amber-900">MENUNGGU VALIDASI KEPALA SEKOLAH / PIMPINAN</h3>
+                            <p class="text-xs text-amber-700 mt-0.5">Laporan periode Cut-Off <b><?= date('d M Y', strtotime($start_date)) ?> s/d <?= date('d M Y', strtotime($end_date)) ?></b> belum divalidasi di menu Rekap Ajar. Data di bawah menampilkan pantauan live sementara.</p>
+                        </div>
+                    </div>
+                    <span class="px-3 py-1 bg-amber-200 text-amber-900 text-[10px] font-black rounded-lg uppercase self-start md:self-center">Status: Draf</span>
+                </div>
             <?php endif; ?>
 
             <!-- STATISTIC SUMMARY CARDS -->
@@ -488,16 +553,16 @@ $overall_persen = $total_jam_terjadwal > 0 ? min(100, round(($total_jam_final / 
                     <span class="text-[10px] text-gray-400">Total jam kurikulum</span>
                 </div>
                 <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4">
-                    <span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider block"><?= $is_custom_mode ? 'Realisasi Jurnal Ajar' : 'Realisasi Sistem GPS' ?></span>
+                    <span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider block"><?= $uses_live_data ? 'Realisasi Jurnal Ajar' : 'Realisasi Sistem GPS' ?></span>
                     <div class="text-2xl font-black text-teal-600 mt-1"><?= $total_jam_sistem ?> <span class="text-xs font-normal text-gray-400">JP</span></div>
-                    <span class="text-[10px] text-gray-400"><?= $is_custom_mode ? 'Total scan GPS guru: ' . $total_scan_gps_custom . 'x' : 'Data mentah absensi tutor' ?></span>
+                    <span class="text-[10px] text-gray-400"><?= $uses_live_data ? 'Total scan GPS guru: ' . $total_scan_gps_custom . 'x' : 'Data mentah absensi tutor' ?></span>
                 </div>
                 <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4">
-                    <span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider block"><?= $is_custom_mode ? 'Inval / Jam Kosong' : 'Penyesuaian Kepsek' ?></span>
+                    <span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider block"><?= $uses_live_data ? 'Inval / Jam Kosong' : 'Penyesuaian Kepsek' ?></span>
                     <div class="text-2xl font-black <?= $total_jam_penyesuaian >= 0 ? 'text-indigo-600' : 'text-rose-600' ?> mt-1">
                         <?= ($total_jam_penyesuaian > 0 ? '+' : '') . $total_jam_penyesuaian ?> <span class="text-xs font-normal text-gray-400">JP</span>
                     </div>
-                    <span class="text-[10px] text-gray-400"><?= $is_custom_mode ? 'Selisih guru pengganti vs kosong' : 'Adjustment berita acara' ?></span>
+                    <span class="text-[10px] text-gray-400"><?= $uses_live_data ? 'Selisih guru pengganti vs kosong' : 'Adjustment berita acara' ?></span>
                 </div>
                 <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4">
                     <span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">Tingkat Keaktifan KBM</span>
@@ -543,11 +608,11 @@ $overall_persen = $total_jam_terjadwal > 0 ? min(100, round(($total_jam_final / 
                                     <th class="px-4 py-3">Nama Tutor / Guru</th>
                                     <th class="px-4 py-3">Mata Pelajaran & Kelas</th>
                                     <th class="px-3 py-3 text-center">Target (JP)</th>
-                                    <th class="px-3 py-3 text-center bg-teal-50/50 text-teal-800"><?= $is_custom_mode ? 'Jurnal (JP)' : 'Sistem (GPS)' ?></th>
-                                    <th class="px-3 py-3 text-center bg-indigo-50/50 text-indigo-800"><?= $is_custom_mode ? 'Inval / Kosong' : 'Penyesuaian' ?></th>
+                                    <th class="px-3 py-3 text-center bg-teal-50/50 text-teal-800"><?= $uses_live_data ? 'Jurnal (JP)' : 'Sistem (GPS)' ?></th>
+                                    <th class="px-3 py-3 text-center bg-indigo-50/50 text-indigo-800"><?= $uses_live_data ? 'Inval / Kosong' : 'Penyesuaian' ?></th>
                                     <th class="px-3 py-3 text-center bg-emerald-50/50 text-emerald-800">Final (JP)</th>
                                     <th class="px-3 py-3 text-center">Kehadiran</th>
-                                    <th class="px-4 py-3"><?= $is_custom_mode ? 'Catatan & Scan GPS' : 'Alasan Penyesuaian Kepsek' ?></th>
+                                    <th class="px-4 py-3"><?= $uses_live_data ? 'Catatan & Scan GPS' : 'Alasan Penyesuaian Kepsek' ?></th>
                                 </tr>
                             </thead>
                             <tbody>
