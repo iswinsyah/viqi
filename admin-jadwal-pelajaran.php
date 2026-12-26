@@ -70,10 +70,19 @@ $conn->query("CREATE TABLE IF NOT EXISTS jadwal_pelajaran (
     UNIQUE KEY unique_slot (hari, jam_ke, kelas_id)
 )");
 
-// Pastikan 4 kelas default dari gambar selalu terdaftar
-$classes = ['E4 406', 'E4 402', 'E4 157', 'E4.2'];
-foreach ($classes as $cls) {
-    $conn->query("INSERT IGNORE INTO master_kelas (nama_kelas, kategori_kelas, keterangan) VALUES ('$cls', 'Diniyah', 'Kelas dari gambar jadwal')");
+// Hapus 4 kelas ruangan lama ('E4 406', 'E4 402', 'E4 157', 'E4.2') beserta data terkaitnya jika masih ada
+$res_old_rooms = $conn->query("SELECT id FROM master_kelas WHERE nama_kelas IN ('E4 406', 'E4 402', 'E4 157', 'E4.2')");
+if ($res_old_rooms && $res_old_rooms->num_rows > 0) {
+    $old_ids = [];
+    while ($r_old = $res_old_rooms->fetch_assoc()) {
+        $old_ids[] = (int)$r_old['id'];
+    }
+    if (!empty($old_ids)) {
+        $id_list = implode(',', $old_ids);
+        @$conn->query("DELETE FROM jadwal_pelajaran WHERE kelas_id IN ($id_list)");
+        @$conn->query("DELETE FROM mapel_kelas_target WHERE kelas_id IN ($id_list)");
+        @$conn->query("DELETE FROM master_kelas WHERE id IN ($id_list)");
+    }
 }
 
 // 2. Handle POST Request (AJAX/Simpan)
@@ -128,9 +137,9 @@ if (isset($_GET['error']) && !empty($_GET['error'])) {
 }
 
 // 3. Ambil data pendukung
-// List Kelas Moving Class
+// List Kelas dari Master Kelas
 $kelas_list = [];
-$res_kelas = $conn->query("SELECT * FROM master_kelas WHERE nama_kelas IN ('E4 406', 'E4 402', 'E4 157', 'E4.2') ORDER BY FIELD(nama_kelas, 'E4 406', 'E4 402', 'E4 157', 'E4.2')");
+$res_kelas = $conn->query("SELECT * FROM master_kelas ORDER BY kategori_kelas, nama_kelas ASC");
 if ($res_kelas) {
     while ($row = $res_kelas->fetch_assoc()) {
         $kelas_list[] = $row;

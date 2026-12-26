@@ -38,9 +38,26 @@ $conn->query("CREATE TABLE IF NOT EXISTS master_kelas (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 )");
 
+// Bersihkan nama ruangan kelas lama ('E4 406', 'E4 402', 'E4 157', 'E4.2') beserta relasinya
+$res_old_rooms = $conn->query("SELECT id FROM master_kelas WHERE nama_kelas IN ('E4 406', 'E4 402', 'E4 157', 'E4.2')");
+if ($res_old_rooms && $res_old_rooms->num_rows > 0) {
+    $old_ids = [];
+    while ($r_old = $res_old_rooms->fetch_assoc()) {
+        $old_ids[] = (int)$r_old['id'];
+    }
+    if (!empty($old_ids)) {
+        $id_list = implode(',', $old_ids);
+        @$conn->query("DELETE FROM jadwal_pelajaran WHERE kelas_id IN ($id_list)");
+        @$conn->query("DELETE FROM mapel_kelas_target WHERE kelas_id IN ($id_list)");
+        @$conn->query("DELETE FROM master_kelas WHERE id IN ($id_list)");
+    }
+}
+
 // 2. Hapus Data
 if (isset($_GET['hapus_id'])) {
     $id = (int)$_GET['hapus_id'];
+    @$conn->query("DELETE FROM jadwal_pelajaran WHERE kelas_id = $id");
+    @$conn->query("DELETE FROM mapel_kelas_target WHERE kelas_id = $id");
     $conn->query("DELETE FROM master_kelas WHERE id = $id");
     header("Location: admin-master-kelas.php");
     exit;
