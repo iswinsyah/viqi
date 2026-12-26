@@ -295,10 +295,12 @@ function hitungRekapKbmRentang(mysqli $conn, string $start_date, string $end_dat
             ? min(100, round(($final / $target) * 100, 1))
             : ($final > 0 ? 100.0 : 0.0);
 
+        $scan_u = $gps_per_ustadz[$item['ustadz_id']] ?? 0;
+        $item['scan_gps'] = $scan_u;
+
         $notes = [];
         if ($item['jam_inval'] > 0) $notes[] = 'Inval +' . $item['jam_inval'] . ' JP';
         if ($item['jam_kosong'] > 0) $notes[] = 'Kosong -' . $item['jam_kosong'] . ' JP';
-        $scan_u = $gps_per_ustadz[$item['ustadz_id']] ?? 0;
         if ($scan_u > 0) $notes[] = 'Scan GPS Guru: ' . $scan_u . 'x';
         $item['alasan_penyesuaian'] = !empty($notes) ? implode(' • ', $notes) : '-';
     }
@@ -400,7 +402,7 @@ foreach ($rekap_data as $row) {
             'jam_sistem' => 0,
             'jam_penyesuaian' => 0,
             'jam_final' => 0,
-            'scan_gps_note' => '',
+            'scan_gps' => (int)($row['scan_gps'] ?? 0),
             'details' => []
         ];
     }
@@ -695,7 +697,14 @@ $overall_persen = $total_jam_terjadwal > 0 ? min(100, round(($total_jam_final / 
                                             <span class="font-semibold text-teal-800"><?= htmlspecialchars($g['ringkasan_mapel'] ?: '-') ?></span>
                                         </td>
                                         <td class="px-3 py-3 text-center font-semibold text-gray-600"><?= (int)$g['jam_terjadwal'] ?> JP</td>
-                                        <td class="px-3 py-3 text-center font-bold text-teal-700 bg-teal-50/30"><?= (int)$g['jam_sistem'] ?> JP</td>
+                                        <td class="px-3 py-3 text-center font-bold text-teal-700 bg-teal-50/30">
+                                            <div><?= (int)$g['jam_sistem'] ?> Sesi</div>
+                                            <?php if ($uses_live_data): ?>
+                                                <div class="text-[10px] font-semibold <?= ($g['scan_gps'] ?? 0) > 0 ? 'text-sky-600' : 'text-gray-400' ?>">
+                                                    Scan GPS: <?= (int)($g['scan_gps'] ?? 0) ?>x
+                                                </div>
+                                            <?php endif; ?>
+                                        </td>
                                         <td class="px-3 py-3 text-center font-bold bg-indigo-50/30 <?= $g['jam_penyesuaian'] >= 0 ? 'text-indigo-600' : 'text-rose-600' ?>">
                                             <?= ($g['jam_penyesuaian'] > 0 ? '+' : '') . (int)$g['jam_penyesuaian'] ?>
                                         </td>
