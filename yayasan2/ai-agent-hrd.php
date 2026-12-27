@@ -93,15 +93,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['terbitkan_sp_manual']
     }
 }
 
-// Filter Bulan & Tahun
+// Filter Mode (Bulanan Cut-Off vs Custom Rentang Tanggal)
+$filter_mode = ($_GET['mode'] ?? '') === 'custom' ? 'custom' : 'bulanan';
+if (isset($_GET['start_date']) || isset($_GET['end_date'])) {
+    $filter_mode = 'custom';
+}
+$is_custom_mode = ($filter_mode === 'custom');
+
 $selected_month = isset($_GET['bulan']) ? (int) $_GET['bulan'] : (int) date('m');
 $selected_year = isset($_GET['tahun']) ? (int) $_GET['tahun'] : (int) date('Y');
 $selected_staf_id = isset($_GET['staf_id']) ? (int) $_GET['staf_id'] : 0; // 0 = Semua Pegawai
 
 // Formula Cut Off & Semester via AttendanceService (Single Source of Truth)
 $cutoffInfo = AttendanceService::getCutoffRange($selected_month, $selected_year);
-$start_date = $cutoffInfo['start_date'];
-$end_date = $cutoffInfo['end_date'];
+if ($is_custom_mode) {
+    $raw_start = $_GET['start_date'] ?? $cutoffInfo['start_date'];
+    $raw_end   = $_GET['end_date'] ?? date('Y-m-d');
+    $start_date = preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw_start) ? $raw_start : $cutoffInfo['start_date'];
+    $end_date   = preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw_end) ? $raw_end : date('Y-m-d');
+    if (strtotime($start_date) > strtotime($end_date)) {
+        $tmp_d = $start_date;
+        $start_date = $end_date;
+        $end_date = $tmp_d;
+    }
+} else {
+    $start_date = $cutoffInfo['start_date'];
+    $end_date = $cutoffInfo['end_date'];
+}
+$jumlah_hari_rentang = max(1, (int)floor((strtotime($end_date) - strtotime($start_date)) / 86400) + 1);
 
 $semInfo = AttendanceService::getCurrentSemester($selected_month, $selected_year);
 $semester_str = $semInfo['semester_str'];
@@ -164,7 +183,9 @@ if ($res_pegawai_data) {
 
         $q_jadwal = $conn->query("SELECT COUNT(*) as total_jp FROM jadwal_pelajaran WHERE ustadz_id = $p_id");
         $jp_terjadwal_mingguan = $q_jadwal ? (int) ($q_jadwal->fetch_assoc()['total_jp'] ?? 0) : 0;
-        $jp_total_target = $jp_terjadwal_mingguan * 4;
+        $jp_total_target = $is_custom_mode
+            ? (int) round($jp_terjadwal_mingguan * ($jumlah_hari_rentang / 7))
+            : ($jp_terjadwal_mingguan * 4);
 
         $jp_terlaksana = $jp_diniyah_terlaksana + $jp_diknas_terlaksana;
         $jp_kosong = max(0, $jp_total_target - $jp_terlaksana);
@@ -414,7 +435,7 @@ $tot_sp1_aktif = count($sp1_list_all);
                                 <?= $semester_str ?>)</span>
                             <span
                                 class="bg-amber-400/20 text-amber-200 px-2.5 py-0.5 rounded-full border border-amber-400/30 font-mono text-[10px]">
-                                <i class="fas fa-calendar-check mr-1"></i>Cut Off:
+                                <i class="fas fa-calendar-check mr-1"></i><?= $is_custom_mode ? 'Custom:' : 'Cut Off:' ?>
                                 <?= date('d M Y', strtotime($start_date)) ?> s/d
                                 <?= date('d M Y', strtotime($end_date)) ?>
                             </span>
@@ -430,48 +451,76 @@ $tot_sp1_aktif = count($sp1_list_all);
                     </div>
 
                     <!-- FORM FILTER -->
-                    <form action="" method="GET"
-                        class="bg-white/10 backdrop-blur-md border border-white/15 p-4 rounded-xl flex flex-wrap sm:flex-nowrap items-center gap-3">
-                        <div>
-                            <label class="block text-[10px] uppercase font-bold text-amber-200 mb-1">Pilih
-                                Pegawai</label>
-                            <select name="staf_id"
-                                class="bg-slate-800 text-white text-xs border border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
-                                <option value="0">Semua Pegawai & Asatidz (<?= count($staf_list) ?>)</option>
-                                <?php foreach ($staf_list as $s): ?>
-                                    <option value="<?= $s['id'] ?>" <?= $selected_staf_id == $s['id'] ? 'selected' : '' ?>>
-                                        <?= htmlspecialchars($s['nama']) ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
+                    <div class="flex flex-col items-end gap-2">
+                        <!-- Mode Switcher -->
+                        <div class="inline-flex bg-white/10 border border-white/15 rounded-lg p-1 text-[11px]">
+                            <a href="?mode=bulanan&staf_id=<?= $selected_staf_id ?>&bulan=<?= $selected_month ?>&tahun=<?= $selected_year ?>"
+                               class="px-3 py-1 rounded-md font-bold transition <?= !$is_custom_mode ? 'bg-amber-500 text-slate-950 shadow-xs' : 'text-amber-100 hover:bg-white/10' ?>">
+                                <i class="fas fa-calendar-alt mr-1"></i> Bulanan
+                            </a>
+                            <a href="?mode=custom&staf_id=<?= $selected_staf_id ?>&start_date=<?= urlencode($start_date) ?>&end_date=<?= urlencode($end_date) ?>"
+                               class="px-3 py-1 rounded-md font-bold transition <?= $is_custom_mode ? 'bg-amber-500 text-slate-950 shadow-xs' : 'text-amber-100 hover:bg-white/10' ?>">
+                                <i class="fas fa-calendar-week mr-1"></i> Custom Tanggal
+                            </a>
                         </div>
-                        <div>
-                            <label class="block text-[10px] uppercase font-bold text-amber-200 mb-1">Bulan</label>
-                            <select name="bulan"
-                                class="bg-slate-800 text-white text-xs border border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
-                                <?php for ($m = 1; $m <= 12; $m++): ?>
-                                    <option value="<?= $m ?>" <?= $selected_month == $m ? 'selected' : '' ?>>
-                                        <?= $nama_bulan[$m] ?>
-                                    </option>
-                                <?php endfor; ?>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-[10px] uppercase font-bold text-amber-200 mb-1">Tahun</label>
-                            <select name="tahun"
-                                class="bg-slate-800 text-white text-xs border border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
-                                <?php for ($y = 2025; $y <= 2027; $y++): ?>
-                                    <option value="<?= $y ?>" <?= $selected_year == $y ? 'selected' : '' ?>><?= $y ?></option>
-                                <?php endfor; ?>
-                            </select>
-                        </div>
-                        <div class="self-end flex items-center gap-2">
-                            <button type="submit"
-                                class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-4 py-2 rounded-lg text-xs transition shadow-md flex items-center gap-1.5">
-                                <i class="fas fa-filter"></i> Filter
-                            </button>
-                        </div>
-                    </form>
+
+                        <form action="" method="GET"
+                            class="bg-white/10 backdrop-blur-md border border-white/15 p-4 rounded-xl flex flex-wrap sm:flex-nowrap items-center gap-3">
+                            <input type="hidden" name="mode" value="<?= htmlspecialchars($filter_mode) ?>">
+                            <div>
+                                <label class="block text-[10px] uppercase font-bold text-amber-200 mb-1">Pilih
+                                    Pegawai</label>
+                                <select name="staf_id"
+                                    class="bg-slate-800 text-white text-xs border border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                                    <option value="0">Semua Pegawai & Asatidz (<?= count($staf_list) ?>)</option>
+                                    <?php foreach ($staf_list as $s): ?>
+                                        <option value="<?= $s['id'] ?>" <?= $selected_staf_id == $s['id'] ? 'selected' : '' ?>>
+                                            <?= htmlspecialchars($s['nama']) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <?php if (!$is_custom_mode): ?>
+                                <div>
+                                    <label class="block text-[10px] uppercase font-bold text-amber-200 mb-1">Bulan</label>
+                                    <select name="bulan"
+                                        class="bg-slate-800 text-white text-xs border border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                                        <?php for ($m = 1; $m <= 12; $m++): ?>
+                                            <option value="<?= $m ?>" <?= $selected_month == $m ? 'selected' : '' ?>>
+                                                <?= $nama_bulan[$m] ?>
+                                            </option>
+                                        <?php endfor; ?>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] uppercase font-bold text-amber-200 mb-1">Tahun</label>
+                                    <select name="tahun"
+                                        class="bg-slate-800 text-white text-xs border border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                                        <?php for ($y = 2025; $y <= 2027; $y++): ?>
+                                            <option value="<?= $y ?>" <?= $selected_year == $y ? 'selected' : '' ?>><?= $y ?></option>
+                                        <?php endfor; ?>
+                                    </select>
+                                </div>
+                            <?php else: ?>
+                                <div>
+                                    <label class="block text-[10px] uppercase font-bold text-amber-200 mb-1">Dari Tanggal</label>
+                                    <input type="date" name="start_date" value="<?= htmlspecialchars($start_date) ?>" required
+                                        class="bg-slate-800 text-white text-xs border border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] uppercase font-bold text-amber-200 mb-1">Sampai Tanggal</label>
+                                    <input type="date" name="end_date" value="<?= htmlspecialchars($end_date) ?>" required
+                                        class="bg-slate-800 text-white text-xs border border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                                </div>
+                            <?php endif; ?>
+                            <div class="self-end flex items-center gap-2">
+                                <button type="submit"
+                                    class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-4 py-2 rounded-lg text-xs transition shadow-md flex items-center gap-1.5 cursor-pointer">
+                                    <i class="fas fa-filter"></i> Filter
+                                </button>
+                            </div>
+                        </form>
+                    </div>
                 </div>
                 <!-- BADGE SIKLUS CUT OFF DI HEADER -->
                 <div
@@ -480,12 +529,18 @@ $tot_sp1_aktif = count($sp1_list_all);
                         <span class="text-slate-400">Rentang Periode Aktif:</span>
                         <span
                             class="bg-amber-400/20 text-amber-200 border border-amber-400/30 px-3 py-1 rounded-md font-mono font-bold text-xs inline-flex items-center gap-1.5">
-                            <i class="fas fa-calendar-alt text-amber-400"></i> Cut Off:
+                            <i class="fas fa-calendar-alt text-amber-400"></i> <?= $is_custom_mode ? 'Rentang Custom:' : 'Cut Off:' ?>
                             <?= date('d M Y', strtotime($start_date)) ?> s/d <?= date('d M Y', strtotime($end_date)) ?>
+                            <?php if ($is_custom_mode): ?>
+                                <span class="text-[10px] opacity-80">(<?= $jumlah_hari_rentang ?> hari)</span>
+                            <?php endif; ?>
                         </span>
                     </div>
-                    <span class="text-[11px] text-slate-400 italic">* Perhitungan bulanan berbasis tanggal 27 bulan
-                        sebelumnya hingga 26 bulan berjalan.</span>
+                    <span class="text-[11px] text-slate-400 italic">
+                        <?= $is_custom_mode
+                            ? '* Mode rentang tanggal custom menampilkan data presensi, JP, dan evaluasi pada tanggal terpilih.'
+                            : '* Perhitungan bulanan berbasis tanggal 27 bulan sebelumnya hingga 26 bulan berjalan.' ?>
+                    </span>
                 </div>
             </div>
 
