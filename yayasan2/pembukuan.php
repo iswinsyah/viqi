@@ -367,24 +367,8 @@ $row_m = $res_m->fetch_assoc();
 $pendapatan_bulanan = $row_m['pendapatan_bulanan'] ?? 0;
 $beban_bulanan = $row_m['beban_bulanan'] ?? 0;
 
-// 5. Query Overdue SPP (Santri Aktif belum bayar bulan ini)
-$sql_overdue = "
-    SELECT s.id, s.nama_lengkap, s.kelas_sekarang, 
-           COALESCE(s.no_whatsapp_ayah, s.no_whatsapp_ibu, s.no_whatsapp_wali, MAX(o.no_whatsapp)) as no_wa,
-           COALESCE(s.nama_ayah, s.nama_ibu, s.nama_wali, GROUP_CONCAT(DISTINCT o.nama_orangtua)) as nama_ortu
-    FROM buku_induk_santri s
-    LEFT JOIN santri_orangtua_link sol ON s.id = sol.santri_id
-    LEFT JOIN akun_orangtua o ON sol.orangtua_id = o.id
-    LEFT JOIN pembayaran_spp p ON s.id = p.santri_id 
-        AND p.bulan = '$bulan_sekarang' 
-        AND p.tahun = '$tahun_sekarang' 
-        AND p.status = 'Berhasil'
-    WHERE s.status_santri = 'Aktif' 
-      AND p.id IS NULL
-    GROUP BY s.id
-    ORDER BY s.nama_lengkap ASC";
-$res_overdue = $conn->query($sql_overdue);
-$overdue_santri = ($res_overdue) ? $res_overdue->fetch_all(MYSQLI_ASSOC) : [];
+// 5 & 7. Tunggakan SPP dan janji bayar (dipakai juga di halaman Pembayaran Tagihan)
+require __DIR__ . '/../includes/tagihan-query.php';
 
 // 6. Query Jurnal Buku Besar Terpusat
 $sql_jurnal = "
@@ -396,19 +380,6 @@ $sql_jurnal = "
     JOIN keuangan_lembaga l ON d.lembaga_id = l.id 
     ORDER BY j.tanggal DESC, j.id DESC LIMIT 50";
 $recent_transactions = $conn->query($sql_jurnal)->fetch_all(MYSQLI_ASSOC);
-
-// 7. Query Janji Pembayaran Wali Santri (Komitmen Pembayaran)
-$sql_promises = "
-    SELECT kjb.*, s.nama_lengkap, s.kelas_sekarang,
-           COALESCE(s.no_whatsapp_ayah, s.no_whatsapp_ibu, s.no_whatsapp_wali, MAX(o.no_whatsapp)) as no_wa
-    FROM keuangan_janji_bayar kjb
-    JOIN buku_induk_santri s ON kjb.santri_id = s.id
-    LEFT JOIN santri_orangtua_link sol ON s.id = sol.santri_id
-    LEFT JOIN akun_orangtua o ON sol.orangtua_id = o.id
-    GROUP BY kjb.id
-    ORDER BY kjb.tanggal_janji ASC, kjb.id DESC";
-$res_promises = $conn->query($sql_promises);
-$payment_promises = ($res_promises) ? $res_promises->fetch_all(MYSQLI_ASSOC) : [];
 
 // 8. Query Data untuk Grafik Keuangan
 // 8A. Tren Arus Kas Bulanan (6 Bulan Terakhir)
@@ -524,18 +495,6 @@ foreach ($ringkasan as $kode => $info) {
                 </button>
                 <button onclick="switchTab('tab-coa')" id="btn-tab-coa" class="px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-gray-500 hover:text-amber-700 focus:outline-none transition">
                     <i class="fas fa-list-ol mr-1"></i> Kelola Akun (COA)
-                </button>
-                <button onclick="switchTab('tab-reminders')" id="btn-tab-reminders" class="px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-gray-500 hover:text-amber-700 focus:outline-none transition relative">
-                    <i class="fas fa-bell mr-1"></i> Piutang & Pengingat SPP
-                    <?php if(count($overdue_santri) > 0): ?>
-                    <span class="absolute top-1 -right-0.5 bg-red-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full animate-bounce"><?= count($overdue_santri) ?></span>
-                    <?php endif; ?>
-                </button>
-                <button onclick="switchTab('tab-promises')" id="btn-tab-promises" class="px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-gray-500 hover:text-amber-700 focus:outline-none transition relative">
-                    <i class="fas fa-handshake mr-1"></i> Komitmen Janji Bayar
-                    <?php if(count($payment_promises) > 0): ?>
-                    <span class="absolute top-1 -right-0.5 bg-amber-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full"><?= count($payment_promises) ?></span>
-                    <?php endif; ?>
                 </button>
                 <button onclick="switchTab('tab-ai-auditor')" id="btn-tab-ai-auditor" class="px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-gray-500 hover:text-amber-700 focus:outline-none transition flex items-center">
                     <i class="fas fa-brain mr-1 text-indigo-500"></i> AI Auditor
@@ -1295,54 +1254,6 @@ foreach ($ringkasan as $kode => $info) {
                 </div>
             </div>
 
-            <!-- TABS CONTENT: OVERDUE SPP REMINDER -->
-            <div id="tab-reminders" class="tab-pane hidden">
-                <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden flex flex-col min-h-[500px]">
-                    <div class="px-6 py-4 bg-red-50 border-b border-red-100 flex justify-between items-center">
-                        <div>
-                            <h2 class="font-bold text-red-800"><i class="fas fa-bell mr-2 animate-bounce"></i> Daftar Wali Santri Belum Bayar SPP Bulanan</h2>
-                            <p class="text-xs text-red-600 mt-1">Daftar santri aktif yang belum melunasi SPP untuk bulan <strong><?= $bulan_sekarang ?> <?= $tahun_sekarang ?></strong>.</p>
-                        </div>
-                        <span class="bg-red-500 text-white text-xs font-bold px-3 py-1 rounded-full"><?= count($overdue_santri) ?> Santri Terdeteksi</span>
-                    </div>
-
-                    <div class="overflow-x-auto flex-1 p-4">
-                        <table class="min-w-full divide-y divide-gray-200">
-                            <thead>
-                                <tr class="text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
-                                    <th class="py-3 px-4">Nama Santri</th>
-                                    <th class="py-3 px-4">Kelas</th>
-                                    <th class="py-3 px-4">Nama Orang Tua</th>
-                                    <th class="py-3 px-4">Nomor WhatsApp</th>
-                                    <th class="py-3 px-4 text-center">Aksi Pengingat</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-gray-100 text-sm">
-                                <?php if(empty($overdue_santri)): ?>
-                                <tr><td colspan="5" class="text-center py-10 text-gray-400 italic">Maa Syaa Allah! Semua santri aktif sudah melunasi SPP bulan ini.</td></tr>
-                                <?php else: foreach($overdue_santri as $s): ?>
-                                <tr id="row-santri-<?= $s['id'] ?>" class="hover:bg-gray-50">
-                                    <td class="py-3 px-4 font-bold text-gray-900"><?= htmlspecialchars($s['nama_lengkap']) ?></td>
-                                    <td class="py-3 px-4 font-semibold text-gray-600"><?= htmlspecialchars($s['kelas_sekarang']) ?></td>
-                                    <td class="py-3 px-4"><?= htmlspecialchars($s['nama_ortu'] ?? 'Tidak Tercatat') ?></td>
-                                    <td class="py-3 px-4 font-mono text-gray-600"><?= htmlspecialchars($s['no_wa'] ?? '-') ?></td>
-                                    <td class="py-3 px-4 text-center">
-                                        <?php if(!empty($s['no_wa'])): ?>
-                                        <button onclick="kirimReminder(<?= $s['id'] ?>, '<?= htmlspecialchars($s['no_wa']) ?>', '<?= htmlspecialchars($s['nama_lengkap']) ?>', '<?= htmlspecialchars($s['nama_ortu']) ?>')" class="btn-reminder bg-rose-100 text-rose-700 hover:bg-rose-500 hover:text-white px-3 py-1.5 rounded-lg text-xs font-bold transition shadow-sm border border-rose-200 flex items-center justify-center mx-auto">
-                                            <i class="fab fa-whatsapp mr-1 text-base"></i> Kirim Pengingat WA
-                                        </button>
-                                        <?php else: ?>
-                                        <span class="text-xs text-gray-400 italic">Nomor WA Kosong</span>
-                                        <?php endif; ?>
-                                    </td>
-                                </tr>
-                                <?php endforeach; endif; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
             <!-- TABS CONTENT: COA MANAGEMENT -->
             <div id="tab-coa" class="tab-pane hidden">
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -1423,64 +1334,6 @@ foreach ($ringkasan as $kode => $info) {
                                 </tbody>
                             </table>
                         </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- TABS CONTENT: PAYMENT COMMITMENTS (JANJI BAYAR) -->
-            <div id="tab-promises" class="tab-pane hidden">
-                <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden flex flex-col min-h-[500px]">
-                    <div class="px-6 py-4 bg-amber-50 border-b border-amber-100 flex justify-between items-center">
-                        <div>
-                            <h2 class="font-bold text-amber-800"><i class="fas fa-handshake mr-2"></i> Komitmen Janji Pembayaran Wali Santri</h2>
-                            <p class="text-xs text-amber-600 mt-1">Daftar janji pembayaran SPP & Uang Masuk yang diinput langsung oleh orang tua/wali santri dari pesan WhatsApp.</p>
-                        </div>
-                        <span class="bg-amber-600 text-white text-xs font-bold px-3 py-1 rounded-full"><?= count($payment_promises) ?> Komitmen Tercatat</span>
-                    </div>
-
-                    <div class="overflow-x-auto flex-1 p-4">
-                        <table class="min-w-full divide-y divide-gray-200">
-                            <thead>
-                                <tr class="text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
-                                    <th class="py-3 px-4">Nama Santri</th>
-                                    <th class="py-3 px-4">Kelas</th>
-                                    <th class="py-3 px-4">Periode Tagihan</th>
-                                    <th class="py-3 px-4">Tanggal Janji Bayar</th>
-                                    <th class="py-3 px-4">Catatan Wali Santri</th>
-                                    <th class="py-3 px-4 text-center">Status</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-gray-100 text-sm">
-                                <?php if(empty($payment_promises)): ?>
-                                <tr><td colspan="6" class="text-center py-10 text-gray-400 italic">Belum ada komitmen janji pembayaran yang diinput oleh wali santri.</td></tr>
-                                <?php else: foreach($payment_promises as $p): ?>
-                                <tr class="hover:bg-gray-50">
-                                    <td class="py-3 px-4 font-bold text-gray-900"><?= htmlspecialchars($p['nama_lengkap']) ?></td>
-                                    <td class="py-3 px-4 font-semibold text-gray-600"><?= htmlspecialchars($p['kelas_sekarang']) ?></td>
-                                    <td class="py-3 px-4 font-medium text-amber-800"><?= htmlspecialchars($p['bulan']) ?> <?= htmlspecialchars($p['tahun']) ?></td>
-                                    <td class="py-3 px-4 font-mono font-bold text-indigo-700">
-                                        <?= date('d/m/Y', strtotime($p['tanggal_janji'])) ?>
-                                        <?php 
-                                        $hari_sisa = (strtotime($p['tanggal_janji']) - strtotime(date('Y-m-d'))) / 86400;
-                                        if ($hari_sisa < 0) {
-                                            echo ' <span class="bg-red-100 text-red-700 text-[10px] px-2 py-0.5 rounded font-sans">Terlewat</span>';
-                                        } elseif ($hari_sisa == 0) {
-                                            echo ' <span class="bg-amber-100 text-amber-700 text-[10px] px-2 py-0.5 rounded font-sans animate-pulse">Hari ini!</span>';
-                                        } else {
-                                            echo ' <span class="bg-emerald-100 text-emerald-700 text-[10px] px-2 py-0.5 rounded font-sans">' . ceil($hari_sisa) . ' hari lagi</span>';
-                                        }
-                                        ?>
-                                    </td>
-                                    <td class="py-3 px-4 text-xs text-gray-600 max-w-xs truncate" title="<?= htmlspecialchars($p['catatan']) ?>"><?= htmlspecialchars($p['catatan'] ?: '-') ?></td>
-                                    <td class="py-3 px-4 text-center">
-                                        <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                                            Menunggu Pelunasan
-                                        </span>
-                                    </td>
-                                </tr>
-                                <?php endforeach; endif; ?>
-                            </tbody>
-                        </table>
                     </div>
                 </div>
             </div>
@@ -2001,8 +1854,7 @@ foreach ($ringkasan as $kode => $info) {
                 if (tabParam === 'proyeksi') switchTab('tab-proyeksi');
                 else if (tabParam === 'jurnal') switchTab('tab-jurnal');
                 else if (tabParam === 'coa') switchTab('tab-coa');
-                else if (tabParam === 'reminders') switchTab('tab-reminders');
-                else if (tabParam === 'promises') switchTab('tab-promises');
+                else if (tabParam === 'reminders' || tabParam === 'promises') location.replace('rekap-spp.php?tab=' + tabParam);
                 else if (tabParam === 'ai-auditor') switchTab('tab-ai-auditor');
                 else if (tabParam === 'charts') switchTab('tab-charts');
                 else if (tabParam === 'inventaris') switchTab('tab-inventaris');
@@ -2299,45 +2151,6 @@ foreach ($ringkasan as $kode => $info) {
             });
         }
 
-        // Kirim Pengingat WhatsApp via AJAX Fonnte
-        function kirimReminder(santriId, noWa, namaSantri, namaOrtu) {
-            const row = document.getElementById('row-santri-' + santriId);
-            const btn = row.querySelector('.btn-reminder');
-            const originalHtml = btn.innerHTML;
-
-            btn.disabled = true;
-            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Mengirim...';
-
-            const formData = new FormData();
-            formData.append('action', 'kirim_pengingat');
-            formData.append('no_wa', noWa);
-            formData.append('nama_santri', namaSantri);
-            formData.append('nama_ortu', namaOrtu);
-            formData.append('bulan', currentBulan);
-            formData.append('tahun', currentTahun);
-
-            fetch('pembukuan.php', {
-                method: 'POST',
-                body: formData
-            })
-            .then(res => res.json())
-            .then(data => {
-                if (data.status === 'success') {
-                    btn.innerHTML = '<i class="fas fa-check mr-1"></i> Terkirim';
-                    btn.className = "bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition shadow-sm";
-                } else {
-                    alert('Gagal mengirim WA: ' + data.message);
-                    btn.disabled = false;
-                    btn.innerHTML = originalHtml;
-                }
-            })
-            .catch(err => {
-                alert('Kesalahan jaringan: ' + err);
-                btn.disabled = false;
-                btn.innerHTML = originalHtml;
-            });
-        }
-        
         // Mobile Sidebar Toggle
         document.getElementById('open-sidebar-yayasan2').addEventListener('click', () => { 
             document.getElementById('sidebar-yayasan2').classList.toggle('hidden'); 

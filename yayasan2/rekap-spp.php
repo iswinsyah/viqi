@@ -62,25 +62,44 @@ $sql = "SELECT p.*, s.nama_lengkap, s.kelas_sekarang, s.nis
         ORDER BY p.created_at DESC";
 $result = $conn->query($sql);
 $data_spp = ($result) ? $result->fetch_all(MYSQLI_ASSOC) : [];
+
+// 3. Tab halaman, tunggakan SPP, dan janji bayar
+$tab = in_array($_GET['tab'] ?? '', ['reminders', 'promises'], true) ? $_GET['tab'] : 'konfirmasi';
+$bulan_sekarang = PEMBAYARAN_BULAN[(int)date('n') - 1];
+$tahun_sekarang = date('Y');
+require __DIR__ . '/../includes/tagihan-query.php';
 ?>
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Rekap Pembayaran Keuangan | Panel Yayasan</title>
+    <title>Pembayaran Tagihan | Panel Yayasan</title>
     <?php require_once __DIR__ . '/../includes/ui-head.php'; ?>
 </head>
 <body class="bg-gray-100 font-sans antialiased text-gray-800 flex h-screen overflow-hidden">
     <?php include 'sidebar.php'; ?>
     <div class="flex-1 flex flex-col h-screen overflow-hidden relative">
         <header class="h-16 bg-white shadow-sm flex items-center justify-between px-6 z-10 flex-shrink-0">
-            <div class="flex items-center"><button id="open-sidebar-yayasan2" class="text-gray-500 hover:text-gray-700 md:hidden mr-4"><i class="fas fa-bars text-xl"></i></button><h2 class="font-bold text-gray-800">Rekap Data Pembayaran Keuangan</h2></div>
+            <div class="flex items-center"><button id="open-sidebar-yayasan2" class="text-gray-500 hover:text-gray-700 md:hidden mr-4"><i class="fas fa-bars text-xl"></i></button><h2 class="font-bold text-gray-800">Pembayaran Tagihan</h2></div>
         </header>
 
         <main class="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 p-6">
             <?php if(isset($pesan_sukses)) echo "<div class='bg-emerald-100 text-emerald-700 px-4 py-3 rounded-lg mb-6 shadow-sm flex items-center'><i class='fas fa-check-circle mr-2'></i> $pesan_sukses</div>"; ?>
             <?php if(isset($pesan_error)) echo "<div class='bg-rose-100 text-rose-700 px-4 py-3 rounded-lg mb-6 shadow-sm'>" . htmlspecialchars($pesan_error) . "</div>"; ?>
+            <div class="flex space-x-2 border-b border-gray-200 mb-6 overflow-x-auto whitespace-nowrap">
+                <?php foreach ([
+                    'konfirmasi' => ['fa-file-invoice-dollar', 'Konfirmasi Pembayaran', 0],
+                    'reminders'  => ['fa-bell', 'Piutang & Pengingat SPP', count($overdue_santri)],
+                    'promises'   => ['fa-handshake', 'Komitmen Janji Bayar', count($payment_promises)],
+                ] as $key => [$ikon, $judul, $jumlah_tab]): ?>
+                <a href="rekap-spp.php?tab=<?= $key ?>" class="px-4 py-2.5 text-xs border-b-2 <?= $tab === $key ? 'font-bold border-amber-600 text-amber-700' : 'font-semibold border-transparent text-gray-500 hover:text-amber-700' ?>">
+                    <i class="fas <?= $ikon ?> mr-1"></i> <?= htmlspecialchars($judul) ?>
+                    <?php if ($jumlah_tab > 0): ?><span class="bg-red-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full ml-1"><?= $jumlah_tab ?></span><?php endif; ?>
+                </a>
+                <?php endforeach; ?>
+            </div>
+            <?php if ($tab !== 'konfirmasi'): include __DIR__ . '/tab-' . $tab . '.php'; else: ?>
             <?php include __DIR__ . '/form-pembayaran-manual.php'; ?>
             
             <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
@@ -143,9 +162,49 @@ $data_spp = ($result) ? $result->fetch_all(MYSQLI_ASSOC) : [];
                     </table>
                 </div>
             </div>
+            <?php endif; ?>
         </main>
     </div>
     <script>
+        // Kirim Pengingat WhatsApp via AJAX Fonnte
+        function kirimReminder([santriId, noWa, namaSantri, namaOrtu]) {
+            const row = document.getElementById('row-santri-' + santriId);
+            const btn = row.querySelector('.btn-reminder');
+            const originalHtml = btn.innerHTML;
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Mengirim...';
+
+            const formData = new FormData();
+            formData.append('action', 'kirim_pengingat');
+            formData.append('no_wa', noWa);
+            formData.append('nama_santri', namaSantri);
+            formData.append('nama_ortu', namaOrtu);
+            formData.append('bulan', <?= json_encode($bulan_sekarang) ?>);
+            formData.append('tahun', <?= json_encode($tahun_sekarang) ?>);
+
+            fetch('pembukuan.php', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    btn.innerHTML = '<i class="fas fa-check mr-1"></i> Terkirim';
+                    btn.className = "bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition shadow-sm";
+                } else {
+                    alert('Gagal mengirim WA: ' + data.message);
+                    btn.disabled = false;
+                    btn.innerHTML = originalHtml;
+                }
+            })
+            .catch(err => {
+                alert('Kesalahan jaringan: ' + err);
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+            });
+        }
+
         document.getElementById('open-sidebar-yayasan2').addEventListener('click', () => { document.getElementById('sidebar-yayasan2').classList.toggle('hidden'); document.getElementById('sidebar-overlay-yayasan2').classList.toggle('hidden'); }); 
         document.getElementById('sidebar-overlay-yayasan2').addEventListener('click', () => { document.getElementById('sidebar-yayasan2').classList.toggle('hidden'); document.getElementById('sidebar-overlay-yayasan2').classList.toggle('hidden'); });
     </script>

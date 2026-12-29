@@ -360,7 +360,7 @@ if ($res_db_menus) {
             'leger_nilai' => 'Leger Nilai Digital',
             'rapot_pkbm' => 'Raport Diknas PKBM (B & C)',
             'counseling_karir' => 'Pemetaan Karir & PTN (AI)',
-            'rekap_keuangan' => 'Rekap Pembayaran Keuangan',
+            'rekap_keuangan' => 'Pembayaran Tagihan',
             'penagihan_spp' => 'Penagihan SPP',
             'yayasan_saku' => 'Validasi Uang Saku',
             'uangsaku' => 'Saldo Uang Saku Santri',

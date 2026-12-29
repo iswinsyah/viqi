@@ -48,7 +48,7 @@ if (!function_exists('get_all_menu_labels')) {
             'rapot_pkbm'                    => 'Raport Diknas PKBM (B & C)',
             'rapot_diniyah'                 => 'Rapor Diniyah (Kepesantrenan)',
             'counseling_karir'              => 'Pemetaan Karir & PTN (AI)',
-            'rekap_keuangan'                => 'Rekap Pembayaran Keuangan',
+            'rekap_keuangan'                => 'Pembayaran Tagihan',
             'penagihan_spp'                 => 'Penagihan SPP',
             'yayasan_saku'                  => 'Validasi Uang Saku',
             'uangsaku'                      => 'Saldo Uang Saku Santri',
@@ -131,6 +131,8 @@ if (!function_exists('get_all_menu_labels')) {
 
         // Sinkronisasi realtime dari tabel menu_custom_labels (yang diupdate dari yayasan2/manajemen-menu.php)
         if ($db && $db instanceof mysqli) {
+            // Ganti nama lama yang tersimpan di database (sekali jalan; nama lain tidak disentuh)
+            @$db->query("UPDATE menu_custom_labels SET custom_label = 'Pembayaran Tagihan' WHERE menu_key = 'rekap_keuangan' AND custom_label = 'Pembayaran Valid'");
             $res = @$db->query("SELECT menu_key, custom_label, short_label FROM menu_custom_labels");
             if ($res) {
                 while ($row = $res->fetch_assoc()) {

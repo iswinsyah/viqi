@@ -51,7 +51,7 @@ $app_sections = [
             ['title' => get_menu_label('payroll_yayasan', 'Payroll Pegawai'), 'href' => 'gaji-pegawai.php', 'icon' => 'fas fa-coins', 'bg' => 'from-amber-500 to-amber-700'],
             ['title' => get_menu_label('tarif_gaji_yayasan', 'Tarif Gaji Asatidz'), 'href' => 'gaji-asatidz.php', 'icon' => 'fas fa-sliders', 'bg' => 'from-orange-500 to-amber-600'],
             ['title' => get_menu_label('tunjangan_yayasan', 'Tunjangan Pegawai'), 'href' => 'tunjangan.php', 'icon' => 'fas fa-award', 'bg' => 'from-yellow-500 to-amber-600'],
-            ['title' => get_menu_label('rekap_keuangan', 'Rekap Pembayaran Keuangan'), 'href' => 'rekap-spp.php', 'icon' => 'fas fa-file-invoice-dollar', 'bg' => 'from-green-600 to-emerald-700'],
+            ['title' => get_menu_label('rekap_keuangan', 'Pembayaran Tagihan'), 'href' => 'rekap-spp.php', 'icon' => 'fas fa-file-invoice-dollar', 'bg' => 'from-green-600 to-emerald-700'],
             ['title' => get_menu_label('rekap_uang_saku', 'Validasi Uang Saku'), 'href' => 'rekap-uang-saku.php', 'icon' => 'fas fa-wallet', 'bg' => 'from-cyan-600 to-teal-700']
         ]
     ],

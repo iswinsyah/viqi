@@ -470,7 +470,7 @@ if ($res_db_struct) {
             'rapot_pkbm' => 'Raport Diknas PKBM (B & C)',
             'rapot_diniyah' => 'Rapor Diniyah (Kepesantrenan)',
             'counseling_karir' => 'Pemetaan Karir & PTN (AI)',
-            'rekap_keuangan' => 'Rekap Pembayaran Keuangan',
+            'rekap_keuangan' => 'Pembayaran Tagihan',
             'penagihan_spp' => 'Penagihan SPP',
             'yayasan_saku' => 'Validasi Uang Saku',
             'uangsaku' => 'Saldo Uang Saku Santri',
