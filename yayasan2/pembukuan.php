@@ -451,7 +451,7 @@ $divisi_distribution = ($res_divisi_dist) ? $res_divisi_dist->fetch_all(MYSQLI_A
 
 // 8C. Status Pembayaran SPP (Lunas vs Belum Lunas)
 $res_paid_spp = $conn->query("
-    SELECT COUNT(id) as total 
+    SELECT COUNT(DISTINCT santri_id) as total 
     FROM pembayaran_spp 
     WHERE bulan = '$bulan_sekarang' 
       AND tahun = '$tahun_sekarang' 

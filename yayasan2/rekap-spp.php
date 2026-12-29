@@ -2,7 +2,29 @@
 require_once 'auth.php';
 require_once '../koneksi.php';
 
+require_once __DIR__ . '/../includes/pembayaran-helper.php';
 $active_menu = 'rekap_keuangan';
+pembayaran_siapkan_tabel($conn);
+
+// 0. Input pembayaran manual oleh bendahara
+$input_lama = [];
+if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['simpan_manual'])) {
+    try {
+        if (!verify_csrf()) throw new RuntimeException('Sesi sudah berakhir. Muat ulang halaman lalu coba lagi.');
+        $nomor = pembayaran_simpan_manual($conn, $_POST, $_FILES, __DIR__ . '/../uploads/spp');
+        $_SESSION['pesan_manual'] = "Pembayaran tersimpan dengan nomor transaksi $nomor. Silakan cek mutasi bank lalu validasi.";
+        header('Location: rekap-spp.php');
+        exit;
+    } catch (Throwable $e) {
+        error_log('Input pembayaran manual: ' . $e->getMessage());
+        $pesan_error = ($e instanceof RuntimeException && !($e instanceof mysqli_sql_exception)) ? $e->getMessage() : 'Pembayaran gagal disimpan.';
+        $input_lama = $_POST;
+    }
+}
+if (isset($_SESSION['pesan_manual'])) {
+    $pesan_sukses = $_SESSION['pesan_manual'];
+    unset($_SESSION['pesan_manual']);
+}
 
 // 1. Proses Validasi Pembayaran
 if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['update_status'])) {
@@ -10,7 +32,11 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['update_status'])) {
     $status = $conn->real_escape_string($_POST['status']);
     $catatan = $conn->real_escape_string($_POST['catatan_admin']);
     
-    $sql = "UPDATE pembayaran_spp SET status = '$status', catatan_admin = '$catatan' WHERE id = $id";
+    // Satu transfer bisa terdiri dari beberapa pos dana: validasi berlaku untuk seluruh nomor transaksinya.
+    $trx = $conn->query("SELECT no_transaksi FROM pembayaran_spp WHERE id = $id");
+    $nomor = $trx ? (string)($trx->fetch_assoc()['no_transaksi'] ?? '') : '';
+    $where = $nomor !== '' ? "no_transaksi = '" . $conn->real_escape_string($nomor) . "'" : "id = $id";
+    $sql = "UPDATE pembayaran_spp SET status = '$status', catatan_admin = '$catatan' WHERE $where";
     if ($conn->query($sql)) {
         $pesan_sukses = "Validasi pembayaran berhasil diperbarui!";
     } else {
@@ -30,7 +56,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['hapus_pembayaran'])) {
 }
 
 // 2. Ambil Seluruh Data Pembayaran
-$sql = "SELECT p.*, s.nama_lengkap, s.kelas_sekarang 
+$sql = "SELECT p.*, s.nama_lengkap, s.kelas_sekarang, s.nis 
         FROM pembayaran_spp p 
         JOIN buku_induk_santri s ON p.santri_id = s.id 
         ORDER BY p.created_at DESC";
@@ -54,6 +80,8 @@ $data_spp = ($result) ? $result->fetch_all(MYSQLI_ASSOC) : [];
 
         <main class="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 p-6">
             <?php if(isset($pesan_sukses)) echo "<div class='bg-emerald-100 text-emerald-700 px-4 py-3 rounded-lg mb-6 shadow-sm flex items-center'><i class='fas fa-check-circle mr-2'></i> $pesan_sukses</div>"; ?>
+            <?php if(isset($pesan_error)) echo "<div class='bg-rose-100 text-rose-700 px-4 py-3 rounded-lg mb-6 shadow-sm'>" . htmlspecialchars($pesan_error) . "</div>"; ?>
+            <?php include __DIR__ . '/form-pembayaran-manual.php'; ?>
             
             <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
                 <div class="px-6 py-4 border-b border-gray-100 bg-amber-50"><h2 class="font-bold text-amber-800">Semua Konfirmasi Pembayaran Keuangan</h2></div>
@@ -61,6 +89,7 @@ $data_spp = ($result) ? $result->fetch_all(MYSQLI_ASSOC) : [];
                     <table class="min-w-full divide-y divide-gray-200">
                         <thead class="bg-white">
                             <tr class="text-left text-xs font-bold text-gray-500 uppercase">
+                                <th class="px-4 py-3">No. Transaksi</th>
                                 <th class="px-4 py-3">Santri & Kelas</th>
                                 <th class="px-4 py-3">Jenis Pembayaran</th>
                                 <th class="px-4 py-3">Periode</th>
@@ -71,21 +100,22 @@ $data_spp = ($result) ? $result->fetch_all(MYSQLI_ASSOC) : [];
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-100 text-sm">
-                            <?php if(empty($data_spp)): ?><tr><td colspan="6" class="text-center py-10 text-gray-400 italic">Belum ada data pembayaran masuk.</td></tr><?php else: foreach($data_spp as $r): 
+                            <?php if(empty($data_spp)): ?><tr><td colspan="8" class="text-center py-10 text-gray-400 italic">Belum ada data pembayaran masuk.</td></tr><?php else: foreach($data_spp as $r): 
                                 $clr = 'text-amber-600'; if($r['status']=='Berhasil') $clr='text-emerald-600'; if($r['status']=='Ditolak') $clr='text-rose-600';
                             ?>
                                 <tr class="hover:bg-gray-50">
+                                    <td class="px-4 py-3 font-mono text-xs"><?= htmlspecialchars($r['no_transaksi'] ?? '-') ?></td>
                                     <td class="px-4 py-3">
                                         <div class="font-bold text-gray-900"><?= htmlspecialchars($r['nama_lengkap']) ?></div>
-                                        <div class="text-xs text-gray-500"><?= htmlspecialchars($r['kelas_sekarang']) ?></div>
+                                        <div class="text-xs text-gray-500"><?= htmlspecialchars($r['kelas_sekarang']) ?><?= $r['nis'] ? ' · Kode ' . htmlspecialchars($r['nis']) : '' ?></div>
                                     </td>
                                     <td class="px-4 py-3">
                                         <div class="font-semibold"><?= htmlspecialchars($r['jenis_pembayaran'] ?? 'Infaq Bulanan (SPP)') ?></div>
                                         <?php if(($r['jenis_pembayaran'] ?? '') == 'lainnya'): ?><div class="text-[10px] text-gray-500 italic"><?= htmlspecialchars($r['keterangan_lainnya']) ?></div><?php endif; ?>
                                     </td>
-                                    <td class="px-4 py-3"><?= $r['bulan'] ?> <?= $r['tahun'] ?></td>
+                                    <td class="px-4 py-3"><?= htmlspecialchars($r['bulan']) ?> <?= htmlspecialchars($r['tahun']) ?></td>
                                     <td class="px-4 py-3 font-semibold">Rp <?= number_format($r['jumlah'], 0, ',', '.') ?></td>
-                                    <td class="px-4 py-3 text-center"><?php if($r['bukti_transfer']): ?><a href="../uploads/spp/<?= $r['bukti_transfer'] ?>" target="_blank" class="text-amber-600 hover:text-amber-800"><i class="fas fa-image text-lg"></i></a><?php else: ?>-<?php endif; ?></td>
+                                    <td class="px-4 py-3 text-center"><?php if($r['bukti_transfer']): ?><a href="../uploads/spp/<?= rawurlencode($r['bukti_transfer']) ?>" target="_blank" class="text-amber-600 hover:text-amber-800"><i class="fas fa-image text-lg"></i></a><?php else: ?>-<?php endif; ?></td>
                                     <td class="px-4 py-3 font-bold <?= $clr ?>"><?= $r['status'] ?></td>
                                     <td class="px-4 py-3">
                                         <div class="flex items-center gap-2">

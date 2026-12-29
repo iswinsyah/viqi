@@ -30,6 +30,9 @@ $conn->query("CREATE TABLE IF NOT EXISTS pembayaran_spp (
 @$conn->query("ALTER TABLE pembayaran_spp ADD COLUMN jenis_pembayaran VARCHAR(100) AFTER santri_id");
 @$conn->query("ALTER TABLE pembayaran_spp ADD COLUMN keterangan_lainnya TEXT AFTER jenis_pembayaran");
 
+require_once __DIR__ . '/includes/pembayaran-helper.php';
+pembayaran_siapkan_tabel($conn);
+
 // 2. Ambil daftar santri yang terhubung & santri aktif persisten
 $santri_list = getOrangtuaSantriList($conn, $orangtua_id);
 $active_santri = getOrangtuaActiveSantri($conn, $orangtua_id, $santri_list);
@@ -57,6 +60,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     $success_count = 0;
     $error_msg = "";
+    $no_transaksi = pembayaran_nomor_baru($conn); // satu nomor untuk satu kali kirim
 
     for ($i = 0; $i < count($santri_ids); $i++) {
         $sid = (int)$santri_ids[$i];
@@ -67,8 +71,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $jml = (int)str_replace('.', '', $jumlahs[$i]); // Remove any dot formatting
 
         if ($sid > 0 && $jml > 0) {
-            $sql = "INSERT INTO pembayaran_spp (santri_id, jenis_pembayaran, keterangan_lainnya, bulan, tahun, jumlah, tanggal_bayar, bukti_transfer, status) 
-                    VALUES ($sid, '$jenis', '$ket', '$bln', '$thn', $jml, '$tanggal_bayar', '$bukti_name', 'Menunggu Verifikasi')";
+            $sql = "INSERT INTO pembayaran_spp (santri_id, jenis_pembayaran, keterangan_lainnya, bulan, tahun, jumlah, tanggal_bayar, bukti_transfer, status, no_transaksi) 
+                    VALUES ($sid, '$jenis', '$ket', '$bln', '$thn', $jml, '$tanggal_bayar', '$bukti_name', 'Menunggu Verifikasi', '$no_transaksi')";
             if ($conn->query($sql)) {
                 $success_count++;
             } else {
@@ -78,7 +82,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     }
 
     if ($success_count > 0) {
-        $pesan_sukses = "$success_count rincian pembayaran berhasil dikirim dan menunggu verifikasi bendahara.";
+        $pesan_sukses = "$success_count rincian pembayaran berhasil dikirim dan menunggu verifikasi bendahara. Nomor transaksi: $no_transaksi.";
         
         // --- KIRIM NOTIFIKASI WHATSAPP KE PENGURUS ---
         $nama_ortu = $_SESSION['orangtua_nama'] ?? 'Wali Santri';
