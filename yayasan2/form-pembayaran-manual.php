@@ -107,7 +107,7 @@ $label = 'text-xs font-bold text-gray-500 uppercase';
         const cocok = transfer > 0 && total === transfer;
         document.getElementById('total-rincian').textContent = rp(total);
         const info = document.getElementById('info-selisih');
-        info.textContent = cocok ? 'Cocok dengan jumlah transfer.' : 'Selisih Rp ' + rp(Math.abs(transfer - total)) + (total > transfer ? ' (rincian lebih besar).' : ' (rincian kurang).');
+        info.textContent = !transfer ? 'Isi jumlah transfer, lalu rinciannya.' : cocok ? 'Cocok dengan jumlah transfer.' : 'Selisih Rp ' + rp(Math.abs(transfer - total)) + (total > transfer ? ' (rincian lebih besar).' : ' (rincian kurang).');
         info.className = 'text-sm font-semibold mt-1 ' + (cocok ? 'text-emerald-600' : 'text-rose-600');
         document.getElementById('tombol-simpan').disabled = !cocok;
         document.getElementById('tombol-simpan').style.opacity = cocok ? 1 : 0.5;
