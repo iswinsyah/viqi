@@ -73,6 +73,10 @@ $label = 'text-xs font-bold text-gray-500 uppercase';
             <input type="text" name="catatan" maxlength="200" value="<?= htmlspecialchars($lama['catatan'] ?? '') ?>" placeholder="Misal: bukti dikirim wali lewat WhatsApp" class="<?= $kotak ?>">
         </label>
 
+        <?php if ($lama): ?>
+        <label class="flex items-center gap-2 text-sm font-semibold text-gray-700"><input type="checkbox" name="tetap_simpan" value="1"> Tetap simpan walaupun mirip dengan yang sudah tercatat</label>
+        <?php endif; ?>
+
         <div class="flex flex-wrap items-center justify-between gap-3">
             <span class="text-xs text-gray-500">Nomor transaksi dibuat otomatis. Masuk sebagai <b>Menunggu Verifikasi</b>.</span>
             <button type="submit" name="simpan_manual" id="tombol-simpan" class="bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-lg px-5 py-2">Simpan Pembayaran</button>

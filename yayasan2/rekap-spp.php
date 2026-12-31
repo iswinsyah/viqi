@@ -5,6 +5,23 @@ require_once '../koneksi.php';
 require_once __DIR__ . '/../includes/pembayaran-helper.php';
 $active_menu = 'rekap_keuangan';
 pembayaran_siapkan_tabel($conn);
+require_once __DIR__ . '/../includes/tagihan-spp.php';
+tagihan_siapkan_tabel($conn);
+
+if ($_SERVER["REQUEST_METHOD"] == "POST" && ($_POST['action'] ?? '') === 'kirim_tagihan') {
+    tagihan_tangani_kirim($conn, (int)($_SESSION['app_user_id'] ?? $_SESSION['ustadz_id'] ?? $_SESSION['user_id'] ?? 0));
+}
+if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['simpan_pengaturan'])) {
+    try {
+        if (!verify_csrf()) throw new RuntimeException('Sesi sudah berakhir. Muat ulang halaman lalu coba lagi.');
+        tagihan_simpan_pengaturan($conn, $_POST);
+        $_SESSION['pesan_manual'] = 'Pengaturan tagihan tersimpan.';
+        header('Location: rekap-spp.php?tab=reminders');
+        exit;
+    } catch (RuntimeException $e) {
+        $pesan_error = $e->getMessage();
+    }
+}
 
 // 0. Input pembayaran manual oleh bendahara
 $input_lama = [];
@@ -68,6 +85,8 @@ $tab = in_array($_GET['tab'] ?? '', ['reminders', 'promises'], true) ? $_GET['ta
 $bulan_sekarang = PEMBAYARAN_BULAN[(int)date('n') - 1];
 $tahun_sekarang = date('Y');
 require __DIR__ . '/../includes/tagihan-query.php';
+$daftar_tagihan = tagihan_status($conn);
+$jumlah_bisa_ditagih = count(array_filter($daftar_tagihan, fn($s) => in_array($s['status'], ['belum', 'kurang'], true)));
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -90,7 +109,7 @@ require __DIR__ . '/../includes/tagihan-query.php';
             <div class="flex space-x-2 border-b border-gray-200 mb-6 overflow-x-auto whitespace-nowrap">
                 <?php foreach ([
                     'konfirmasi' => ['fa-file-invoice-dollar', 'Konfirmasi Pembayaran', 0],
-                    'reminders'  => ['fa-bell', 'Piutang & Pengingat SPP', count($overdue_santri)],
+                    'reminders'  => ['fa-bell', 'Piutang & Pengingat SPP', $jumlah_bisa_ditagih],
                     'promises'   => ['fa-handshake', 'Komitmen Janji Bayar', count($payment_promises)],
                 ] as $key => [$ikon, $judul, $jumlah_tab]): ?>
                 <a href="rekap-spp.php?tab=<?= $key ?>" class="px-4 py-2.5 text-xs border-b-2 <?= $tab === $key ? 'font-bold border-amber-600 text-amber-700' : 'font-semibold border-transparent text-gray-500 hover:text-amber-700' ?>">
@@ -166,45 +185,6 @@ require __DIR__ . '/../includes/tagihan-query.php';
         </main>
     </div>
     <script>
-        // Kirim Pengingat WhatsApp via AJAX Fonnte
-        function kirimReminder([santriId, noWa, namaSantri, namaOrtu]) {
-            const row = document.getElementById('row-santri-' + santriId);
-            const btn = row.querySelector('.btn-reminder');
-            const originalHtml = btn.innerHTML;
-
-            btn.disabled = true;
-            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Mengirim...';
-
-            const formData = new FormData();
-            formData.append('action', 'kirim_pengingat');
-            formData.append('no_wa', noWa);
-            formData.append('nama_santri', namaSantri);
-            formData.append('nama_ortu', namaOrtu);
-            formData.append('bulan', <?= json_encode($bulan_sekarang) ?>);
-            formData.append('tahun', <?= json_encode($tahun_sekarang) ?>);
-
-            fetch('pembukuan.php', {
-                method: 'POST',
-                body: formData
-            })
-            .then(res => res.json())
-            .then(data => {
-                if (data.status === 'success') {
-                    btn.innerHTML = '<i class="fas fa-check mr-1"></i> Terkirim';
-                    btn.className = "bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition shadow-sm";
-                } else {
-                    alert('Gagal mengirim WA: ' + data.message);
-                    btn.disabled = false;
-                    btn.innerHTML = originalHtml;
-                }
-            })
-            .catch(err => {
-                alert('Kesalahan jaringan: ' + err);
-                btn.disabled = false;
-                btn.innerHTML = originalHtml;
-            });
-        }
-
         document.getElementById('open-sidebar-yayasan2').addEventListener('click', () => { document.getElementById('sidebar-yayasan2').classList.toggle('hidden'); document.getElementById('sidebar-overlay-yayasan2').classList.toggle('hidden'); }); 
         document.getElementById('sidebar-overlay-yayasan2').addEventListener('click', () => { document.getElementById('sidebar-yayasan2').classList.toggle('hidden'); document.getElementById('sidebar-overlay-yayasan2').classList.toggle('hidden'); });
     </script>

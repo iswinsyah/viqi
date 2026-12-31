@@ -124,6 +124,13 @@ function pembayaran_simpan_manual(mysqli $conn, array $post, array $files, strin
     }
     $catatan = trim((string)($post['catatan'] ?? ''));
 
+    $kembar = $conn->query("SELECT SUM(jumlah) AS total FROM pembayaran_spp
+        WHERE santri_id = $santri_id AND bulan = '$bulan' AND tahun = '$tahun' AND tanggal_bayar = '$tanggal' AND status <> 'Ditolak'
+        GROUP BY COALESCE(no_transaksi, id) HAVING total = $total LIMIT 1");
+    if ($kembar && $kembar->num_rows > 0 && empty($post['tetap_simpan'])) {
+        throw new RuntimeException('Sepertinya dobel: transfer santri ini dengan bulan, tanggal, dan jumlah yang sama sudah tercatat. Bila memang transfer kedua, centang "Tetap simpan" lalu unggah lagi buktinya.');
+    }
+
     $bukti = pembayaran_simpan_bukti($files['bukti_transfer'] ?? [], $folder);
     $conn->begin_transaction();
     try {

@@ -277,7 +277,7 @@ $riwayat = $conn->query($sql_h)->fetch_all(MYSQLI_ASSOC);
                             <div>
                                 <label class="block text-xs font-medium text-gray-700 mb-1">Bulan</label>
                                 <select name="bulan[]" required class="w-full px-3 py-2 border rounded-lg text-sm focus:ring-teal-500">
-                                    <?php $bln=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember']; foreach($bln as $b): echo "<option value='$b' ".(date('F')==$b?'selected':'').">$b</option>"; endforeach; ?>
+                                    <?php $bln=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember']; foreach($bln as $b): echo "<option value='$b' ".($bln[(int)date('n')-1]==$b?'selected':'').">$b</option>"; endforeach; ?>
                                 </select>
                             </div>
                             <div>
