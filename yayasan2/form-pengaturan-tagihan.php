@@ -19,6 +19,10 @@ $angka = fn($n) => $n === null ? '' : number_format((int)$n, 0, ',', '.');
         </div>
         <p class="text-xs text-gray-500">Selama nominal kosong, santri dianggap lunas bila ada pembayaran yang sudah diverifikasi pada bulan itu, dan pesan WA tidak mencantumkan nominal.</p>
 
+        <label class="flex items-start gap-2 text-sm font-bold text-gray-700"><input type="checkbox" name="otomatis" value="ON" class="mt-1" <?= $atur['otomatis'] ? 'checked' : '' ?>>
+            <span>Kirim tagihan WA otomatis<span class="block text-xs font-normal text-gray-500">Tanggal 1, 3, 6, dan 10 mulai pukul 08.00, hanya bila Status Autopilot juga aktif. Yang sudah lunas, menunggu verifikasi, atau baru diingatkan dalam 3 hari dilewati.</span></span>
+        </label>
+
         <div>
             <div class="text-xs font-bold text-gray-500 uppercase mb-2">Jenis dana yang dihitung sebagai tagihan bulanan</div>
             <div class="grid sm:grid-cols-2 md:grid-cols-3 gap-1">

@@ -321,7 +321,7 @@ $last_log = $log_lines[count($log_lines)-1];
             logBox.innerHTML = "> Menghubungi AI Agent untuk memulai proses secara manual...\n";
             logBox.scrollTop = logBox.scrollHeight;
             
-            fetch('cron-agent.php?force=' + type)
+            fetch('cron-agent.php?force=' + type, { headers: { 'X-CSRF-Token': <?= json_encode(csrf_token()) ?> } })
             .then(response => {
                 if (!response.ok) {
                     throw new Error("HTTP error! Status: " + response.status);

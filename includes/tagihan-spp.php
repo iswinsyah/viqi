@@ -34,9 +34,10 @@ function tagihan_siapkan_tabel(mysqli $conn): void
 
 function tagihan_pengaturan(mysqli $conn): array
 {
-    $atur = ['mulai' => TAGIHAN_MULAI_BAWAAN, 'nominal' => 0, 'pos' => TAGIHAN_POS_BAWAAN];
+    $atur = ['mulai' => TAGIHAN_MULAI_BAWAAN, 'nominal' => 0, 'pos' => TAGIHAN_POS_BAWAAN, 'otomatis' => false];
     $res = $conn->query("SELECT kunci, nilai FROM tagihan_pengaturan");
     while ($res && $r = $res->fetch_assoc()) {
+        if ($r['kunci'] === 'otomatis') $atur['otomatis'] = $r['nilai'] === 'ON';
         if ($r['kunci'] === 'mulai') $atur['mulai'] = $r['nilai'];
         if ($r['kunci'] === 'nominal') $atur['nominal'] = (int)$r['nilai'];
         if ($r['kunci'] === 'pos') $atur['pos'] = json_decode($r['nilai'], true) ?: TAGIHAN_POS_BAWAAN;
@@ -55,7 +56,8 @@ function tagihan_simpan_pengaturan(mysqli $conn, array $post): void
     if (!$pos) {
         throw new RuntimeException('Pilih minimal satu jenis dana yang dihitung.');
     }
-    $nilai = ['mulai' => $mulai, 'nominal' => (string)pembayaran_angka($post['nominal'] ?? ''), 'pos' => json_encode($pos)];
+    $nilai = ['mulai' => $mulai, 'nominal' => (string)pembayaran_angka($post['nominal'] ?? ''), 'pos' => json_encode($pos),
+        'otomatis' => ($post['otomatis'] ?? '') === 'ON' ? 'ON' : 'OFF'];
     $stmt = $conn->prepare("REPLACE INTO tagihan_pengaturan (kunci, nilai) VALUES (?, ?)");
     foreach ($nilai as $kunci => $isi) {
         $stmt->bind_param('ss', $kunci, $isi);
@@ -208,9 +210,9 @@ function tagihan_pesan(array $s): string
 /**
  * Mengirim satu pengingat. Status dibaca ulang dari database tepat sebelum mengirim,
  * dan santri dikunci supaya dua orang tidak mengirim bersamaan.
- * $pengirim bisa diganti saat pengujian.
+ * $pengirim bisa diganti saat pengujian; $penyusun menentukan isi pesan.
  */
-function tagihan_kirim(mysqli $conn, int $santri_id, int $user_id, ?callable $pengirim = null): array
+function tagihan_kirim(mysqli $conn, int $santri_id, int $user_id, ?callable $pengirim = null, ?callable $penyusun = null): array
 {
     $gagal = fn($pesan) => ['status' => 'error', 'message' => $pesan];
     $kunci = 'tagih_spp_' . $santri_id;
@@ -235,7 +237,7 @@ function tagihan_kirim(mysqli $conn, int $santri_id, int $user_id, ?callable $pe
             return $gagal('Nomor WhatsApp wali belum diisi.');
         }
         $pengirim ??= fn($tujuan, $isi) => WaNotificationService::send($tujuan, $isi, $conn);
-        $kirim = $pengirim($no_wa, tagihan_pesan($s));
+        $kirim = $pengirim($no_wa, $penyusun ? $penyusun($s) : tagihan_pesan($s));
         // Bila jaringan putus setelah permintaan terkirim, pesan bisa saja sampai: tetap dicatat agar tidak dobel.
         $ragu = empty($kirim['success']) && stripos((string)($kirim['error'] ?? ''), 'Operation timed out') !== false;
         if (empty($kirim['success']) && !$ragu) {

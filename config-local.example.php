@@ -8,3 +8,6 @@ define('DB_HOST', 'localhost');
 define('DB_USER', 'GANTI_USERNAME_DB');
 define('DB_PASS', 'GANTI_PASSWORD_DB_BARU');
 define('DB_NAME', 'GANTI_NAMA_DB');
+
+// Kunci untuk memanggil cron-agent.php?force=... tanpa login (header X-Cron-Key). Acak, minimal 16 karakter.
+// define('CRON_KEY', 'isi-di-server');
