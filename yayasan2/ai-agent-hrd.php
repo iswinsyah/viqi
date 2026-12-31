@@ -165,7 +165,7 @@ if ($res_pegawai_data) {
         // --- A. ANALISIS JAM PELAJARAN (JP) ---
         $q_jurnal = $conn->query("SELECT j.*, m.kategori_mapel 
                                   FROM jurnal_mengajar j 
-                                  LEFT JOIN master_mapel m ON j.mapel_id = m.id 
+                                  LEFT JOIN master_mapel m ON j.mata_pelajaran = m.nama_mapel 
                                   WHERE j.ustadz_id = $p_id 
                                   AND j.tanggal BETWEEN '$start_date' AND '$end_date'");
 
