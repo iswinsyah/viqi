@@ -1994,6 +1994,180 @@ if ((($current_time_hm >= '06:45' && $current_time_hm <= '07:05') || $force_hrd_
     }
 }
 
+// 1B. AGEN PATROLI KBM (Setiap Pagi Pukul 07:30 WIB - Otak AI Lokal / Ollama)
+$patroli_kbm_done = false;
+$patroli_kbm_log_file = __DIR__ . '/agent_patroli_kbm_log.txt';
+if (file_exists($patroli_kbm_log_file)) {
+    if (strpos(file_get_contents($patroli_kbm_log_file), "SUCCESS_$today") !== false) {
+        $patroli_kbm_done = true;
+    }
+}
+
+$force_patroli_kbm = ($force === 'patroli_kbm');
+if ((($current_time_hm >= '07:25' && $current_time_hm <= '07:45') || $force_patroli_kbm) && (!$patroli_kbm_done || $force_patroli_kbm)) {
+    require_once __DIR__ . '/includes/services/AttendanceService.php';
+    $is_holiday_today = AttendanceService::isHoliday($conn, $today);
+
+    if (!$is_holiday_today || $force_patroli_kbm) {
+        $days_indo_patroli = [
+            1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6 => 'Sabtu', 7 => 'Ahad'
+        ];
+        $today_day_patroli = $days_indo_patroli[(int)date('N')] ?? 'Senin';
+
+        logAgent("======= MEMULAI AGEN PATROLI KBM ($today_day_patroli, $today - 07:30 WIB) =======");
+        pastikanKoneksiDb();
+
+        $jam_slot_patroli = [
+            1  => ['mulai' => '05:00', 'selesai' => '05:45'],
+            2  => ['mulai' => '05:45', 'selesai' => '06:30'],
+            3  => ['mulai' => '07:30', 'selesai' => '08:15'],
+            4  => ['mulai' => '08:15', 'selesai' => '09:00'],
+            5  => ['mulai' => '09:00', 'selesai' => '09:45'],
+            6  => ['mulai' => '09:45', 'selesai' => '10:30'],
+            7  => ['mulai' => '10:30', 'selesai' => '11:15'],
+            8  => ['mulai' => '11:15', 'selesai' => '12:00'],
+            9  => ['mulai' => '16:00', 'selesai' => '16:45'],
+            10 => ['mulai' => '16:45', 'selesai' => '17:30'],
+            12 => ['mulai' => '19:30', 'selesai' => '20:15'],
+            13 => ['mulai' => '20:15', 'selesai' => '21:00'],
+        ];
+
+        $sql_patroli = "
+            SELECT j.ustadz_id, j.jam_ke, u.nama AS ustadz_nama, u.whatsapp,
+                   COALESCE(c.nama_kelas, 'Reguler') AS nama_kelas,
+                   COALESCE(m.nama_mapel, 'Mata Pelajaran') AS nama_mapel
+            FROM jadwal_pelajaran j
+            JOIN akun_ustadz u ON j.ustadz_id = u.id
+            LEFT JOIN master_kelas c ON j.kelas_id = c.id
+            LEFT JOIN master_mapel m ON j.mapel_id = m.id
+            WHERE j.hari = '$today_day_patroli'
+              AND j.ustadz_id IS NOT NULL AND j.ustadz_id > 0
+              AND (m.status_aktif = 1 OR m.id IS NULL)
+              AND (m.metode_belajar IS NULL OR m.metode_belajar != 'ai_agentic')
+              AND u.whatsapp IS NOT NULL AND u.whatsapp != ''
+            ORDER BY u.nama ASC, j.jam_ke ASC";
+
+        $res_patroli = $conn->query($sql_patroli);
+        $guru_schedules = [];
+
+        if ($res_patroli && $res_patroli->num_rows > 0) {
+            while ($row = $res_patroli->fetch_assoc()) {
+                $uid = (int)$row['ustadz_id'];
+                $no_wa = preg_replace('/[^0-9]/', '', $row['whatsapp']);
+                if (substr($no_wa, 0, 1) === '0') {
+                    $no_wa = '62' . substr($no_wa, 1);
+                } elseif (substr($no_wa, 0, 1) === '8') {
+                    $no_wa = '62' . $no_wa;
+                }
+                if (empty($no_wa)) continue;
+
+                if (!isset($guru_schedules[$uid])) {
+                    $guru_schedules[$uid] = [
+                        'nama' => $row['ustadz_nama'],
+                        'wa' => $no_wa,
+                        'slots' => []
+                    ];
+                }
+                $guru_schedules[$uid]['slots'][] = [
+                    'jam_ke' => (int)$row['jam_ke'],
+                    'mapel' => trim($row['nama_mapel']),
+                    'kelas' => trim($row['nama_kelas'])
+                ];
+            }
+        }
+
+        $total_terkirim_patroli = 0;
+        foreach ($guru_schedules as $uid => $g_info) {
+            // Gabungkan jam_ke berturut-turut untuk mapel & kelas yang sama
+            $grouped_blocks = [];
+            foreach ($g_info['slots'] as $sl) {
+                $jk = $sl['jam_ke'];
+                $slot_mulai = $jam_slot_patroli[$jk]['mulai'] ?? ('Jam ke-' . $jk);
+                $slot_selesai = $jam_slot_patroli[$jk]['selesai'] ?? '';
+
+                $last_idx = count($grouped_blocks) - 1;
+                if ($last_idx >= 0
+                    && $grouped_blocks[$last_idx]['mapel'] === $sl['mapel']
+                    && $grouped_blocks[$last_idx]['kelas'] === $sl['kelas']
+                    && $grouped_blocks[$last_idx]['last_jk'] === ($jk - 1)) {
+                    $grouped_blocks[$last_idx]['last_jk'] = $jk;
+                    if (!empty($slot_selesai)) {
+                        $grouped_blocks[$last_idx]['selesai'] = $slot_selesai;
+                    }
+                } else {
+                    $grouped_blocks[] = [
+                        'first_jk' => $jk,
+                        'last_jk' => $jk,
+                        'mulai' => $slot_mulai,
+                        'selesai' => $slot_selesai,
+                        'mapel' => $sl['mapel'],
+                        'kelas' => $sl['kelas']
+                    ];
+                }
+            }
+
+            $jadwal_lines = [];
+            foreach ($grouped_blocks as $blk) {
+                $jam_str = !empty($blk['selesai'])
+                    ? $blk['mulai'] . ' - ' . $blk['selesai'] . ' WIB'
+                    : $blk['mulai'];
+                $jadwal_lines[] = "• *{$blk['mapel']}* ({$blk['kelas']}) — Pukul *{$jam_str}*";
+            }
+            $daftar_jadwal_txt = implode("\n", $jadwal_lines);
+
+            $prompt_patroli = "Anda adalah 'Agen Patroli KBM' di Villa Quran Baron Malang. "
+                . "Tulis pesan WhatsApp pagi yang ramah, singkat, sopan, dan bernuansa Islami untuk Ustadz/Ustadzah/Tutor/Trainer bernama {$g_info['nama']}. "
+                . "Informasikan bahwa hari ini ($today_day_patroli, $today) beliau memiliki jadwal mengajar sebagai berikut:\n"
+                . "$daftar_jadwal_txt\n\n"
+                . "Ingatkan dengan santun agar tidak lupa melakukan *Absen Mengajar (GPS/QR)* saat memulai kelas dan mengisi *Jurnal Mengajar* setelah selesai kelas. "
+                . "Gunakan format bold WhatsApp (*) saja, tanpa markdown lain, dan akhiri dengan '-- Agen Patroli KBM Villa Quran --'.";
+
+            $fallback_patroli = "Assalamu'alaikum Wr. Wb. Yth. *Ustadz/Ustadzah/Tutor {$g_info['nama']}* 🙏\n\n"
+                . "Selamat pagi. *Agen Patroli KBM* mengingatkan jadwal mengajar Anda hari ini (*$today_day_patroli*, " . date('d/m/Y') . "):\n"
+                . "$daftar_jadwal_txt\n\n"
+                . "Mohon berkenan untuk:\n"
+                . "1️⃣ Melakukan *Absen Mengajar* saat memulai kelas.\n"
+                . "2️⃣ Mengisi *Jurnal Mengajar* setelah KBM selesai.\n\n"
+                . "Semoga Allah berkahi setiap ilmu yang disampaikan hari ini. Aamiin.\n\n"
+                . "-- Agen Patroli KBM Villa Quran --";
+
+            $ai_patroli = mikirKeGemini([
+                'leads' => [
+                    ['jenis_lead' => 'SYSTEM_COMMAND', 'sumber_info' => $prompt_patroli]
+                ]
+            ]);
+
+            $pesan_patroli = (!empty($ai_patroli['status']) && $ai_patroli['status'] === 'success' && !empty($ai_patroli['result']))
+                ? trim($ai_patroli['result'])
+                : $fallback_patroli;
+
+            $waFd = ['target' => $g_info['wa'], 'message' => $pesan_patroli];
+            $ch = curl_init();
+            curl_setopt_array($ch, [
+                CURLOPT_URL => "https://api.fonnte.com/send",
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => http_build_query($waFd),
+                CURLOPT_HTTPHEADER => ["Authorization: $FONNTE_TOKEN"],
+                CURLOPT_TIMEOUT => 15
+            ]);
+            curl_exec($ch);
+            curl_close($ch);
+
+            $total_terkirim_patroli++;
+            logAgent("-> [Agen Patroli KBM] Pengingat pagi terkirim ke: {$g_info['nama']} ({$g_info['wa']}) [" . count($grouped_blocks) . " sesi]");
+            sleep(rand(1, 2));
+        }
+
+        if (!$force_patroli_kbm) {
+            file_put_contents($patroli_kbm_log_file, "SUCCESS_$today\n", FILE_APPEND);
+        }
+        logAgent("🎉 Agen Patroli KBM ($today) Selesai. Total pengajar diingatkan: $total_terkirim_patroli orang.");
+    } else {
+        logAgent("ℹ️ Agen Patroli KBM dilewati karena hari ini ($today) adalah hari libur.");
+    }
+}
+
 // 2. ABSEN PULANG REMINDER (Pukul 12:59 WIB)
 $hrd_pulang_done = false;
 $hrd_pulang_log_file = __DIR__ . '/agent_hrd_pulang_log.txt';

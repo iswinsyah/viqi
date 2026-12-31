@@ -215,6 +215,9 @@ $last_log = $log_lines[count($log_lines)-1];
                         <button onclick="jalankanAgentManual('hrd_laporan')" id="btn-run-hrd" class="bg-cyan-600 hover:bg-cyan-700 text-white font-bold py-2.5 px-4 rounded-lg text-xs shadow transition flex items-center">
                             <i class="fas fa-file-invoice mr-1.5 animate-pulse"></i> Kirim Laporan Harian (HRD)
                         </button>
+                        <button onclick="jalankanAgentManual('patroli_kbm')" id="btn-run-patroli_kbm" class="bg-amber-600 hover:bg-amber-700 text-white font-bold py-2.5 px-4 rounded-lg text-xs shadow transition flex items-center">
+                            <i class="fas fa-chalkboard-user mr-1.5 animate-pulse"></i> Agen Patroli KBM (Pagi)
+                        </button>
                     </div>
                     <p class="text-xs text-gray-500 mt-3">
                         Klik tombol di atas untuk memaksa AI Agent memproses data langsung hari ini tanpa menunggu jadwal.
