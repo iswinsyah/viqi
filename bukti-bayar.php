@@ -50,8 +50,9 @@ if ($santri && !$terkirim) {
     }
 }
 $periode_pilih = isset($opsi[$_POST['periode'] ?? '']) ? $_POST['periode'] : (array_key_first($opsi) ?? '');
-$jumlah_isi = is_string($_POST['jumlah'] ?? null) ? $_POST['jumlah'] : $rp($opsi[$periode_pilih][1] ?? 0);
-$rincian_isi = is_array($_POST['pos'] ?? null) ? $_POST['pos'] : [];
+$jumlah_isi = is_string($_POST['jumlah'] ?? null) ? $_POST['jumlah'] : ($rp($opsi[$periode_pilih][1] ?? 0) ?: '0');
+// Awalnya semua 0, kecuali SPP yang terisi sebesar tagihan.
+$rincian_isi = is_array($_POST['pos'] ?? null) ? $_POST['pos'] : array_replace(array_fill(0, count(PEMBAYARAN_POS_DANA), '0'), [0 => $jumlah_isi]);
 $catatan_isi = is_string($_POST['catatan'] ?? null) ? $_POST['catatan'] : '';
 ?>
 <!DOCTYPE html>
@@ -76,7 +77,11 @@ input,select{width:100%;font:inherit;padding:13px;border:2px solid #d1d5db;borde
 .foto:focus-within{outline:3px solid #111827}
 button{width:100%;margin-top:16px;padding:17px;border:0;border-radius:14px;background:#047857;color:#fff;font:700 21px/1 system-ui,sans-serif;cursor:pointer}
 button:disabled{opacity:.6}
-summary{font-weight:700;cursor:pointer;padding:6px 0}
+.pos{display:flex;align-items:center;gap:10px;margin-top:8px}
+.pos label{flex:1;margin:0}
+.pos input{width:55%;text-align:right;padding:10px}
+#jumlah{font-weight:700;font-size:22px;text-align:right}
+#jumlah[readonly]{background:#f3f4f6}
 .galat{background:#fef2f2;border:2px solid #f87171;color:#991b1b;border-radius:12px;padding:12px;margin-bottom:14px;font-weight:700}
 .sukses{text-align:center}
 .centang{font-size:60px;color:#059669;line-height:1}
@@ -113,8 +118,20 @@ summary{font-weight:700;cursor:pointer;padding:6px 0}
                 <option value="<?= $h($nilai) ?>" data-jumlah="<?= $h($rp($jumlah)) ?>" <?= $nilai === $periode_pilih ? 'selected' : '' ?>><?= $h($nama) ?></option>
             <?php endforeach; ?>
         </select>
+        <label style="margin-bottom:0">Rincian (Rp)</label>
+        <div class="kecil">Kalau tidak ada, biarkan 0.</div>
+        <?php foreach (PEMBAYARAN_POS_DANA as $i => $pos): ?>
+            <div class="pos">
+                <label for="pos<?= $i ?>"><?= $h(str_replace('Dana ', '', $pos)) ?></label>
+                <input type="text" name="pos[<?= $i ?>]" id="pos<?= $i ?>" inputmode="numeric" required class="rupiah pos-dana" value="<?= $h(is_string($rincian_isi[$i] ?? null) ? $rincian_isi[$i] : '') ?>">
+            </div>
+        <?php endforeach; ?>
+
         <label for="jumlah">Jumlah yang ditransfer (Rp)</label>
         <input type="text" name="jumlah" id="jumlah" inputmode="numeric" required class="rupiah" value="<?= $h($jumlah_isi) ?>">
+
+        <label for="catatan">Catatan (boleh kosong)</label>
+        <input type="text" name="catatan" id="catatan" maxlength="200" value="<?= $h($catatan_isi) ?>">
 
         <label class="foto">
             <span id="nama-foto">&#128247; Pilih foto bukti transfer</span>
@@ -123,15 +140,6 @@ summary{font-weight:700;cursor:pointer;padding:6px 0}
 
         <button type="submit" id="kirim">Kirim</button>
 
-        <details style="margin-top:18px" <?= array_filter($rincian_isi) || $catatan_isi !== '' ? 'open' : '' ?>>
-            <summary>Rincian (boleh dikosongkan)</summary>
-            <?php foreach (PEMBAYARAN_POS_DANA as $i => $pos): $nama_pos = str_replace('Dana ', '', $pos); ?>
-                <label for="pos<?= $i ?>"><?= $h($nama_pos) ?></label>
-                <input type="text" name="pos[<?= $i ?>]" id="pos<?= $i ?>" inputmode="numeric" class="rupiah" placeholder="0" value="<?= $h(is_string($rincian_isi[$i] ?? null) ? $rincian_isi[$i] : '') ?>">
-            <?php endforeach; ?>
-            <label for="catatan">Catatan</label>
-            <input type="text" name="catatan" id="catatan" maxlength="200" value="<?= $h($catatan_isi) ?>">
-        </details>
     </form>
     <p class="kecil" style="text-align:center">Rekening resmi: BSI 7700889911<br>a.n. Villa Quran Baron Malang</p>
     <script>
@@ -139,13 +147,31 @@ summary{font-weight:700;cursor:pointer;padding:6px 0}
         var form = document.getElementById('form'), jumlah = document.getElementById('jumlah'),
             periode = document.getElementById('periode'), bukti = document.getElementById('bukti'),
             tombol = document.getElementById('kirim'), label = document.getElementById('nama-foto');
-        periode.addEventListener('change', function () { jumlah.value = periode.options[periode.selectedIndex].dataset.jumlah; });
-        form.querySelectorAll('.rupiah').forEach(function (i) {
-            i.addEventListener('input', function () {
-                var n = parseInt(i.value.replace(/\D/g, ''), 10) || 0;
-                i.value = n ? n.toLocaleString('id-ID') : '';
-            });
+        var pos = form.querySelectorAll('.pos-dana');
+        function angka(t) { return parseInt(t.replace(/\D/g, ''), 10) || 0; }
+        // Jumlah dihitung otomatis dari rincian, supaya tidak perlu diketik dua kali.
+        function hitung() {
+            var total = 0;
+            pos.forEach(function (i) { total += angka(i.value); });
+            jumlah.value = total.toLocaleString('id-ID');
+        }
+        jumlah.readOnly = true;
+        periode.addEventListener('change', function () {
+            pos[0].value = periode.options[periode.selectedIndex].dataset.jumlah || '0';
+            hitung();
         });
+        pos.forEach(function (i) {
+            // Kotak yang dikosongkan tetap kosong, supaya ditolak saat dikirim.
+            i.addEventListener('input', function () {
+                i.value = /\d/.test(i.value) ? angka(i.value).toLocaleString('id-ID') : '';
+                i.setCustomValidity('');
+                hitung();
+            });
+            i.addEventListener('invalid', function () { i.setCustomValidity('Isi angka. Kalau tidak ada, isi 0.'); });
+            // Sekali ketuk langsung menimpa angka lama.
+            i.addEventListener('focus', function () { setTimeout(function () { i.select(); }, 0); });
+        });
+        hitung();
         // Foto kamera HP sering lebih dari 5 MB: perkecil dulu sebelum dikirim.
         bukti.addEventListener('change', function () {
             var f = bukti.files[0];

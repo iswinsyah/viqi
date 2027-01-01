@@ -101,29 +101,40 @@ function tagihan_link_simpan(mysqli $conn, array $santri, array $post, array $fi
     try {
         [$pilihan, $tunggakan] = tagihan_link_periode($conn, $santri_id);
 
-        $total = pembayaran_angka(is_string($post['jumlah'] ?? null) ? $post['jumlah'] : '');
-        if ($total <= 0 || $total > 100000000) {
-            throw new RuntimeException('Isi jumlah uang yang ditransfer.');
-        }
-        $rincian = [];
+        // Semua pos wajib berisi angka (0 bila tidak ada).
+        $isian = [];
         foreach (PEMBAYARAN_POS_DANA as $i => $pos) {
-            $nominal = pembayaran_angka(is_string($post['pos'][$i] ?? null) ? $post['pos'][$i] : '');
-            if ($nominal > 0) {
-                $rincian[$pos] = $nominal;
+            $teks = is_string($post['pos'][$i] ?? null) ? trim($post['pos'][$i]) : '';
+            if (!preg_match('/^\d[\d.]*$/', $teks)) {
+                throw new RuntimeException('Kotak ' . str_replace('Dana ', '', $pos) . ' belum diisi angka. Kalau tidak ada, isi 0.');
             }
+            $isian[$pos] = pembayaran_angka($teks);
         }
-        if ($rincian && array_sum($rincian) !== $total) {
-            throw new RuntimeException('Jumlah rincian harus sama dengan jumlah transfer. Atau kosongkan saja rinciannya.');
+        $total = pembayaran_angka(is_string($post['jumlah'] ?? null) ? $post['jumlah'] : '');
+        if ($total <= 0) {
+            throw new RuntimeException('Jumlahnya masih 0. Isi uang yang ditransfer, misalnya di kotak SPP.');
+        }
+        if ($total > 100000000) {
+            throw new RuntimeException('Jumlahnya terlalu besar. Periksa lagi angkanya.');
+        }
+        if (array_sum($isian) !== $total) {
+            throw new RuntimeException('Angka di rincian belum sama dengan jumlah yang ditransfer. Periksa lagi.');
         }
 
         $periode = (string)(is_string($post['periode'] ?? null) ? $post['periode'] : '');
         $atur = tagihan_pengaturan($conn);
-        // Jenis yang dipakai bila wali tidak mengisi rincian: harus ikut dihitung oleh penagihan.
+        // Kotak SPP dicatat sebagai jenis yang ikut dihitung oleh penagihan.
         $pos_utama = in_array('Dana SPP', $atur['pos'], true) ? 'Dana SPP' : $atur['pos'][0];
+        $rincian = [];
+        foreach ($isian as $pos => $nominal) {
+            if ($nominal > 0) {
+                $rincian[$pos === 'Dana SPP' ? $pos_utama : $pos] = $nominal;
+            }
+        }
         $baris = []; // [bulan, tahun, jenis, jumlah]
         if ($periode === 'semua' && count($tunggakan) > 1 && !in_array(0, $tunggakan, true)) {
-            if ($rincian) {
-                throw new RuntimeException('Untuk mengisi rincian, pilih satu bulan saja.');
+            if (array_keys($rincian) !== [$pos_utama]) {
+                throw new RuntimeException('Untuk "Semua tunggakan", isi kotak SPP saja, yang lain 0. Bayar yang lain? Pilih satu bulan.');
             }
             $sisa_uang = $total;
             $terakhir = array_key_last($tunggakan);
@@ -137,7 +148,7 @@ function tagihan_link_simpan(mysqli $conn, array $santri, array $post, array $fi
             }
         } elseif (isset($pilihan[$periode])) {
             [$bulan, $tahun] = explode(' ', $periode);
-            foreach ($rincian ?: [$pos_utama => $total] as $jenis => $nominal) {
+            foreach ($rincian as $jenis => $nominal) {
                 $baris[] = [$bulan, $tahun, $jenis, $nominal];
             }
         } else {
