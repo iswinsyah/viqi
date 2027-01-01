@@ -1,0 +1,12 @@
+# Folder bukti transfer: berkas hanya boleh diunduh, tidak pernah dijalankan.
+Options -Indexes -ExecCGI
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule (?i)\.(php[0-9]?|phtml|pht|phps|phar|cgi|pl|py|sh|s?html?|svg|js)(\.|$) - [F]
+</IfModule>
+<FilesMatch "(?i)\.(php[0-9]?|phtml|pht|phps|phar|cgi|pl|py|sh|s?html?|svg|js)(\.|$)">
+    Require all denied
+</FilesMatch>
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+</IfModule>

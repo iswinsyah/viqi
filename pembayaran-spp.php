@@ -42,16 +42,18 @@ $selected_santri_id = $active_santri ? (int)$active_santri['id'] : 0;
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $tanggal_bayar = $conn->real_escape_string($_POST['tanggal_bayar']);
     
+    // Jenis berkas dibaca dari isinya. Berkas yang ditolak membatalkan seluruh kiriman.
     $bukti_name = '';
-    if (isset($_FILES['bukti_transfer']) && $_FILES['bukti_transfer']['error'] == 0) {
-        $upload_dir = 'uploads/spp/';
-        if (!file_exists($upload_dir)) mkdir($upload_dir, 0777, true);
-        $ext = pathinfo($_FILES['bukti_transfer']['name'], PATHINFO_EXTENSION);
-        $bukti_name = 'spp_' . uniqid() . '.' . $ext;
-        move_uploaded_file($_FILES['bukti_transfer']['tmp_name'], $upload_dir . $bukti_name);
+    $bukti_ditolak = '';
+    if (($_FILES['bukti_transfer']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+        try {
+            $bukti_name = pembayaran_simpan_bukti($_FILES['bukti_transfer'], __DIR__ . '/uploads/spp');
+        } catch (RuntimeException $e) {
+            $bukti_ditolak = $e->getMessage();
+        }
     }
 
-    $santri_ids = $_POST['santri_id'] ?? [];
+    $santri_ids = $bukti_ditolak === '' ? ($_POST['santri_id'] ?? []) : [];
     $jenis_pembayarans = $_POST['jenis_pembayaran'] ?? [];
     $keterangans = $_POST['keterangan_lainnya'] ?? [];
     $bulans = $_POST['bulan'] ?? [];
@@ -117,7 +119,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         // ----------------------------------------------
 
     } else {
-        $pesan_error = "Gagal mengirim konfirmasi. " . $error_msg;
+        $pesan_error = "Gagal mengirim konfirmasi. " . ($bukti_ditolak ?: $error_msg);
     }
 }
 

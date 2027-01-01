@@ -6,6 +6,7 @@
 require_once __DIR__ . '/pembayaran-helper.php';
 require_once __DIR__ . '/core.php';
 require_once __DIR__ . '/services/WaNotificationService.php';
+require_once __DIR__ . '/tagihan-link.php';
 
 const TAGIHAN_JEDA_HARI = 3;
 const TAGIHAN_MULAI_BAWAAN = '2027-01';
@@ -178,7 +179,7 @@ function tagihan_rupiah(int $n): string
     return 'Rp ' . number_format($n, 0, ',', '.');
 }
 
-function tagihan_pesan(array $s): string
+function tagihan_pesan(array $s, string $link = ''): string
 {
     $rincian = '';
     foreach ($s['tagih'] as $t) {
@@ -201,10 +202,20 @@ function tagihan_pesan(array $s): string
         . "*Bank Syariah Indonesia (BSI)*\n"
         . "*No Rekening: 7700889911*\n"
         . "*Atas Nama: Villa Quran Baron Malang*\n\n"
-        . "Mohon kirimkan konfirmasi beserta bukti transfer melalui menu Ruang Orang Tua. Jika Bapak/Ibu sudah melakukan transfer, silakan abaikan pesan ini.\n\n"
+        . tagihan_ajakan_bukti($link)
+        . "Jika Bapak/Ibu sudah mengirim bukti, silakan abaikan pesan ini.\n\n"
         . "Jazaakumullahu Khairan Katsiran.\n\n"
         . "Wassalamu'alaikum Wr. Wb.\n"
         . "-- Bendahara Yayasan Villa Quran --";
+}
+
+/** Kalimat cara mengirim bukti; bila link gagal dibuat, wali diarahkan ke Ruang Orang Tua. */
+function tagihan_ajakan_bukti(string $link): string
+{
+    return $link === ''
+        ? "Mohon kirimkan bukti transfer melalui menu Ruang Orang Tua.\n\n"
+        : "Setelah transfer, kirim foto buktinya lewat link ini (tanpa login):\n$link\n"
+            . "Link ini khusus untuk ananda, mohon tidak diteruskan ke orang lain.\n\n";
 }
 
 /**
@@ -237,7 +248,7 @@ function tagihan_kirim(mysqli $conn, int $santri_id, int $user_id, ?callable $pe
             return $gagal('Nomor WhatsApp wali belum diisi.');
         }
         $pengirim ??= fn($tujuan, $isi) => WaNotificationService::send($tujuan, $isi, $conn);
-        $kirim = $pengirim($no_wa, $penyusun ? $penyusun($s) : tagihan_pesan($s));
+        $kirim = $pengirim($no_wa, $penyusun ? $penyusun($s) : tagihan_pesan($s, tagihan_link_buat($conn, $santri_id)));
         // Bila jaringan putus setelah permintaan terkirim, pesan bisa saja sampai: tetap dicatat agar tidak dobel.
         $ragu = empty($kirim['success']) && stripos((string)($kirim['error'] ?? ''), 'Operation timed out') !== false;
         if (empty($kirim['success']) && !$ragu) {

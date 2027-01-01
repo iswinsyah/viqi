@@ -35,18 +35,22 @@ function tagihan_pesan_tahap(mysqli $conn, array $s, string $tahap, string $app_
     $nama = "*{$s['nama_lengkap']}*";
     $penutup = "Jazaakumullahu Khairan.\n-- Bendahara Yayasan Villa Quran --";
 
+    $ajakan = tagihan_ajakan_bukti(tagihan_link_buat($conn, $id));
+
     switch ($tahap) {
         case '03':
             return $salam
                 . "Mohon konfirmasinya terkait pembayaran tagihan ananda $nama:\n" . $rincian . "\n"
-                . "Hingga hari ini kami belum mencatat konfirmasi pembayaran tersebut. Jika Bapak/Ibu sudah melakukan transfer, silakan konfirmasi melalui Ruang Orang Tua dengan melampirkan bukti transfer agar segera kami verifikasi.\n\n"
+                . "Hingga hari ini kami belum mencatat konfirmasi pembayaran tersebut. Jika Bapak/Ibu sudah melakukan transfer, mohon kirim buktinya agar segera kami verifikasi.\n\n"
                 . "Jika belum, pembayaran dapat ditransfer ke *BSI Rekening 7700889911 a.n. Villa Quran Baron Malang*.\n\n"
+                . $ajakan
                 . $penutup;
         case '06':
             return $salam
                 . "Pengingat ulang terkait konfirmasi pembayaran tagihan ananda $nama:\n" . $rincian . "\n"
                 . "Mohon dibantu untuk melunasi kewajiban tersebut sebelum pertengahan bulan demi kelancaran operasional pendidikan santri. Pembayaran dapat dikirim ke *BSI 7700889911 a.n. Villa Quran Baron Malang*.\n\n"
                 . "Jika Bapak/Ibu mengalami kendala, silakan hubungi bagian keuangan Yayasan untuk berkonsultasi.\n\n"
+                . $ajakan
                 . $penutup;
         case '10':
             $link = $app_url . '/konfirmasi-janji-bayar.php?s=' . $id . '&t=' . md5($id . 'viqi_billing_secret');
@@ -54,6 +58,7 @@ function tagihan_pesan_tahap(mysqli $conn, array $s, string $tahap, string $app_
                 . "Mohon maaf mengganggu waktu Bapak/Ibu. Terkait kewajiban tagihan ananda $nama:\n" . $rincian . "\n"
                 . "Hingga tanggal 10 ini pembayaran belum lunas. Agar kami dapat menjadwalkan kebutuhan anggaran Yayasan, bolehkah kami mengetahui perkiraan tanggal Bapak/Ibu dapat melunasi tagihan tersebut?\n\n"
                 . "Silakan isi tanggal perkiraan bayar melalui link konfirmasi berikut:\n" . $link . "\n\n"
+                . $ajakan
                 . "Terima kasih banyak atas perhatian dan kerja samanya.\n-- Bendahara Yayasan Villa Quran --";
         default:
             return $salam
@@ -61,7 +66,8 @@ function tagihan_pesan_tahap(mysqli $conn, array $s, string $tahap, string $app_
                 . "Kami menginformasikan bahwa tagihan keuangan untuk ananda $nama kelas *{$s['kelas_sekarang']}* telah diterbitkan:\n" . $rincian . "\n"
                 . "Mohon dapat menyalurkan pembayaran melalui transfer ke rekening resmi Yayasan:\n"
                 . "*Bank Syariah Indonesia (BSI)*\n*No Rekening: 7700889911*\n*Atas Nama: Villa Quran Baron Malang*\n\n"
-                . "Silakan upload bukti bayar di Ruang Orang Tua jika transfer telah selesai dilakukan. Abaikan pesan ini jika baru saja melakukan pembayaran.\n\n"
+                . $ajakan
+                . "Abaikan pesan ini jika baru saja mengirim bukti.\n\n"
                 . $penutup;
     }
 }
